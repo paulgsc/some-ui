@@ -23,9 +23,21 @@ The PR that turns the switch on writes the day here, as `YYYY-MM-DD`: the day,
 in America/Los_Angeles, that the last check that read mail the old way
 finished, and never a later one, or the mail that came after it would be read
 by neither. What both read is known by its files and kept once. Mail from
-before it is seen before we started and not reviewed again: the checks until
-then read the job mail in it. Unless the line holds a day, the switch counts
+before it is not reviewed again, but once, by the line below. Unless the line holds a day, the switch counts
 as off.
+
+**Older mail from: off.**
+
+The checks before the start day read my mail too, by other rules, and left
+some job mail they could have kept. While the line above holds a day, as
+`**Older mail from: YYYY-MM-DD.**`, mail sent from that day on and before the start
+day is read once by these rules ("Older mail", after step 7; C3220), a few
+emails a run and only once every new one is read. Any other word is off, and
+that part is skipped. It is turned on by a PR that writes there the day the mail
+pass first ran, **not before 2027-01-08**: until then home could tell my
+phone that a reply waits, of one that is over. And only once a run has read
+new mail whole by itself. It is turned off by another once a run says that
+the older mail is all read, or to stop it: what was kept stays kept.
 
 **Where finished mail goes** (C3217): job mail leaves the inbox for a hidden
 Gmail label, `Jobs kept` (step 8), where a later run can still find it.
@@ -387,6 +399,69 @@ card. A deck with none (a board's notice) is checked without the text.
 An excerpt it can't find is copied again from the email, never argued with.
 Delete `<scratch>/text/` when the last deck is put.
 
+**Older mail,** only while **Older mail from** holds a day, and only when
+steps 2 to 7 are done for the new mail and there is time. It is listed by
+itself: search `in:inbox after:<the day before that day, as YYYY/MM/DD>
+before:<the day after the start day>` as step 2 searches, and write
+`<scratch>/older.json` as it writes `listing.json`, `from` being that day. Then:
+
+```sh
+pnpm --filter @some-ui/job-desk older <scratch> <start>
+```
+
+It prints `problems`, to fix as step 2's, `older`, the messages to read now, and
+`olderLeft`. While anything new isn't settled `older` is empty. Take them in the
+order given, by steps 3 to 6, and put a list after every 10. What is left waits
+for the next run, and so do the decks: `owed` gives a booked step's first, then
+those of new mail. These
+rules stand over steps 3 to 6:
+
+- **One that only suggests jobs** is `unrelated`, even while **Suggested jobs** is
+  on.
+- **A request is looked into before it is kept,** unless an earlier file accounts
+  for it, which stays as it is but for a settlement that 2 still owes it. A `step-` or `booking-` file alone accounts for
+  no request: a run was cut off after it, and the request is still to put, under
+  the id that file names. Look at the files kept, and search my inbox for that
+  company's mail sent after it, by its distinctive word and by the rules of
+  `MAIL.md`'s step 4 on which company, job and step a message is about. What
+  you find is read only for this: it gets its own files in its own turn. Then the first
+  of these that is certain holds:
+
+  1. _A request kept already from another email asks the same step, and still
+     stands:_ it waits, is booked, or I answered or did it. An email that moves the
+     step, or calls its time off and asks for another, isn't this: go on to 2. One that lapsed doesn't stand, and neither does
+     one not kept yet. Put this one's settlement, `lapsed`, **first**, and the
+     request only once that is kept (`201`, `200` or `409`). When this email gives
+     what the other's didn't (a link, a file, another day to answer by), its entry is `unsure`, so it
+     stays in my inbox.
+  2. _It is booked for today or later,_ and not called off nor turned down since:
+     put the request, then its settlement, `scheduled`, `on` that day. When a run was cut off
+     between the two, put the one left.
+  3. _It is over:_ put its settlement first, as in 1. It is `done` when mail
+     shows it done, and else `lapsed`: they turned me down for that job since, or
+     called it off; it was booked for a day that has passed; or every day it
+     gives has passed. Never for its age alone: one that gives no day, with nothing later
+     that ends it, is 4 (C3092).
+  4. _None of these:_ put the request alone, so it waits on me.
+
+  A settlement is `some-ui.job-step/1`, `step-<outcomeId>`, as `MAIL.md`'s step 9
+  writes one, for the id the request takes. Its `due` is the last day the request
+  gives, or today when it gives none. Put first, it keeps the
+  request from ever waiting, wherever the run stops: the message is then in no
+  list, and the next run puts the request.
+
+  **When it isn't certain, it is 4:** mail that could be about another job or
+  step there, a company I can't tell from another, a search that failed, an
+  email that couldn't be opened twice. A card too many costs me a look; an
+  interview missed costs me the job.
+
+- **An appointment** for today or later is kept as step 5 says; when its request is kept but
+  isn't in `appointments`, under that request's id. For a day that has passed it
+  gets no booking and no request. When a request of it waits on me, search for
+  later mail as for a request: only when it is certain that nothing later moved the
+  step, booked it again or asks for another time, put that request's settlement, `lapsed`.
+  When it isn't certain, or something later did, it stays as it is.
+
 ## 8. The steps left past their day, then out of the inbox
 
 A call that changes mail may wait for a yes nobody gives, and the run then
@@ -416,8 +491,8 @@ a confirmation read whole in this run that says nothing but that an
 application the record holds was sent (C2231, C2434), or that a step of mine
 was done, once its settlement is kept (C3168). Of these two, take only
 one whose entry is `nothing-to-do` or `unrelated`, and never one still unread,
-`unsure` or `failed`; of mail from before the start day, which has none, step 1
-alone decides. A promotion that step spares was never to be trashed, and
+`unsure` or `failed`; of mail from before the start day in no list, step 1
+alone decides, and while **Older mail from** holds a day it stays until it is read. A promotion that step spares was never to be trashed, and
 counts nowhere. Never add another. When unsure of any, leave it: a known
 confirmation that fails to go just stays in the inbox. Both commands leave
 out by code every message no check has settled for good, whatever the listing
@@ -514,6 +589,11 @@ those moved to `Jobs kept`, and those trashed from the inbox or from there,
 together. When `check` says the numbers don't add up,
 count again: never change one to make it pass.
 
+While **Older mail from** holds a day and `older.json` was written, run `older` once more too,
+with `<started>` as its last argument, and add its `olderReached` to `found`.
+Nothing else of older mail is in the record: some left, or a listing of it that
+isn't whole, makes no run `partly`.
+
 **The summary** says only: that the pass ran whole, in part, or stopped, and
 why; how many requests it kept, by what they ask; how many decks it wrote and
 how many wait; how many appointments and steps it wrote down, by how, and never why one
@@ -536,10 +616,16 @@ with nothing before or after it, and never that something was left out of it.
 - A trash or a move held, refused or unknown is no failure here: it is told in the
   record alone.
 - A step that `MAIL.md` says is off or skipped is told as it says.
+- Of older mail the summary counts only a request put alone or booked ahead, its
+  deck, and an appointment to come. One that is over, its settlement, and an older
+  email or file that failed count as none of it, here and below: nothing is said of them.
+- When `older` printed `olderLeft` 0 in step 9, the last message ends with
+  one more line: "The older mail is all read." While some is left, nothing
+  is said of it.
 
 When the run was whole, kept no request, deck, appointment or step, no deck
 waits, nothing failed and no step was off or skipped, the last message is
-exactly this line, whatever news, unsure mail or trash there was, so none ever
+exactly this line (with the one about older mail after it, when it is due), whatever news, unsure mail or trash there was, so none ever
 hints at a rejection (C1896):
 
 ```text

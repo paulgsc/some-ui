@@ -58,6 +58,68 @@ const answer = (
 })
 
 describe("which replies the mail pass owes a deck", () => {
+  it("owes none for an old request put after what ended it, nor for the settlement alone (C3220)", () => {
+    const ask = outcome("mail-old", "interview", "2026-12-12")
+    const ended: MailEvent = {
+      schema: "some-ui.job-step/1",
+      id: "step-mail-old",
+      outcomeId: "mail-old",
+      due: "2026-12-15",
+      settled: "lapsed",
+    }
+    const of = (...mail: ReadonlyArray<MailEvent>): number =>
+      owed({ mail, recorded: [], held: [] }).length
+    expect([of(ended), of(ended, ask), of(ask)]).toEqual([0, 0, 1])
+  })
+
+  it("gives a booked step's deck first, whatever its age, then new mail's before any older (C3220)", () => {
+    const START = "2026-12-20"
+    const old = Array.from({ length: MAX_OWED_PER_RUN }, (_, i) =>
+      outcome(`mail-old${String(i)}`, "interview", "2026-12-19")
+    )
+    const mail: ReadonlyArray<MailEvent> = [
+      ...old,
+      {
+        schema: "some-ui.job-step/1",
+        id: "step-mail-old4",
+        outcomeId: "mail-old4",
+        due: "2027-01-20",
+        settled: "scheduled",
+        on: "2027-01-20",
+        evidence: "booking",
+      },
+      {
+        schema: "some-ui.job-step/1",
+        id: "step-mail-new5",
+        outcomeId: "mail-new5",
+        due: "2027-01-22",
+        settled: "scheduled",
+        on: "2027-01-22",
+        evidence: "booking",
+      },
+      // More new ones than one run writes.
+      ...Array.from({ length: MAX_OWED_PER_RUN + 1 }, (_, i) =>
+        outcome(`mail-new${String(i)}`, "screen", START)
+      ),
+    ]
+    const given = (start?: string): ReadonlyArray<string> =>
+      owedAll({
+        mail,
+        recorded: [],
+        held: [],
+        since: "2026-07-14",
+        ...(start === undefined ? {} : { start }),
+      }).now.map((o) => o.outcomeId)
+    expect(given(START)).toEqual([
+      "mail-old4",
+      "mail-new5",
+      "mail-new0",
+      "mail-new1",
+      "mail-new2",
+    ])
+    expect(given()).not.toContain("mail-new0")
+  })
+
   it("owes a booked one first, soonest first, and none for a step my mail showed over", () => {
     const parsed = (value: Record<string, unknown>): MailEvent => {
       const event = parseMailEvent(JSON.stringify(value))

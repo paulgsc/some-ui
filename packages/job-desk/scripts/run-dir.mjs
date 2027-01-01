@@ -3,16 +3,21 @@
 // name, home's Jobs index as `index.json`, and each folder's names as a list.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
 import {
   applicationsOf,
+  mailRunFindings,
   missingFolderProblem,
+  olderFrom,
   parseDecisions,
   parseDigest,
   parseListing,
   parseMailEvent,
+  parseMailRun,
   parseSeen,
   settledOnly,
+  startFrom,
   suggestionsDone,
 } from "@some-ui/job-desk"
 
@@ -93,13 +98,37 @@ export function suggestionsDoneIn(at, mail) {
   return suggestionsDone(mail, digests, today)
 }
 
-/** What `at`/`listing.json` holds, or null when it isn't there. */
-export function listingIn(at) {
-  const path = join(at, "listing.json")
+/** The listing `at`/`name` holds, or null when it isn't there. */
+export function listingIn(at, name = "listing.json") {
+  const path = join(at, name)
   if (!existsSync(path)) return null
   const listing = parseListing(readFileSync(path, "utf8"))
   if (!listing.ok) throw new Error(listing.problem)
   return listing.value
+}
+
+const everyMail = () =>
+  readFileSync(
+    fileURLToPath(new URL("../MAIL-EVERY.md", import.meta.url)),
+    "utf8"
+  )
+
+/** The day MAIL-EVERY.md accounts for every message from, or null. */
+export const startDay = () => startFrom(everyMail())
+
+/** The day MAIL-EVERY.md has older mail read from, once, or null while that is off. */
+export const olderDay = () => olderFrom(everyMail())
+
+/** The mail check's end records in `at`/`run/`; one that contradicts itself is passed over, so a listing goes further back. */
+export function runsIn(at) {
+  const folder = join(at, "run")
+  return readdirSync(folder)
+    .filter((name) => name.startsWith("run-mail-") && name.endsWith(".json"))
+    .flatMap((name) => {
+      const run = parseMailRun(readFileSync(join(folder, name), "utf8"))
+      if (!run.ok) throw new Error(`run/${name}: ${run.problem}`)
+      return mailRunFindings(run.value, name).length === 0 ? [run.value] : []
+    })
 }
 
 /** The lists of settled messages in `at`/`run/`; the folder must be there. */
@@ -124,7 +153,8 @@ export function seenIn(at) {
 
 /**
  * Of `ids`, the messages to trash, those a check settled for good
- * (`settledOnly`, TM2), when every message is accounted for since `start`.
+ * (`settledOnly`, TM2), when every message is accounted for since `start`, or
+ * since the older day MAIL-EVERY.md names: none leaves before it is read so.
  * With no `start` it is all of them, as MAIL.md's own steps ask: never in a
  * folder that holds a check's lists, where leaving it out would trash an
  * email kept in part.
@@ -140,9 +170,10 @@ export function mayTrash(at, start, ids) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
     throw new Error(`${start} is not a start day (YYYY-MM-DD)`)
   }
+  const older = olderDay()
   return settledOnly(ids, {
     mail: requiredIn(at, "outcome", parseMailEvent).map((f) => f.file),
-    start,
+    start: older !== null && older < start ? older : start,
     lists: seenIn(at),
   })
 }
