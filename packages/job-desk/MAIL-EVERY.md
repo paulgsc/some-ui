@@ -101,7 +101,7 @@ doubt. Its entry says `"by":"listing"`.
 
 **Open every other one** and read it whole, that message and never its
 thread's others. One with Gmail's `CATEGORY_PROMOTIONS` label is always
-opened, since step 8 may trash it. Its own words count; an earlier message quoted below, a
+opened, since step 8 may move it. Its own words count; an earlier message quoted below, a
 signature and a footer don't, unless its own words point me to them. Work
 out for yourself, never in words you say, each separate thing it says:
 
@@ -301,18 +301,27 @@ card. A deck with none (a board's notice) is checked without the text.
 An excerpt it can't find is copied again from the email, never argued with.
 Delete `<scratch>/text/` when the last deck is put.
 
-## 8. Out of the inbox, and the steps left past their day
+## 8. The steps left past their day, then out of the inbox
 
-**What leaves the inbox** goes by the message, and by code. Put the last of today's lists
-first (step 6), and copy it into `<scratch>/run/` and today's kept files into
-`<scratch>/outcome/`. Set the rest of `<scratch>` up as `MAIL.md`'s step 9
-says, and run both, `<start>` being the start day:
+A call that changes mail may wait for a yes nobody gives, and the run then
+hangs there. So everything else comes first, and the moves come last (MR1).
+
+Put the last of today's lists first (step 6), and copy it into
+`<scratch>/run/` and today's kept files into `<scratch>/outcome/`. Set the rest
+of `<scratch>` up as `MAIL.md`'s step 9 says, and run both once, `<start>` being
+the start day:
 
 ```sh
 pnpm --filter @some-ui/job-desk finish <scratch> <start>
 pnpm --filter @some-ui/job-desk steps <scratch> <today> <start>
 ```
 
+**The steps in `due`** are settled now, as `MAIL.md`'s step 9 says under
+"Deadlines", except that a booking found there is written as step 5's
+appointment. An email one of them lets go of waits for the next run, which
+prints it.
+
+**What leaves the inbox** goes by the message, and by code.
 What may leave is what they print (`finish`'s ids and `steps`' `trash`)
 and two kinds more: step 1's promotions, chosen as `MAIL.md`'s step 1 says, and
 a confirmation read whole in this run that says nothing but that an
@@ -330,6 +339,12 @@ An id in `steps`' `trash` whose message is in no `run-mailseen-` list was read
 before each request was kept on its own: treat it as `MAIL.md`'s step 9 does
 (JM2). One that is in a list goes by its labels.
 
+Choose the promotions now, and trash none before the moves below, whatever step
+1 says of when. Write down every id that may leave before the first one goes:
+from there on nothing is read, kept or put but labels and step 9's record. An
+email that has to be read again first (JM2) is read now, once its labels say it
+is still in the inbox.
+
 **Find the label first.** List Gmail's labels and take the id of the one named
 exactly `Jobs kept`. When there is none, make it, hidden in both lists
 (`labelListVisibility` `LABEL_HIDE`, `messageListVisibility` `HIDE`), and list
@@ -338,7 +353,10 @@ the label can't be found or made, no job email moves, nor goes to Trash
 instead: ask for each one's labels as below, and each that would have moved
 counts as tried and **refused**.
 
-For each, ask for that one message's labels:
+Take them one at a time, never two calls at once: only when one has answered,
+go on to the next, so a call that hangs undoes nothing done before it. Leave one
+a booking was kept from since the commands ran. For each, ask
+for that one message's labels:
 
 - not there, in Trash, or out of the inbox: it is dealt with. Leave it, and
   count it nowhere.
@@ -361,10 +379,6 @@ or its application ended (TM3, `src/over.ts`; C3167, C3168). While something of
 it is booked ahead its emails stay, since one may hold a file or a number to
 dial that isn't kept. Code decides that too. A request's or a booking's email
 it doesn't print stays, whatever it seems to say.
-
-**The steps in `due`** are settled as `MAIL.md`'s step 9 says under
-"Deadlines", except that a booking found there is written as step 5's
-appointment.
 
 ## 9. Say what the run did
 
