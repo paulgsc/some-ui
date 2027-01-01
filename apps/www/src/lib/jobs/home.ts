@@ -26,7 +26,8 @@
  *   its own log, so it vouches for nothing here, and none of what any
  *   read brings counts as sent by this record (`home.received`).
  *   A read that leaves out an event the record doesn't have, one home
- *   couldn't read (`unread`, beside the events) or this build can't, is not
+ *   couldn't read (`unread`, beside the events) or this build can't, but for
+ *   a kind home says is `quiet`, is not
  *   home's whole copy: until the first that is, the record files nothing
  *   and says it is incomplete (`home.recordLacks`).
  * - Family: the log at that exchange (empty; events recorded since the
@@ -34,7 +35,8 @@
  *   record kept before JR1) × whether home's copy holds anything it lacks
  *   × who made what it lacks (this record before it began again; another
  *   phone, its shares and their arrivals included) × what the read left out
- *   (nothing; an event home couldn't read; one this build can't) × whether
+ *   (nothing; an event home couldn't read; one this build can't, of a kind
+ *   home says is quiet or not) × whether
  *   the record has that one itself.
  * - Tolerance: an exchange whose step 2 fails files nothing either, and
  *   reads the whole copy next time. A share made before the read
@@ -167,7 +169,7 @@ import { DIGESTS_PER_RUN, SHARE_KINDS } from "./model"
 import type { NoticeAction, NoticeFiling, NoticeKind } from "./notice"
 import { NOTICE_KINDS, noticeAfter, noticeBody, noticeFiling } from "./notice"
 import { homeOutbox } from "./sent"
-import { EventSchema, isUnknownKind } from "./stored"
+import { EventSchema, unknownKindOf } from "./stored"
 
 /** The record an exchange reads and the answers it hands back. */
 export type JobsRecordPort = {
@@ -224,14 +226,20 @@ export type JobsRecordPort = {
 const EventAnswer = z.object({ event: z.object({ id: z.string() }) })
 /**
  * Each event's kind is read first (JOBMAIL-ACT, C2046): one of a kind a
- * newer home or phone records and this build doesn't know is passed over
- * and reported, never the whole record with it. Every read is of the whole
+ * newer home or phone records and this build doesn't know is passed over,
+ * and reported unless home says it is `quiet`, never the whole record with it. Every read is of the whole
  * record (TP1), so a phone updated later takes them in.
  */
 const HeldSchema = z.object({
   events: z.array(z.unknown()),
   /** The ids of those home holds and couldn't read; absent from a home that serves all or none. */
   unread: z.array(z.string()).default([]),
+  /**
+   * The kinds among them that home says hide no request and no day from me
+   * when missing (#4720, C3181): one this build doesn't know is passed over
+   * with no word. Absent from a home that marks none.
+   */
+  quiet: z.array(z.string()).default([]),
 })
 /** An event's id as home holds it, or empty when it has none. */
 const idOf = (raw: unknown): string =>
@@ -374,7 +382,9 @@ async function readRecord(
   const events: Array<JobEvent> = []
   const passed: Array<string> = []
   for (const raw of record.events) {
-    const read = isUnknownKind(raw) ? null : EventSchema.safeParse(raw)
+    const unknown = unknownKindOf(raw)
+    if (unknown !== null && record.quiet.includes(unknown)) continue
+    const read = unknown === null ? EventSchema.safeParse(raw) : null
     if (read?.success === true) events.push(read.data)
     else passed.push(idOf(raw))
   }
