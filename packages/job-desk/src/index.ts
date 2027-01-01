@@ -132,6 +132,7 @@ export {
 } from "./request"
 export { messageOf } from "./ask-id"
 export { settledOnly } from "./trash"
+export { flushWork, isFlushOn, parseKept } from "./kept"
 export type { MailEvent } from "./mail"
 export {
   MAIL_SCHEMAS,

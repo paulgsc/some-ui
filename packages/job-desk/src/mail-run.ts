@@ -57,7 +57,7 @@ const MailRunSchema = z.strictObject({
   unsettled: Count,
   /** The day of the oldest message still unread; null with none, or not known with `found` null. */
   unreadSince: z.iso.date().nullable(),
-  /** The messages it meant to take out of the inbox, to `Jobs kept` or to Trash, and what became of each. */
+  /** The messages it meant to take out of the inbox, to `Jobs kept` or to Trash, or out of `Jobs kept`, and what became of each. */
   trash: z.strictObject({
     /** All of them: those held and those tried. */
     planned: Count,

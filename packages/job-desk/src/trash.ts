@@ -48,7 +48,7 @@ type From = {
 }
 
 /** The message a kept file was read from, or null when it names none. */
-function messageIn(e: MailEvent): From | null {
+export function messageIn(e: MailEvent): From | null {
   switch (e.schema) {
     case "some-ui.job-outcome/1":
     case "some-ui.job-waiting/1":
