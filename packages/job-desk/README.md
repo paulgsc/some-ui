@@ -89,10 +89,11 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   title (`src/suggested.ts`; whether a posting is that job is one table,
   `src/same-job.ts`, SJ1, which says `unsure` of a place it can't read whole), a line of JSON for each as it is done. First it prints the web searches to do;
   with the links they found added, it prints the posting, or that it closed, or
-  why none of them could be read as that job. A link off the run's own boards is
+  why none of them could be read as that job. `suggestions --day <today> <dir>` says which to look for
+  today, from home's index (`src/suggestions.ts`; ROUTINE.md §3). A link off the run's own boards is
   read by the facts its page gives search engines (`src/posting-page.ts`), or
   with none by its title and words (`src/posting-text.ts`), and only where
-  `robots.txt` lets an agent. No run does this yet.
+  `robots.txt` lets an agent.
 - `pnpm --filter @some-ui/job-desk unread <run> <start>` says which
   messages of the inbox no mail check has settled yet (`src/seen.ts`, C3093),
   from the inbox as the connector listed it and the lists of message ids each

@@ -55,14 +55,16 @@ const looseTitle = (title: string): string =>
       .replace(/\b(?:remote|hybrid|on-?site)\b/gi, " ")
   )
 
+/** A title without what is set off from it to say only how the job is worked. */
+export const bareTitle = (title: string): string => {
+  const bare = title.replace(ASIDE, " ").replace(BEFORE, "").replace(AFTER, "")
+  return titleKey(bare) === "" ? title : bare
+}
+
 function titleIs(wanted: string, said: string): Is {
-  const [mine, theirs] = [wanted, said].map((title) => {
-    const bare = title
-      .replace(ASIDE, " ")
-      .replace(BEFORE, "")
-      .replace(AFTER, "")
-    return titleKey(bare) || titleKey(title)
-  })
+  const [mine, theirs] = [wanted, said].map((title) =>
+    titleKey(bareTitle(title))
+  )
   if (mine === theirs) return "same"
   return looseTitle(wanted) === looseTitle(said) ? "unknown" : "other"
 }
@@ -84,6 +86,13 @@ function companyIs(wanted: string, said: string): Is {
   const isPart = (a: string, b: string): boolean => b.startsWith(`${a} `)
   return isPart(mine, theirs) || isPart(theirs, mine) ? "unknown" : "other"
 }
+
+type Role = Pick<Wanted, "company" | "title">
+
+/** Whether two name one role, wherever it is. */
+export const isSameRole = (a: Role, b: Role): boolean =>
+  companyIs(a.company, b.company) === "same" &&
+  titleIs(a.title, b.title) === "same"
 
 // --- The place ---------------------------------------------------------------
 

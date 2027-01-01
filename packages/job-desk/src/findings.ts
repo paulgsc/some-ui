@@ -1,7 +1,14 @@
 import { mentionsWord } from "@some-ui/core-utils"
 
-import type { Digest, Kit, Pick } from "./digest"
-import { RESUME_VARIANTS, SOFTWARE_VARIANTS } from "./digest"
+import { messageOf } from "./ask-id"
+import {
+  type Digest,
+  type Kit,
+  type Pick,
+  RESUME_VARIANTS,
+  SOFTWARE_VARIANTS,
+  type SUGGESTION_ENDS,
+} from "./digest"
 import { fingerprint, role as roleOf } from "./fingerprint"
 import {
   EXCLUDED_TITLE,
@@ -205,6 +212,84 @@ function redraftFindings(digest: Digest): ReadonlyArray<Finding> {
   return found
 }
 
+type Answer = Digest["scouts"][number]
+
+/** The `rule` of a suggested job that was closed, and of one I had (ROUTINE.md §8). */
+const CLOSED_RULE = "no longer open"
+const HAD_RULE = "already yours"
+/** What a poor one's rule never is: each says something else became of it. */
+const NOT_POOR: ReadonlySet<string> = new Set([
+  CLOSED_RULE,
+  HAD_RULE,
+  "already decided",
+])
+
+/** What each end of a suggested job is as a scout's answer (ROUTINE.md §3). */
+const END_AS: Readonly<
+  Record<
+    (typeof SUGGESTION_ENDS)[number],
+    {
+      readonly verdict: Answer["verdict"]
+      /** Whether it names the page it was read on. */
+      readonly isRead: boolean
+      readonly says: (answer: Answer) => boolean
+    }
+  >
+> = {
+  picked: { verdict: "agree", isRead: true, says: (a) => a.pickId !== null },
+  waits: { verdict: "agree", isRead: true, says: (a) => a.pickId === null },
+  poor: {
+    verdict: "disagree",
+    isRead: true,
+    says: (a) =>
+      a.review !== null || (a.rule !== null && !NOT_POOR.has(a.rule)),
+  },
+  unread: { verdict: "not-found", isRead: false, says: () => true },
+  closed: {
+    verdict: "disagree",
+    isRead: false,
+    says: (a) => a.rule === CLOSED_RULE,
+  },
+  had: { verdict: "disagree", isRead: false, says: (a) => a.rule === HAD_RULE },
+}
+
+/** What is wrong with the answer to a suggested job, or with one that says it is none. */
+function suggestedFindings(answer: Answer, at: string): Array<Finding> {
+  const isSuggested = messageOf(answer.scoutId) !== null
+  if (answer.suggested === null) {
+    return isSuggested
+      ? [{ path: `${at}.suggested`, message: "a suggested job says its end" }]
+      : []
+  }
+  if (!isSuggested) {
+    return [
+      { path: `${at}.suggested`, message: "only a suggested job has an end" },
+    ]
+  }
+  const { end, read } = answer.suggested
+  const as = END_AS[end]
+  return [
+    ...(answer.verdict === as.verdict && as.says(answer)
+      ? []
+      : [
+          {
+            path: `${at}.suggested.end`,
+            message: `${end} doesn't go with its verdict, pick or rule`,
+          },
+        ]),
+    ...((read !== null) === as.isRead
+      ? []
+      : [
+          {
+            path: `${at}.suggested.read`,
+            message: as.isRead
+              ? `${end} names the page it was read on`
+              : `${end} names no page`,
+          },
+        ]),
+  ]
+}
+
 /**
  * What a pasted message may have put in an answer to it: a link, an email, a
  * postbox, or a number long enough to be a phone's or an account's, however
@@ -275,6 +360,9 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
   const prints = new Map<string, string>()
   const roles = new Map<string, string>()
   const fromScouts = new Set(digest.scouts.map((s) => s.pickId))
+  const fromSuggestions = new Set(
+    digest.scouts.flatMap((s) => (s.suggested === null ? [] : [s.pickId]))
+  )
 
   for (const track of TRACKS) {
     const count = digest.picks.filter((p) => p.track === track).length
@@ -370,6 +458,12 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
   digest.picks.forEach((pick, i) => {
     const at = `picks.${i}`
     const { resume } = pick
+    if (fromSuggestions.has(pick.id) && pick.kit.coverLetter === null) {
+      found.push({
+        path: `${at}.kit.coverLetter`,
+        message: "a suggested job's pick has a cover letter",
+      })
+    }
     if (resume.kind === "build" && resume.ref !== digest.evidence.someUi) {
       found.push({
         path: `${at}.resume.ref`,
@@ -459,7 +553,9 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
       })
     }
     const age = posted ? daysBetween(posted, digest.day) : 0
-    if (age > MAX_POSTING_AGE_DAYS || age < 0) {
+    // A suggested job's age counts from its email, so its posting may be older.
+    const isStale = age > MAX_POSTING_AGE_DAYS && !fromSuggestions.has(pick.id)
+    if (isStale || age < 0) {
       found.push({
         path: `${at}.posting.postedOn`,
         message:
@@ -508,8 +604,14 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
     roles.set(role, at)
   })
 
+  const answered = new Set<string>()
   digest.scouts.forEach((scout, i) => {
     const at = `scouts.${i}`
+    if (answered.has(scout.scoutId)) {
+      found.push({ path: `${at}.scoutId`, message: "answered twice" })
+    }
+    answered.add(scout.scoutId)
+    found.push(...suggestedFindings(scout, at))
     const unscored =
       scout.verdict === "not-found"
         ? "a scout the run couldn't find"
