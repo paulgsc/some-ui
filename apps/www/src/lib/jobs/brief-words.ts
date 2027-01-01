@@ -165,6 +165,8 @@ export const BRIEF_WORDS = {
   /** What I did, each kept with one tap. */
   scheduled: "I’ve scheduled it",
   done: "I’ve done it",
+  /** The same, of a message on a job board, whether or not it asked for anything (C3170). */
+  dealtThere: "I’ve dealt with it there",
   /** In its place while the day it is set for is to come (JT9). */
   inDiary: "It’s in my diary",
   noGo: "Not interested",

@@ -11,7 +11,13 @@ import type { JSX, ReactNode } from "react"
 import { useId } from "react"
 import { assertNever, cn, mailtoAddress, mailtoOf } from "@some-ui/core-utils"
 import type { JobBrief } from "@some-ui/job-desk"
-import { contentCards, pacificDay, requestOf, stepOf } from "@some-ui/job-desk"
+import {
+  BOARD_MESSAGES,
+  contentCards,
+  pacificDay,
+  requestOf,
+  stepOf,
+} from "@some-ui/job-desk"
 import { CardLink } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { ExternalLink, Mail } from "lucide-react"
@@ -473,6 +479,18 @@ const DoIt = ({
     </p>
   )
   const act = brief === null ? null : stepOf(brief).act
+  // A board's message opens on the board, whatever its deck says or with none.
+  const there = board === null ? undefined : BOARD_MESSAGES[board]
+  if (board !== null && there !== undefined) {
+    return (
+      <div className="flex flex-col">
+        <Out href={there} onOpen={onOpen}>
+          {W.openOnBoard(board)}
+        </Out>
+        {next(W.onBoard(board))}
+      </div>
+    )
+  }
   if (act !== null) {
     return (
       <div className="flex flex-col">
@@ -497,24 +515,19 @@ const DoIt = ({
         </Out>
       )}
       {next(
-        board !== null
-          ? W.onBoard(board)
-          : // Never where there is another way: the email may also turn me down
-            // for another job (C1896, C3114).
-            to === undefined &&
-              brief !== null &&
-              request !== null &&
-              wrote !== null
-            ? [
-                W.inEmail(brief.company, wrote),
-                ...(step.state !== "owed" || replacedBy !== null
-                  ? []
-                  : [
-                      W.findIt(request.excerpt === null ? brief.company : null),
-                      W.thenSay,
-                    ]),
-              ].join(" ")
-            : W.thenSay
+        // Never where there is another way: the email may also turn me down
+        // for another job (C1896, C3114).
+        to === undefined && brief !== null && request !== null && wrote !== null
+          ? [
+              W.inEmail(brief.company, wrote),
+              ...(step.state !== "owed" || replacedBy !== null
+                ? []
+                : [
+                    W.findIt(request.excerpt === null ? brief.company : null),
+                    W.thenSay,
+                  ]),
+            ].join(" ")
+          : W.thenSay
       )}
     </div>
   )

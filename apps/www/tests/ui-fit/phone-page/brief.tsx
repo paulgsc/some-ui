@@ -286,6 +286,7 @@ export const BRIEF_FIXTURES = {
   "ask-booked": routed(Booked, "/jobs/brief/x"),
   "ask-moved": routed(Moved, "/jobs/brief/x"),
   "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
+  "ask-board": routed(slide("13", 3), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 
