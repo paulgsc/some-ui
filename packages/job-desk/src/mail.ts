@@ -12,14 +12,15 @@ import { goingOnFileName, goingOnFindings, JobGoingOnSchema } from "./going-on"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
 import { JobStepSchema, stepFileName, stepFindings } from "./step"
+import { JobTiesSchema, tiesFileName, tiesFindings } from "./ties"
 import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
 
 /**
  * The family of jobs events the mail pass (MAIL.md) reads from the owner's
- * mail (C1940): one file per Gmail message in the mailbox's `outcome`
- * folder, id `mail-<message id>`, which home takes into the Jobs record as
- * one event under that id, so a message read twice is one event. Its
- * members, told apart by `schema`:
+ * mail (C1940): files in the mailbox's `outcome` folder, each of which home
+ * takes into the Jobs record as one event under its id, so a message read
+ * twice is one event. An id is `mail-<message id>` but where a member says
+ * otherwise. Its members, told apart by `schema`:
  *
  * - `some-ui.job-outcome/1` (`./outcome`): a reply about an application;
  *   home's `outcome` event.
@@ -35,6 +36,8 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  *   event.
  * - `some-ui.job-going-on/1` (`./going-on`): news that an application goes
  *   on, asking nothing; home's `going-on` event.
+ * - `some-ui.job-ties/1` (`./ties`): what ties a message to others, as codes,
+ *   `ties-<message id>` beside the message's own; home doesn't take it yet.
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -47,6 +50,7 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobStepSchema,
   JobBookingSchema,
   JobGoingOnSchema,
+  JobTiesSchema,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
@@ -84,6 +88,9 @@ export function mailFileName(event: MailEvent): string {
     case "some-ui.job-going-on/1": {
       return goingOnFileName(event.id)
     }
+    case "some-ui.job-ties/1": {
+      return tiesFileName(event.id)
+    }
     default: {
       return assertNever(event)
     }
@@ -103,7 +110,7 @@ export type HeldFiles = {
  * of the message that another file holds is used. Home records one event an id,
  * the first, and tells no one of a second under it, so a request read later of
  * a message kept as news would be lost (C3113). What to do then is the pass's
- * text to say. A step's or a booking's id is its own rule.
+ * text to say. A step's, a booking's or a tie's id is its own rule.
  */
 export function usedIdFindings(
   event: MailEvent,
@@ -157,6 +164,9 @@ export function mailFindings(
     }
     case "some-ui.job-going-on/1": {
       return [...askIdFindings(event.id), ...goingOnFindings(event, name)]
+    }
+    case "some-ui.job-ties/1": {
+      return tiesFindings(event, name)
     }
     default: {
       return assertNever(event)

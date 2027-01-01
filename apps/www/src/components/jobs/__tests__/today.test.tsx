@@ -769,8 +769,8 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     expect(rows).toEqual([
       [
         "Your appointments",
-        "Infrastructure Engineer at Pine NetworkAn interview on Dec 31Thu, Dec 31, 10:00 AM PacificVideo callJoin the callRead the briefIt’s done",
-        "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail had it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the briefIt’s done",
+        "Infrastructure Engineer at Pine NetworkAn interview on Dec 31Thu, Dec 31, 10:00 AM PacificVideo callJoin the callRead the brief",
+        "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail had it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the brief",
         "Platform Engineer at Juniper ServicesThey called it off.Read the brief",
       ],
       [
@@ -800,8 +800,26 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       )
     })
     expect(texts()).toEqual(before)
-    fireEvent.click(screen.getAllByRole("button", { name: "It’s done" })[0])
-    expect(texts()).toEqual(before.slice(1))
+    // Only one whose day came can be done (JT9).
+    fireEvent.click(screen.getByRole("button", { name: "It’s done" }))
+    expect(texts()).toEqual(before.slice(0, -1))
+  })
+
+  it("keeps in Coming up a call I said is done before its day, with no way to say so again (JT9)", async () => {
+    vi.doMock("@/lib/build-profile", () => ({
+      hasAudience: (): boolean => true,
+    }))
+    vi.setSystemTime(new Date("2026-12-30T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedAppointments } = await import("@/test-support/jobs-asks")
+    seedAppointments(phoneJobs())
+    phoneJobs().answerOutcome("mail-18f0000000000009", { answer: "done" })
+    const { ComingUp } = await import("@/components/jobs/brief-links")
+    render(<ComingUp only="appointments" />)
+    const row = screen.getByText(/Pine Network/).closest("li")
+    expect(row?.textContent).toContain("An interview on Dec 31")
+    expect(row?.textContent).not.toContain("It’s done")
   })
 
   it("keeps on Today, not over Interview's practice, work I set a day for that is no meeting", async () => {

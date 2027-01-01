@@ -6,6 +6,7 @@ import type { Owed } from "./brief-owed"
 import { waitingOf } from "./brief-owed"
 import { standingAnswers } from "./next-step"
 import type { NextStepKind } from "./request"
+import { answerOn, setDayOf } from "./set-day"
 import { movedOn, settledIn, stepState } from "./step"
 import type { StepWorkInput } from "./step-work"
 import { byDay, capped, endedIn, asksIn, withdrawnIn } from "./step-work"
@@ -55,7 +56,8 @@ export function rehearsalsOwed(
   readonly later: number
 } {
   const withdrawn = withdrawnIn(input)
-  const answers = standingAnswers(input.recorded.flatMap((d) => d.nextSteps))
+  const given = input.recorded.flatMap((d) => d.nextSteps)
+  const answers = standingAnswers(given)
   const settled = settledIn(input.mail)
   const decks = standingBriefs(input.briefs)
   const steps = waitingOf(input)
@@ -79,9 +81,11 @@ export function rehearsalsOwed(
       if (deck === undefined) return []
       const { kind, on: named } = stepOf(deck)
       if (!isRehearsed(kind)) return []
+      const mine = answers.get(w.outcomeId)
+      const day = setDayOf({ ...w, deck, mail: input.mail, answers: given })
       const on = dayAhead(
         stepState(
-          answers.get(w.outcomeId) ?? null,
+          mine === undefined ? null : answerOn(mine, day, input.today),
           settled.get(w.outcomeId) ?? null
         ),
         // The day the step is for, never the day to answer by, nor

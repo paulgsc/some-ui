@@ -35,8 +35,9 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   `src/outcome.ts`), and trashes promotions and takes out of the inbox (to a hidden label, `Jobs kept`, C3217) rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
   is one family, `MailEventSchema` (`src/mail.ts`, C1940): a reply, an application a
   board's confirmation records (`src/application.ts`), and a reply that waits on me
-  but answers no application it can name (`src/waiting.ts`), and news that an
-  application goes on, asking nothing (`src/going-on.ts`; #4607), each one file for each thing a message says, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
+  but answers no application it can name (`src/waiting.ts`), news that an
+  application goes on, asking nothing (`src/going-on.ts`; #4607), each one file for each thing a message says, and what
+  ties a message to others, as codes, one file a message (`src/ties.ts`; #4720, which no text has the pass write yet), all with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
 - `MAIL-EVERY.md` is what the mail pass follows instead of most of `MAIL.md`
   once its `**Every message: …**` line reads `on`: every message in the inbox

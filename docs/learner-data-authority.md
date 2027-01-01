@@ -160,10 +160,14 @@ names, never the files, and what it says of itself (the day and time to answer
 by, the times offered, how long, how and where they meet, how many attempts,
 the rule on AI help, their page and who a reply goes to); an appointment's
 time, how and where they meet and the link that joins it; that an employer
-wrote that an application goes on, and the day (#4638); and, in the mailbox's
+wrote that an application goes on, and the day (#4638); once its texts say so, the job
+an email names, and codes of its thread, meeting, scheduling link, posting and sender's
+domain, and whether that domain reads like the company's
+name (C3178); and, in the mailbox's
 `run` folder, Gmail's own ids of the messages read, each with a coarse class
 that never tells a rejection from a view or a receipt (C1896). No link to an
-email is kept (C3114).
+email is kept (C3114). A code says that two emails share something; who already suspects
+one exact link or domain can confirm it by its code (C3179).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's

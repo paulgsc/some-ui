@@ -69,6 +69,7 @@ export const JobsRecord = (): JSX.Element => {
       <AnsweredAsks />
       {applications.length > 0 && (
         <Applications
+          today={today}
           rows={applications.map((a) =>
             rowOf(a, courseOf(state, a, today, dayOf))
           )}

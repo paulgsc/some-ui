@@ -41,6 +41,7 @@ import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
 import type { Ask } from "@/lib/jobs/concerns"
 import { asksOf } from "@/lib/jobs/concerns"
+import type { Answered } from "@/lib/jobs/course"
 import { openAskIds, savedForLater, stepsTaken } from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
@@ -77,8 +78,9 @@ function useOpenedAt(initialOutcomeId: string): {
   readonly view: BriefView
 } {
   const { state, drafts } = useJobs()
+  const today = pacificDay(useMinuteClock())
   const [opened] = useState(() => {
-    const view = briefView(state, initialOutcomeId)
+    const view = briefView(state, initialOutcomeId, today)
     const asks = view.answer === null ? asksOf(state, drafts) : []
     return {
       own: asks.find((a) => a.id === initialOutcomeId),
@@ -93,13 +95,14 @@ function useOpenedAt(initialOutcomeId: string): {
       view,
     }
   })
-  const { step, answer, beside, appointment } = briefView(
+  const { step, answer, aheadOn, beside, appointment } = briefView(
     state,
-    initialOutcomeId
+    initialOutcomeId,
+    today
   )
   return {
     ...opened,
-    view: { ...opened.view, step, answer, beside, appointment },
+    view: { ...opened.view, step, answer, aheadOn, beside, appointment },
   }
 }
 
@@ -117,16 +120,21 @@ const BackLink = (): JSX.Element | null =>
 
 /**
  * Where the step stands, in words, or null while it is owed: what I said, or
- * what my mail showed when I said nothing. A kept `go` reads as it was said.
+ * what my mail showed when I said nothing. A kept `go` reads as it was said,
+ * and so does a done from before its day (JT9), with the day beside it.
  */
-function saidOf(step: StepState, wentThrough: boolean): string | null {
+function saidOf(step: StepState, answer: Answered | null): string | null {
   switch (step.state) {
     case "owed": {
       return null
     }
     case "scheduled": {
       if (step.by === "signal") return W.said.mailScheduled(step.on)
-      return wentThrough ? W.said.go : W.said.scheduled(step.on ?? undefined)
+      if (answer?.answer === "done" && step.on !== null)
+        return W.said.doneEarly(step.on)
+      return answer?.answer === "go"
+        ? W.said.go
+        : W.said.scheduled(step.on ?? undefined)
     }
     case "done": {
       return step.by === "signal" ? W.said.mailDone : W.said.done
@@ -186,6 +194,7 @@ const keepDraft = (outcomeId: string, draft: AskDraft): void =>
 const Decide = ({
   outcomeId,
   said,
+  aheadOn,
   mayGo,
   others,
   draft,
@@ -194,6 +203,8 @@ const Decide = ({
 }: {
   outcomeId: string
   said: string | null
+  /** The day it is set for, while that is to come: it can't be done yet (JT9). */
+  aheadOn: string | null
   /** Whether it was read from my mail and waits on me no more, so its email may be gone from the inbox. */
   mayGo: boolean
   /** What else its job asked when I opened it. */
@@ -253,11 +264,17 @@ const Decide = ({
         </Button>
         <Button
           type="button"
-          aria-label={named(W.done)}
+          aria-label={named(aheadOn === null ? W.done : W.inDiary)}
           variant="outline"
-          onClick={() => answer({ answer: "done" })}
+          onClick={() =>
+            answer(
+              aheadOn === null
+                ? { answer: "done" }
+                : { answer: "scheduled", on: aheadOn }
+            )
+          }
         >
-          {W.done}
+          {aheadOn === null ? W.done : W.inDiary}
         </Button>
         <Button
           type="button"
@@ -389,14 +406,14 @@ export const BriefScreen = ({
     setLast((last) => ({ kept: next, keptNth: last.keptNth + 1 }))
   const putAside = (): void => {
     // The button stays as it was when I opened it, though its job ended since.
-    if (briefView(state, outcomeId).ask === null) {
+    if (briefView(state, outcomeId, today).ask === null) {
       setKept("ended")
       return
     }
     const isKept = phoneJobs().answerOutcome(outcomeId, { answer: "later" })
     setKept(isKept ? "later" : "not-kept")
   }
-  const said = saidOf(view.step, view.answer?.answer === "go")
+  const said = saidOf(view.step, view.answer)
   const names = view.names
   const page = Math.min(Math.max(card, 0), SLIDES.length - 1)
   const slide = SLIDES[page]
@@ -520,6 +537,7 @@ export const BriefScreen = ({
                 <Decide
                   outcomeId={outcomeId}
                   said={said}
+                  aheadOn={view.aheadOn}
                   mayGo={
                     view.wrote !== null &&
                     (said !== null || view.replacedBy !== null)
