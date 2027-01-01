@@ -364,6 +364,7 @@ jobs:
               tests/ui-fit/stays-put-www.spec.ts \
               tests/ui-fit/attention-fit.spec.ts \
               tests/ui-fit/brief-fit.spec.ts \
+              tests/ui-fit/suggested-fit.spec.ts \
               tests/ui-fit/cast-fit.spec.ts \
               tests/ui-fit/clock-fit.spec.ts \
               tests/ui-fit/episodes-fit.spec.ts \

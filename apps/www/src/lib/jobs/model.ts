@@ -172,6 +172,8 @@ export type ScoutDraft = {
   location?: string
   /** The day its page says it was posted, or null when the page shows none. */
   postedOn?: string | null
+  /** The suggested job whose posting I pasted, by its event's id (#4721). */
+  suggestionId?: string
 } & (
   | { track: "software"; family: null }
   | { track: "adjacent"; family: AdjacentFamily }
@@ -274,6 +276,23 @@ export type JobEvent = { id: string; at: string } & (
   | {
       type: "going-on"
       fingerprint: string
+      /** The day it was sent, in America/Los_Angeles. */
+      on: string
+      source: "mail"
+    }
+  /**
+   * A job a board suggested to me by email (`some-ui.job-suggestion/1`,
+   * #4721), which I didn't apply to, `at` when it was sent. It is no
+   * application and waits on nothing: the morning run answers it in a
+   * digest's `scouts`, under this id (`./suggested`). Only home records it.
+   */
+  | {
+      type: "suggested"
+      company: string
+      title: string
+      location: string
+      pay: string | null
+      board: Board
       /** The day it was sent, in America/Los_Angeles. */
       on: string
       source: "mail"
@@ -660,6 +679,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "mail-waiting":
     case "step-settled":
     case "going-on":
+    case "suggested":
     case "step-booking":
     case "outcome-withdrawn":
     case "disagree":
@@ -767,6 +787,7 @@ function withinLimits(event: Draft): boolean {
     case "mail-waiting":
     case "step-settled":
     case "going-on":
+    case "suggested":
     case "step-booking": {
       return false
     }

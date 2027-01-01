@@ -38,6 +38,8 @@ import {
   standingOf,
   timedMinutes,
 } from "@/lib/jobs/standing"
+import { suggestedPick } from "@/lib/jobs/suggested"
+import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
 import { draftVoice, pickOwner } from "@/lib/jobs/voice-forms"
 import {
   addHowItWent,
@@ -754,6 +756,7 @@ export const PickFlow = ({
   }
   const pickRef = { day, pickId, fingerprint: pick.fingerprint }
   const progress = progressOf(state, day, pickId)
+  const suggested = suggestedPick(state, day, pickId)
   const reached =
     progress.kind === "open"
       ? Math.max(progress.step, 1)
@@ -782,6 +785,11 @@ export const PickFlow = ({
         <span className="text-muted-foreground text-sm">
           {postingLine(pick.posting)}
         </span>
+        {suggested !== null && (
+          <span className="text-muted-foreground text-xs">
+            {SUGGESTED_WORDS.pick(suggested)}
+          </span>
+        )}
         <span className="text-xs">{resumeLabel(pick.resume)}</span>
       </header>
       <nav aria-label="Steps" className="grid grid-cols-5 gap-1">

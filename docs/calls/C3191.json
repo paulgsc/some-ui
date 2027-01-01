@@ -1,0 +1,21 @@
+{
+  "id": "C3191",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/suggested.ts",
+    "some-ui:apps/www/src/lib/jobs/suggested-words.ts",
+    "some-ui:apps/www/src/components/jobs/suggested.tsx"
+  ],
+  "chose": "Jobs a board suggested by email are listed under Jobs › Scout, in a closed row for each way they stand, and asked of nobody: no count on Today, no notice. One that couldn't be read keeps its search on the board and a way to paste its posting. One I had, or have dealt with since, and one whose answer this phone doesn't hold, are counted and never named. Each drops off 30 days after its email, but for a good one no place came free for, which stays under a line of its own.",
+  "options": [
+    "closed rows under Scout, asking for nothing",
+    "a list on Today, with each one that couldn't be read asking for its posting",
+    "only the good ones, as picks, and nothing said of the rest"
+  ],
+  "gray": "The owner asked that unreadable ones not be lost and that Today stay short, and didn't say where the rest are seen. Most suggestions can't be read yet, so asking about each would fill Today. Naming one they already had could name a job that turned them down (C1896).",
+  "undo": "Remove SuggestedRows from Jobs › Scout. The record home keeps is untouched, and picks made from a suggestion stay picks.",
+  "refs": [
+    "#4721"
+  ]
+}

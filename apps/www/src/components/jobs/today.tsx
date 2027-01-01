@@ -44,6 +44,8 @@ import {
   progressOf,
   standingOf,
 } from "@/lib/jobs/standing"
+import { suggestedPick } from "@/lib/jobs/suggested"
+import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
 import { doneOn, nextPick } from "@/lib/jobs/today"
 import { followed, letGo, opened, tidings } from "@/lib/jobs/today-list"
 import {
@@ -190,6 +192,7 @@ const NextPick = ({
   const { ready, resume } = readiness(state, day, pick)
   const untouched = decisionOf(state, day, pick.id) === null
   const pickRef = { day, pickId: pick.id, fingerprint: pick.fingerprint }
+  const suggested = suggestedPick(state, day, pick.id)
   const visit = useScreenVisit()
   const offer = useOfferOf("todays-pick", day, pick.id)
   const link = {
@@ -207,6 +210,11 @@ const NextPick = ({
       <span className="text-muted-foreground text-sm">
         {postingLine(pick.posting)}
       </span>
+      {suggested !== null && (
+        <span className="text-muted-foreground text-xs">
+          {SUGGESTED_WORDS.pick(suggested)}
+        </span>
+      )}
       <p className="bg-muted rounded-xl p-3 text-sm">{pick.scores.fitWhy}</p>
       {ready.length > 0 && (
         <section className="flex flex-col gap-1.5 rounded-xl border p-3">
