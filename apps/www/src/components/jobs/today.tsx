@@ -656,6 +656,8 @@ const Today = ({
   const [listedOn, setListedOn] = useState(day)
   if (listedOn !== day) {
     setListedOn(day)
+    // Picks that were up with nothing over them stay up under what waits now.
+    if (now.listed.length === 0) setOnward(true)
     setListing(opened(news))
     setFront(frontOf(state, asks))
   }

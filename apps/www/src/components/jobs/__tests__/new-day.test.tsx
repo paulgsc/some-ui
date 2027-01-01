@@ -194,3 +194,41 @@ it("work I planned for a day that has gone waits on Today again, and can be put 
   })
   expect(waits().some((w) => w.startsWith("mail-c6"))).toBe(false)
 })
+
+it("Today keeps what I was typing among the picks when a request comes back over them", async () => {
+  const jobs = await seeded()
+  // Nothing new waits but work I planned, so the picks are up by themselves.
+  const { asksOf } = await import("@/lib/jobs/concerns")
+  const { state, drafts } = jobs.getSnapshot()
+  for (const { id } of asksOf(state, drafts, "2026-12-29"))
+    jobs.answerOutcome(
+      id,
+      id === "mail-c6"
+        ? { answer: "scheduled", on: "2026-12-30" }
+        : { answer: "done" }
+    )
+  const { digest } = await import("@/lib/jobs/__tests__/fixture")
+  jobs.keeping.fetched([digest("2026-12-29")])
+  const { JobsToday } = await import("@/components/jobs/today")
+  const Today = (): JSX.Element => (
+    <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+  )
+  render(<Today />)
+  expect(
+    screen.queryByRole("button", { name: "Go on to new picks" })
+  ).toBeNull()
+  for (const name of [
+    /^Show the postings left out/,
+    "I’d have picked this",
+  ] as const)
+    fireEvent.click(screen.getByRole("button", { name }))
+  const note = (): HTMLTextAreaElement =>
+    screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: "Why Software Engineer II",
+    })
+  fireEvent.change(note(), { target: { value: "Close to home" } })
+  pastMidnight(jobs)
+  comeBack()
+  expect(screen.getByRole("heading", { name: /New requests/ })).toBeTruthy()
+  expect(note().value).toBe("Close to home")
+})
