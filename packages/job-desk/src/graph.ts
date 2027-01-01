@@ -24,7 +24,9 @@ import {
  *   words on two entries stands: no rule puts together two I said are apart,
  *   and two I said are the same go together, in one application or as
  *   one of several, but where an older such word, or two I said are apart,
- *   stands in the way. An application in the record is never unplaced.
+ *   stands in the way. An application in the record is never unplaced. A key
+ *   is given as a reason only where another entry of its application has it
+ *   too.
  * - Family: each inbox of the three sets in `__tests__/fixtures/graph`,
  *   shuffled; every pair in it said to be the same or apart, and then the
  *   other way; and random graphs of up to nine entries over few names, jobs,
@@ -477,6 +479,7 @@ export function graphOf(
 
   // Where none names a job, what one company sends is one application.
   for (const [x, y] of pairs(lone)) {
+    if (applications.isOne(x, y)) continue
     const [a, b] = [nowOf(x), nowOf(y)]
     if (
       isOneEmployer(a, b) &&
