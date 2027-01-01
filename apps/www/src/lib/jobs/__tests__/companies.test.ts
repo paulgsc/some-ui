@@ -452,3 +452,173 @@ describe("a company with two jobs of mine", () => {
     )
   })
 })
+
+describe("what ties emails to each other (#4720)", () => {
+  const job = (n: number, company: string, title: string): JobEvent => ({
+    id: `mail-b${String(n)}`,
+    at: "2026-12-01T18:00:00Z",
+    type: "applied",
+    fingerprint: `${company}|${title}|remote`.toLowerCase(),
+    company,
+    title,
+    location: "Remote",
+    board: "indeed",
+    on: "2026-12-01",
+    note: "",
+    source: "mail",
+  })
+  const ask = (n: number, company: string): JobEvent => ({
+    id: `mail-a${String(n)}`,
+    at: "2026-12-20T18:00:00Z",
+    type: "mail-waiting",
+    company,
+    event: "screen",
+    on: "2026-12-20",
+    note: "",
+    source: "mail",
+  })
+  const ties = (
+    message: string,
+    over: Partial<Extract<JobEvent, { type: "mail-ties" }>>
+  ): JobEvent => ({
+    id: `ties-${message}`,
+    at: "2026-12-20T18:00:00Z",
+    type: "mail-ties",
+    on: "2026-12-20",
+    role: null,
+    cleaned: 1,
+    sender: null,
+    ties: [],
+    source: "mail",
+    ...over,
+  })
+  const meeting = { is: "meeting", code: "0b7d52e19ac4f863" }
+  const together = (log: ReadonlyArray<JobEvent>): number => {
+    const jobs = fresh()
+    jobs.keeping.merged(log, true, 0)
+    return pageOf(jobs, "mail-a1").company.asks.size
+  }
+  const two = [ask(1, "Quillon"), ask(2, "Marrow Lane")]
+
+  it("joins two emails about one meeting though they sign unlike names, and says so", () => {
+    expect(together(two)).toBe(1)
+    const jobs = fresh()
+    jobs.keeping.merged(
+      [
+        ...two,
+        ties("a1", { ties: [meeting] }),
+        ties("a2", { ties: [meeting] }),
+      ],
+      true,
+      0
+    )
+    const { company } = pageOf(jobs, "mail-a1")
+    expect([...company.asks.keys()]).toEqual(["mail-a1", "mail-a2"])
+    expect(COMPANY_WORDS.why(company)).toContain("the same meeting")
+  })
+
+  it("compares no codes made two ways, and passes over a kind it doesn't know", () => {
+    for (const other of [
+      { cleaned: 2, ties: [meeting] },
+      { ties: [{ ...meeting, is: "later" }] },
+    ])
+      expect(
+        together([...two, ties("a1", other), ties("a2", { ties: [meeting] })])
+      ).toBe(1)
+    expect(
+      together([
+        ...two,
+        ties("a1", { ties: [{ ...meeting, is: "later" }] }),
+        ties("a2", { ties: [{ ...meeting, is: "later" }] }),
+      ])
+    ).toBe(1)
+  })
+
+  const mine = [
+    job(1, "Quillon", "Backend Engineer"),
+    job(2, "Quillon", "Data Engineer"),
+  ]
+  const roleOf = (
+    log: ReadonlyArray<JobEvent>,
+    id = "mail-a1"
+  ): string | null => {
+    const jobs = fresh()
+    jobs.keeping.merged(log, true, 0)
+    return pageOf(jobs, id).company.asks.get(id)?.role ?? null
+  }
+
+  it("tells which of two jobs an email is about, by anything it shares or the job it names", () => {
+    const log = [...mine, ask(1, "Quillon")]
+    expect(roleOf(log)).toBeNull()
+    expect(roleOf([...log, ties("a1", { role: "Data Engineer" })])).toBe(
+      "Data Engineer"
+    )
+    for (const is of ["meeting", "thread", "link", "posting"]) {
+      const shared = { ties: [{ ...meeting, is }] }
+      expect(roleOf([...log, ties("b2", shared), ties("a1", shared)])).toBe(
+        "Data Engineer"
+      )
+    }
+  })
+
+  it("makes no second job of one worded another way, or not named", () => {
+    const [backend] = mine
+    for (const role of ["Backend Engineer II", "-", "Not stated"]) {
+      const jobs = fresh()
+      jobs.keeping.merged(
+        [backend, ask(1, "Quillon"), ask(2, "Quillon"), ties("a1", { role })],
+        true,
+        0
+      )
+      const { company } = pageOf(jobs, "mail-a2")
+      expect(company.jobs).toHaveLength(1)
+      expect(company.asks.size).toBe(2)
+    }
+  })
+
+  it("guesses for neither of two asks of one email", () => {
+    const second = { ...ask(1, "Quillon"), id: "mail-a1-a2" }
+    const first: JobEvent = {
+      id: "mail-a1",
+      at: "2026-12-20T18:00:00Z",
+      type: "outcome",
+      fingerprint: "quillon|backend engineer|remote",
+      event: "screen",
+      on: "2026-12-20",
+      note: "",
+      source: "mail",
+    }
+    const log = [...mine, first, second]
+    for (const over of [{ role: "Backend Engineer" }, { ties: [meeting] }])
+      expect(roleOf([...log, ties("a1", over)], "mail-a1-a2")).toBeNull()
+  })
+
+  it("keeps the job its deck or my application names over the one in its codes", () => {
+    const named: JobEvent = {
+      id: "mail-a1",
+      at: "2026-12-20T18:00:00Z",
+      type: "outcome",
+      fingerprint: "quillon|backend engineer|remote",
+      event: "screen",
+      on: "2026-12-20",
+      note: "",
+      source: "mail",
+    }
+    expect(
+      roleOf([...mine, named, ties("a1", { role: "Data Engineer" })])
+    ).toBe("Backend Engineer")
+  })
+
+  it("joins two that sign unlike names from one company's own site, when its codes are made one way", () => {
+    const own = { site: "4f2a9c01d7be3386", isLikeName: true }
+    const from = (cleaned: number): number =>
+      together([
+        ask(1, "Quillon"),
+        ask(2, "Marrow Lane"),
+        ties("a1", { sender: own }),
+        ties("a2", { sender: { ...own, isLikeName: false }, cleaned }),
+      ])
+    expect(from(1)).toBe(2)
+    expect(from(2)).toBe(1)
+  })
+})

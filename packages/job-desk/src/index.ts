@@ -134,7 +134,7 @@ export {
 } from "./request"
 export { messageOf } from "./ask-id"
 export type { Entry, Evidence, Placed } from "./graph"
-export { graphOf } from "./graph"
+export { graphOf, isSameJob } from "./graph"
 export { settledOnly } from "./trash"
 export type { MailEvent } from "./mail"
 export {
