@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "monday": "tsx scripts/monday.ts",
     "essay": "tsx scripts/essay.ts",
-    "quickfire": "tsx scripts/quickfire.ts"
+    "quickfire": "tsx scripts/quickfire.ts",
+    "reading": "tsx scripts/reading.ts"
   },
   "dependencies": {
     "@some-ui/burn-ins": "workspace:*",

@@ -1,0 +1,20 @@
+{
+  "id": "C3158",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "packages/ui/interview-week/QUICKFIRE-ROUTINE.md",
+    "packages/ui/interview-week/src/lib/reading",
+    "packages/ui/interview-week/scripts/reading.ts"
+  ],
+  "chose": "The Quickfire routine writes the readings, each night at 02:17, as a part of its own after the cards and the essay, with a command and a folder of its own, so neither holds the other back. It reads each reflection said from 2027-w01 on, and in doubt takes it as asking. A reason said for a card may ask too, and is answered only when it does. A reading is at most 900 words and usually half that: a definition, a law and what follows, with no analogy, each claim beside a program run there or an official page's own sentence. It covers Rust, TypeScript, React and Next.js, and refuses the rest, saying so and keeping what was asked for. At most three are written a night; the rest wait and are shown waiting. A reflection home couldn't make out waits two days, in which it may be heard again, and is then answered by saying so.",
+  "options": [
+    "the Quickfire routine, as a part of its own (this)",
+    "the reflections routine at 09:00; rejected: it writes Korean scenes, and has none of the compilers or the page reader a reading is proved with",
+    "a routine of its own; not chosen: another scheduled task with the same set-up, for a few asks a week",
+    "a button that asks for a reading, so nothing has to be read into what was said; not chosen: the owner asked to say it in the reflection"
+  ],
+  "gray": "The owner asked for readings generated from what they say, and left open who writes them, when, how long they are, what they may cover and what counts as asking.",
+  "undo": "Take \"Readings\" out of QUICKFIRE-ROUTINE.md. The limits are constants in `src/lib/reading`.",
+  "refs": ["#4697", "#4469"]
+}

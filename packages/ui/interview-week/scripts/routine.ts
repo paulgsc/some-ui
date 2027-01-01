@@ -1,7 +1,8 @@
 /**
  * What this package's routine commands share (`./monday.ts`, the interview
  * week; `./essay.ts`, the essay on the week that ended; `./quickfire.ts`,
- * the week's Quickfire cards): the checkout's root,
+ * the week's Quickfire cards; `./reading.ts`, the readings asked for there):
+ * the checkout's root,
  * the bundle made again so `finish` never builds from one edited since, the
  * files `finish` writes to `out`, their put, and the four
  * subcommands.

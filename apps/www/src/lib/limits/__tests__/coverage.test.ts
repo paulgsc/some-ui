@@ -133,6 +133,10 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
   "packages/ui/interview-week/src/lib/faults/read.ts#READ_WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/faults/words.ts#WORDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/week/index.ts#SLUG_MAX": ONE_ITEM,
+  "packages/ui/interview-week/src/lib/reading/owed.ts#REASONS_DAYS":
+    "How long the Quickfire routine looks for a reading asked for in a card's reason (C3158). The phone keeps nothing by it.",
+  "packages/ui/interview-week/src/lib/reading/owed.ts#UNHEARD_DAYS":
+    "How long the Quickfire routine waits for a reflection to be heard again (C3158). The phone keeps nothing by it.",
   "packages/ui/interview-week/src/lib/week/index.ts#QUESTIONS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/week/index.ts#CARDS_MAX": ONE_ITEM,
   "packages/ui/interview-week/src/lib/week/index.ts#RESEARCH_MAX": ONE_ITEM,

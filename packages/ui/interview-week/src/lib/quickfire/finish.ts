@@ -65,32 +65,33 @@ const needsSays = (
   expect.outcome === "panics" ||
   (expect.outcome === "compile-error" && expect.code === null)
 
+/** What proves a fact, as the model writes it: a program to run, or a page that says it. */
+export const ProofValuesSchema = z.discriminatedUnion("kind", [
+  z
+    .strictObject({
+      kind: z.literal("run"),
+      program: TextSchema,
+      /** What it does, which the run has to show. */
+      expect: z.union([RustExpectSchema, TypeScriptExpectSchema]),
+      /** Some of the error's message, where nothing else tells it from any other mistake (`needsSays`). */
+      says: TextSchema.min(
+        SAYS_LEAST,
+        `says is at least ${SAYS_LEAST} characters of the error's message, without its class's name`
+      ).optional(),
+    })
+    .refine(
+      ({ expect, says }) => needsSays(expect) === (says !== undefined),
+      "says is some of the error's message, for a program that throws or panics, or that rustc refuses with no code: write it there, and only there"
+    ),
+  DocsSchema,
+])
+
 const CardValuesSchema = z.strictObject({
   ...writtenFields,
   /** A new fact's; one asked again keeps its own. */
   concept: writtenFields.concept.optional(),
   proof: z
-    .array(
-      z.discriminatedUnion("kind", [
-        z
-          .strictObject({
-            kind: z.literal("run"),
-            program: TextSchema,
-            /** What it does, which the run has to show. */
-            expect: z.union([RustExpectSchema, TypeScriptExpectSchema]),
-            /** Some of the error's message, where nothing else tells it from any other mistake (`needsSays`). */
-            says: TextSchema.min(
-              SAYS_LEAST,
-              `says is at least ${SAYS_LEAST} characters of the error's message, without its class's name`
-            ).optional(),
-          })
-          .refine(
-            ({ expect, says }) => needsSays(expect) === (says !== undefined),
-            "says is some of the error's message, for a program that throws or panics, or that rustc refuses with no code: write it there, and only there"
-          ),
-        DocsSchema,
-      ])
-    )
+    .array(ProofValuesSchema)
     .min(1, "a key with no proof can't be offered"),
 })
 type CardValues = z.infer<typeof CardValuesSchema>
@@ -161,7 +162,7 @@ const firstError = (
  * line of source node prints above it or the stack below; nothing for a run
  * no error ended.
  */
-const endedSaying = (run: ProgramRun): string =>
+export const endedSaying = (run: ProgramRun): string =>
   run.outcome === "throws"
     ? (/\n[ \t]*\^+[ \t]*\n\n?(?:[\w$ [\]]*: )?([\s\S]*?)(?=\n {4}at |\n\nNode\.js|$)/.exec(
         run.stderr
@@ -174,12 +175,18 @@ const endedSaying = (run: ProgramRun): string =>
           )?.[1] ?? "")
         : ""
 
-type Proved = { readonly proof: unknown } | { readonly problem: string }
+type Proved =
+  | {
+      readonly proof: unknown
+      /** What it did, for a program. */
+      readonly run: Exclude<ProgramRun, { outcome: "stopped" }> | null
+    }
+  | { readonly problem: string }
 
 /** One proof, made here: the run or the page it names, or why it doesn't hold. */
 async function proved(
   subject: Subject,
-  proof: CardValues["proof"][number],
+  proof: z.infer<typeof ProofValuesSchema>,
   proving: Proving
 ): Promise<Proved> {
   if (proof.kind === "docs") {
@@ -198,7 +205,9 @@ async function proved(
         problem: `${proof.url} led to ${page.at}, which isn't ${subject}'s own docs`,
       }
     const why = quoteProblem(page.html, proof.says)
-    return why === null ? { proof } : { problem: `${proof.url}: ${why}` }
+    return why === null
+      ? { proof, run: null }
+      : { problem: `${proof.url}: ${why}` }
   }
   const { runs } = PROOFS[subject]
   if (runs === null)
@@ -214,6 +223,7 @@ async function proved(
           ...(react === undefined ? {} : { react }),
           run,
         },
+        run,
       }
     : {
         problem: `its program doesn't do what it says (${JSON.stringify({ ...proof.expect, says: proof.says })}): ${didOf(run)}`,
@@ -224,7 +234,9 @@ async function proved(
  * `proved`, whatever it throws said of its own card (QP2): a tool that is
  * missing here, or a page nested deeper than the stack holds.
  */
-async function provedAlone(...of: Parameters<typeof proved>): Promise<Proved> {
+export async function provedAlone(
+  ...of: Parameters<typeof proved>
+): Promise<Proved> {
   try {
     return await proved(...of)
   } catch (error) {
