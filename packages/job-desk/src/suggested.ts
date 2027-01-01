@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { AppliedPartSchema, BOARDS, NOT_STATED } from "./application"
 import {
+  oneLine,
   type PagePosting,
   type Posting,
   postingRef,
@@ -87,8 +88,6 @@ function searchesFor(
     { query: `${query} job`, hosts: null },
   ]
 }
-
-const plain = (value: string): string => value.replace(/\s+/g, " ").trim()
 
 const ASKS =
   /\b(?:requirements?|qualifications?|required|must[- ]haves?|skills|(?:your|relevant|preferred|work) experience|what (?:you['’]?ll|you will|you) (?:bring|need|have)|what we(?:['’]re| are) looking for|who you are|you have(?! (?:the|a|an)\b)|you bring|about you|ideal candidate|your (?:profile|background)|looking for|you(?:['’]ll| will)? need)\b|^\W*experience\W*$/i
@@ -222,7 +221,7 @@ function pick<M extends Match>(
     matches.some(
       (b) =>
         sourceOf(a) === sourceOf(b) &&
-        plain(a.posting.description) !== plain(b.posting.description)
+        oneLine(a.posting.description) !== oneLine(b.posting.description)
     )
   )
   if (isSplit) return "several"
@@ -261,8 +260,8 @@ const MAX_DAYS_UP = 60
 /**
  * Whether an ended posting is the end of the job suggested. The board said it
  * was open on the email's day, and calling an open job closed loses it for
- * good: so only the employer's own page says so, of a posting put up not long
- * before the email and ended no earlier than it.
+ * good: so only the employer's own page says so, of a posting put up by the
+ * email's day, not long before it, and ended no earlier than it.
  */
 const isEndOf = (
   job: Suggested,
@@ -273,6 +272,7 @@ const isEndOf = (
   on !== null &&
   on >= job.on &&
   posting.postedOn !== null &&
+  posting.postedOn <= job.on &&
   posting.postedOn >= addDays(job.on, -MAX_DAYS_UP)
 
 type ReadLink = (link: string) => Promise<PageReading | Reading>

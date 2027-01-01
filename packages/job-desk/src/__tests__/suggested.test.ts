@@ -473,6 +473,21 @@ describe("findSuggested", () => {
       "unreadable",
     ],
     [
+      "was put up the day after it",
+      { datePosted: "2026-12-29", validThrough: "2026-12-29" },
+      "unreadable",
+    ],
+    [
+      "doesn't say when it was put up",
+      { datePosted: undefined, validThrough: "2026-12-29" },
+      "unreadable",
+    ],
+    [
+      "was put up the same day",
+      { datePosted: "2026-12-28", validThrough: "2026-12-29" },
+      "closed",
+    ],
+    [
       "was put up 60 days before it",
       { datePosted: "2026-10-29", validThrough: "2026-12-29" },
       "closed",
