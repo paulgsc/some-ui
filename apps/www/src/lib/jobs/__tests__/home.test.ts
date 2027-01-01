@@ -310,6 +310,52 @@ describe("exchangeJobs", () => {
     ])
   })
 
+  it("says nothing of a kind it doesn't know that home says is quiet, and has the whole record (#4720)", async () => {
+    const at = "2026-12-13T10:00:00Z"
+    const odd = { id: "odd-1", at, type: "odd" }
+    const read = async (
+      events: ReadonlyArray<unknown>,
+      quiet: ReadonlyArray<string>
+    ): Promise<{ lacks: number; isRead: boolean; said: number }> => {
+      const failures: Array<ForeignFailure> = []
+      const stop = addFailureSink((failure) => failures.push(failure))
+      const k = keeping(EMPTY)
+      await lookAtHome(
+        k,
+        home((call) =>
+          call.path === "/jobs"
+            ? { status: 200, body: { events, unread: [], quiet } }
+            : holding()(call)
+        ).send
+      )
+      stop()
+      const { recordLacks, recordRead } = k.state().home
+      return {
+        lacks: recordLacks,
+        isRead: recordRead,
+        said: failures.length,
+      }
+    }
+    expect(await read([odd], ["odd"])).toEqual({
+      lacks: 0,
+      isRead: true,
+      said: 0,
+    })
+    expect(await read([odd], [])).toMatchObject({ lacks: 1, isRead: false })
+    // One that isn't quiet is missing, whatever comes beside it.
+    const other = { id: "other-1", at, type: "other" }
+    expect(await read([odd, other], ["odd"])).toMatchObject({
+      lacks: 1,
+      isRead: false,
+    })
+    // Only of a kind it doesn't know: one it does and can't read is missing.
+    const broken = { id: "going-on-1", at, type: "going-on" }
+    expect(await read([broken], ["going-on"])).toMatchObject({
+      lacks: 1,
+      isRead: false,
+    })
+  })
+
   it("passes over an event of a known kind this build can't read, and goes on (TP1)", async () => {
     // Another phone's newer build may record a value this one doesn't know:
     // its exchange goes on, and a build that reads it takes it in then.
