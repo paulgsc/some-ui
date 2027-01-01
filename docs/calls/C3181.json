@@ -1,0 +1,21 @@
+{
+  "id": "C3181",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/home.ts",
+    "server:crates/db/jobs/src/model.rs"
+  ],
+  "chose": "Home says which kinds of event in the Jobs record are quiet: missing one can't hide a request or a day from the owner. It may still sort a request under another step, or show one company as several. A phone that doesn't know a quiet kind passes it over and has the whole record. Any other kind it doesn't know still counts as missing, and the phone says so. Home decides each kind in one list with no default, so a new kind doesn't build until it is decided. What ties an email to others is quiet; that an application goes on is not, since a phone without it may take the silence for an answer.",
+  "options": [
+    "home marks the kinds that are safe to miss (chosen)",
+    "every unknown kind counts as missing, as before; rejected: a phone not yet updated says its record is incomplete, and files nothing, for an event that changes nothing it shows",
+    "no unknown kind counts as missing; rejected: a phone could leave out something the owner owes and say nothing"
+  ],
+  "gray": "The phone must say when it may be missing something, and not say so when nothing that matters is missing. Only home knows the new kind, and only the phone knows what it shows.",
+  "undo": "Stop sending `quiet` from home: every unknown kind then counts as missing again.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ]
+}
