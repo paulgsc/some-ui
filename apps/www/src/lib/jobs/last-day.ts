@@ -44,6 +44,7 @@ import {
   settledIn,
   standingBriefs,
   stepOf,
+  stepState,
 } from "@some-ui/job-desk"
 
 import type { JobEvent, JobsState, Outcome } from "./model"
@@ -324,13 +325,12 @@ function untilOf(state: JobsState, id: string): Until {
     }
   const due = latest(theirs, answerBy, ...offered)
   // With no day of theirs, a plan of mine that slipped ends nothing, unless
-  // what my mail said last is that it is over: done, lapsed, or called off.
+  // what stands of my mail (`settledIn`) has it over: done, lapsed or off.
+  const mailed = settledIn(
+    said.words.flatMap((w) => settlementOf(w) ?? [])
+  ).get(id)
   const isTheirsOver =
-    said.words.some(
-      (w) => w.type === "step-settled" && w.settled !== "scheduled"
-    ) ||
-    said.words.filter((w) => w.type === "step-booking").at(-1)?.says ===
-      "cancelled"
+    mailed !== undefined && stepState(null, mailed).state !== "scheduled"
   return due === null && !isTheirsOver
     ? { ...NEVER, plan: unlessSince(mine, stands) }
     : { ...NEVER, day: unlessSince(latest(due, mine), stands) }

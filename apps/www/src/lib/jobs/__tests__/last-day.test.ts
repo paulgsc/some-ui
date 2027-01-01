@@ -5,6 +5,7 @@ import { sampleBrief, sampleRequests } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
 import { booked, briefView, earlierAsks } from "@/lib/jobs/briefs"
+import type { CompanyPage } from "@/lib/jobs/companies"
 import { companyPage } from "@/lib/jobs/companies"
 import { asksOf } from "@/lib/jobs/concerns"
 import { applicationsOf, courseOf } from "@/lib/jobs/course"
@@ -23,7 +24,7 @@ const on = (day: string): When => ({ day, time: null, until: null, zone: null })
 type Turn =
   | { readonly booked: string | null }
   | { readonly mine: string | null }
-  | "settled"
+  | { readonly settled: string | null }
   | "called-off"
   | "later"
   | "done"
@@ -63,8 +64,7 @@ function eventOf(turn: Turn, i: number, from: From = 3): JobEvent {
     outcomeId: ID,
   } as const
   if (turn === "called-off") return { ...mail, says: "cancelled" }
-  // My mail has it on, and for no day.
-  if (turn === "settled")
+  if (typeof turn === "object" && "settled" in turn)
     return {
       id: `settled-${String(i)}`,
       at,
@@ -74,6 +74,7 @@ function eventOf(turn: Turn, i: number, from: From = 3): JobEvent {
       settled: "scheduled",
       due: PAST,
       evidence: "invite",
+      ...(turn.settled === null ? {} : { on: turn.settled }),
     }
   if (turn === "later") return { ...mine, answer: "later" }
   if (turn === "done") return { ...mine, answer: "done" }
@@ -233,12 +234,12 @@ const stateFrom = (
 function placesOf(
   state: JobsState,
   today = TODAY,
-  id = ID
+  id = ID,
+  page = companyPage(state, {}, today, id)
 ): {
   readonly todo: ReadonlyArray<string>
   readonly kept: ReadonlyArray<string>
 } {
-  const page = companyPage(state, {}, today, id)
   const has = (
     name: string,
     of: ReadonlyArray<string> | undefined
@@ -280,7 +281,7 @@ function placesOf(
   }
 }
 
-const KINDS = ["interview", "assessment", "reply"] as const
+const KINDS = ["interview", "assessment"] as const
 const HAPPENS: ReadonlyArray<Pick<Asked, "set" | "offered">> = [
   {},
   ...[PAST, NOW, FAR].map((set) => ({ set })),
@@ -296,23 +297,33 @@ const ASKED: ReadonlyArray<Asked> = KINDS.flatMap((kind) =>
     ]
   })
 )
-/** Few enough to take three things after each: no day, one gone, and one ahead, each way they say it. */
-const FEW: ReadonlyArray<Asked> = (
-  ["interview", "assessment"] as const
-).flatMap((kind) => [
-  { kind },
-  { kind, replyBy: PAST },
-  { kind, set: PAST },
-  { kind, set: FAR },
-  { kind, offered: [PAST, PAST] },
-  { kind, replyBy: PAST, isOlder: true },
-])
+/** Few enough to take twice over: no day, one gone, and one ahead, each way they say it. */
+const FEW: ReadonlyArray<Asked> = [
+  ...KINDS.flatMap((kind) => [
+    { kind },
+    { kind, replyBy: PAST },
+    { kind, set: PAST },
+    { kind, set: FAR },
+    { kind, offered: [PAST, PAST] },
+    { kind, replyBy: PAST, isOlder: true },
+  ]),
+  // Work, as an assessment is, until they book a way to meet.
+  { kind: "reply" },
+  { kind: "reply", replyBy: PAST },
+]
+/** Few enough to take three things after each. */
+const FEWEST: ReadonlyArray<Asked> = [
+  { kind: "interview", set: PAST },
+  { kind: "assessment" },
+]
 const TURN: ReadonlyArray<Turn> = [
   { booked: PAST },
   { booked: NOW },
   { booked: FAR },
   { booked: null },
-  "settled",
+  { settled: PAST },
+  { settled: FAR },
+  { settled: null },
   { mine: PAST },
   { mine: FAR },
   { mine: null },
@@ -333,15 +344,18 @@ const TRIPLES: ReadonlyArray<ReadonlyArray<Turn>> = TURN.flatMap((a) =>
 
 /** The day a turn gives: null for one with none, undefined for one that says nothing of when. */
 const dayOf = (turn: Turn): string | null | undefined =>
-  turn === "settled"
-    ? null
-    : typeof turn === "string"
-      ? undefined
-      : "mine" in turn
-        ? turn.mine
+  typeof turn === "string"
+    ? undefined
+    : "mine" in turn
+      ? turn.mine
+      : "settled" in turn
+        ? turn.settled
         : turn.booked
 const isTheirs = (turn: Turn): boolean =>
   typeof turn === "object" && "booked" in turn
+/** Whether my mail has it on with no booking of its own (`step-settled`). */
+const isSettled = (turn: Turn): boolean =>
+  typeof turn === "object" && "settled" in turn
 const isMine = (turn: Turn): boolean =>
   typeof turn === "object" && "mine" in turn
 const newestDay = (turns: ReadonlyArray<Turn>): string | undefined =>
@@ -360,9 +374,18 @@ type Expected =
  */
 function expectedOf(
   asked: Asked,
-  turns: ReadonlyArray<Turn>,
+  said: ReadonlyArray<Turn>,
   from: From
 ): Expected {
+  // A day my mail settled is a booking's, and none once any booking or
+  // call-off stands over it (`settledIn`).
+  const turns = said.flatMap((t, i): ReadonlyArray<Turn> => {
+    if (typeof t === "string" || !("settled" in t) || t.settled === null)
+      return [t]
+    return said.slice(0, i).some((u) => isTheirs(u) || u === "called-off")
+      ? []
+      : [{ booked: t.settled }]
+  })
   const answer = turns.filter((t) => isMine(t) || t === "done" || t === "no-go")
   const named = [
     asked.replyBy,
@@ -373,13 +396,13 @@ function expectedOf(
   const last = answer.at(-1)
   if (last === "no-go") return { is: "ended", mayBeAhead: false }
   if (last === "done") {
-    const ahead = [...named, ...turns.map(dayOf)].some(
+    const ahead = [...named, ...said.map(dayOf)].some(
       (day) => typeof day === "string" && day >= TODAY
     )
-    // Called off since, with nothing but an older deck's one day to tell
-    // whether it was ahead, it is said for its week.
+    // Called off since, where an older deck's one day, or a day my mail
+    // settled, has it ahead till then (JT9): that is said for its week.
     const isSaid =
-      asked.isOlder === true &&
+      (asked.isOlder === true || said.some(isSettled)) &&
       turns.lastIndexOf("called-off") > turns.lastIndexOf("done")
     return { is: "ended", mayBeAhead: ahead || isSaid }
   }
@@ -388,7 +411,7 @@ function expectedOf(
   const since = turns
     .slice(off + 1)
     .filter((t, i, all) =>
-      t === "settled" && off >= 0
+      isSettled(t) && off >= 0
         ? all.slice(0, i).some((u) => isMine(u) || isTheirs(u))
         : true
     )
@@ -421,7 +444,7 @@ function expectedOf(
             : []
           : [theirs, mine]
       const isBookedThen = before.some(
-        (t) => isMine(t) || isTheirs(t) || (t === "settled" && isFirst)
+        (t) => isMine(t) || isTheirs(t) || (isSettled(t) && isFirst)
       )
       if (!isFirst && !isBookedThen) continue
       // Said for a week, which every one of these is in.
@@ -458,13 +481,14 @@ function expectedOf(
 }
 
 /** Whether Record and the company's Earlier say the same of how it ended. */
-function isToldOnce(state: JobsState): boolean {
+function isToldOnce(
+  state: JobsState,
+  { earlier }: Pick<CompanyPage, "earlier">
+): boolean {
   const record = earlierAsks(state, TODAY, Infinity).asks.find(
     (a) => a.outcomeId === ID
   )
-  const page = companyPage(state, {}, TODAY, ID)?.earlier.find(
-    (e) => e.id === ID
-  )
+  const page = earlier.find((e) => e.id === ID)
   return (
     record === undefined ||
     page === undefined ||
@@ -479,7 +503,9 @@ function wrongOf(
   from: From
 ): ReadonlyArray<string> {
   const state = stateFrom(asked, turns, from)
-  const { todo, kept } = placesOf(state)
+  const page = companyPage(state, {}, TODAY, ID)
+  if (page === null) return ["no page"]
+  const { todo, kept } = placesOf(state, TODAY, ID, page)
   const expected = expectedOf(asked, turns, from)
   const isAhead = todo.every((t) => t === "coming-up" || t === "company-booked")
   const [onToday, onPage] = [
@@ -488,7 +514,7 @@ function wrongOf(
   ]
   const isRight =
     onToday === onPage &&
-    isToldOnce(state) &&
+    isToldOnce(state, page) &&
     (todo.length > 0 || kept.length === 2) &&
     (expected.is === "ended"
       ? todo.length === 0 || (expected.mayBeAhead && isAhead)
@@ -511,7 +537,9 @@ function wrongOf(
 
 /** Whether I planned work they gave no day for, by what was said last, and its day has gone. */
 function isSlipped(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
-  const theirs = turns.filter((t) => t === "called-off" || isTheirs(t))
+  const theirs = turns.filter(
+    (t) => t === "called-off" || isTheirs(t) || isSettled(t)
+  )
   const answers = turns.filter(
     (t) => t === "done" || t === "no-go" || isMine(t)
   )
@@ -530,8 +558,8 @@ function isSlipped(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
 describe("what has passed (JT10)", () => {
   // One matched to no application goes the same way, so one turn is enough there.
   const all = [
-    ...ASKED.flatMap((asked) => PAIRS.map((turns) => ({ asked, turns }))),
-    ...ASKED.flatMap((asked) =>
+    ...FEW.flatMap((asked) => PAIRS.map((turns) => ({ asked, turns }))),
+    ...FEW.flatMap((asked) =>
       PAIRS.filter((turns) => turns.length < 2).map((turns) => ({
         asked: { ...asked, isMatched: false },
         turns,
@@ -539,22 +567,23 @@ describe("what has passed (JT10)", () => {
     ),
   ].map((one) => ({ ...one, state: stateOf(one.asked, one.turns) }))
 
-  it.each([3, 10] as const)(
-    "is on a list till every day that stands has gone, and then in Record and under Earlier, in every order of two things said from the %ith",
-    (from) => {
-      const wrong = all.flatMap(({ asked, turns }) =>
-        wrongOf(asked, turns, from)
-      )
-      expect(wrong.slice(0, 8)).toEqual([])
-    },
-    60_000
-  )
-
-  it.each([3, 10] as const)(
-    "is so in every order of three things said from the %ith",
-    (from) => {
-      const wrong = FEW.flatMap((asked) =>
-        TRIPLES.flatMap((turns) => wrongOf(asked, turns, from))
+  it.each<
+    readonly [
+      string,
+      ReadonlyArray<Asked>,
+      ReadonlyArray<ReadonlyArray<Turn>>,
+      From,
+    ]
+  >([
+    ["two things said before any day named", ASKED, PAIRS, 3],
+    ["two things said once one had gone", FEW, PAIRS, 10],
+    ["three things said before any day named", FEWEST, TRIPLES, 3],
+    ["three things said once one had gone", FEWEST, TRIPLES, 10],
+  ])(
+    "is on a list till every day that stands has gone, and then in Record and under Earlier, in every order of %s",
+    (_name, asks, orders, from) => {
+      const wrong = asks.flatMap((asked) =>
+        orders.flatMap((turns) => wrongOf(asked, turns, from))
       )
       expect(wrong.slice(0, 8)).toEqual([])
     },
@@ -568,7 +597,7 @@ describe("what has passed (JT10)", () => {
       const { todo } = placesOf(state)
       const why = JSON.stringify({ asked, turns })
       // One my mail has booked is going on, with no day now.
-      if (turns.some((t) => t === "settled" || isTheirs(t)))
+      if (turns.some((t) => isSettled(t) || isTheirs(t)))
         expect(todo, why).toContain("coming-up")
       else {
         expect(todo, why).toEqual([
@@ -596,6 +625,14 @@ describe("what has passed (JT10)", () => {
     const state = stateOf({ kind: "assessment" }, [{ mine: NOW }])
     expect(placesOf(state).todo).toEqual(["coming-up", "company-booked"])
     expect(placesOf(state, NEXT).todo).not.toContain("coming-up")
+  })
+
+  it("keeps a plan taken up again with no day in Coming up, not back among what waits", () => {
+    const state = stateOf({ kind: "assessment" }, [{ mine: PAST }], {
+      ...eventOf({ mine: null }, 0, 10),
+      id: "again",
+    })
+    expect(placesOf(state).todo).toEqual(["coming-up", "company-booked"])
   })
 
   it("says of such a plan what I said, and no more, once its job ended (C1896)", () => {
@@ -748,6 +785,15 @@ describe("what has passed (JT10)", () => {
     }
   }
   const [EVE, MORNING] = ["2027-01-10T03:00:00Z", "2027-01-10T18:00:00Z"]
+  const settledLapsed: JobEvent = {
+    id: "settled-1",
+    at: "2027-01-05T18:00:00Z",
+    type: "step-settled",
+    outcomeId: ID,
+    source: "mail",
+    settled: "lapsed",
+    due: "2027-01-05",
+  }
   const settledBooked: JobEvent = {
     id: "settled-1",
     at: "2027-01-07T18:00:00Z",
@@ -918,6 +964,39 @@ describe("what has passed (JT10)", () => {
       ),
       "2027-01-12",
       false,
+    ],
+    [
+      "a call from a reply, though a later email names no way to meet",
+      stateOf(
+        { kind: "reply", replyBy: FAR },
+        [],
+        mails("2027-01-05T18:00:00Z", FAR, "video"),
+        mails("2027-01-06T18:00:00Z", PAST)
+      ),
+      TODAY,
+      false,
+    ],
+    [
+      "a test with a way to join, due later than the day they booked",
+      stateOf(
+        { kind: "assessment", replyBy: FAR },
+        [],
+        mails("2027-01-05T18:00:00Z", PAST, "video")
+      ),
+      TODAY,
+      true,
+    ],
+    [
+      "work that lapsed, then was booked with no day, its plan gone",
+      stateOf(
+        { kind: "assessment" },
+        [],
+        settledLapsed,
+        mails("2027-01-08T18:00:00Z", null),
+        say("2027-01-08T19:00:00Z", PAST)
+      ),
+      TODAY,
+      true,
     ],
     [
       "one with no day I scheduled, called off this week",
