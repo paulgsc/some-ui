@@ -76,8 +76,16 @@ const ASKED: Readonly<Record<AnsweredAsk["event"], string>> = {
   offer: "An offer",
 }
 
+/** What an ask was, and the day it came. */
+export const askedSays = ({
+  kind,
+  event,
+  on,
+}: Pick<AnsweredAsk, "kind" | "event" | "on">): string =>
+  `${kind === null ? ASKED[event] : STEP[kind].name}, asked ${formatDay(on)}.`
+
 /** My answer, in a row: what follows from it, its own page says. */
-function answerSays(answer: AnsweredAsk["answer"]): string {
+export function answerSays(answer: AnsweredAsk["answer"]): string {
   switch (answer.answer) {
     case "done": {
       return BRIEF_WORDS.said.done
@@ -165,6 +173,8 @@ export const BRIEF_WORDS = {
   /** What I did, each kept with one tap. */
   scheduled: "I’ve scheduled it",
   done: "I’ve done it",
+  /** The same, of a message on a job board, whether or not it asked for anything (C3170). */
+  dealtThere: "I’ve dealt with it there",
   /** In its place while the day it is set for is to come (JT9). */
   inDiary: "It’s in my diary",
   noGo: "Not interested",
@@ -233,13 +243,9 @@ export const BRIEF_WORDS = {
   /** Over the requests I answered, in Record (#4642). */
   answered: "Requests you answered",
   /** One of them: what it asked and when, then what I said of it. */
-  answeredSays: ({
-    kind,
-    event,
-    on,
-    answer,
-  }: Pick<AnsweredAsk, "kind" | "event" | "on" | "answer">): string =>
-    `${kind === null ? ASKED[event] : STEP[kind].name}, asked ${formatDay(on)}. ${answerSays(answer)}`,
+  answeredSays: (
+    ask: Pick<AnsweredAsk, "kind" | "event" | "on" | "answer">
+  ): string => `${askedSays(ask)} ${answerSays(ask.answer)}`,
   /** The way back to it. */
   openAnswered: "Open it",
   /** The older ones, which the list leaves out until asked. */

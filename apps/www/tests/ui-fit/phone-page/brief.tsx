@@ -15,6 +15,7 @@ import {
   seedAppointments,
   seedRequests,
 } from "@/test-support/jobs-asks"
+import { COMPANY_ASKS, seedCompany } from "@/test-support/jobs-company"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
@@ -22,6 +23,7 @@ import { askOwner } from "@/lib/jobs/voice-forms"
 import { AnsweredAsks } from "@/components/jobs/answered-asks"
 import { BriefScreen } from "@/components/jobs/brief"
 import { ComingUp } from "@/components/jobs/brief-links"
+import { CompanyScreen } from "@/components/jobs/company"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
 
@@ -124,6 +126,33 @@ const concerns = (level: Level): (() => JSX.Element) => {
     )
   }
   return At
+}
+
+let company = false
+function seedOneCompany(): void {
+  if (company) return
+  company = true
+  seedCompany(phoneJobs())
+}
+
+/** One company that asks several things, some late (JC19). */
+const Company = (): JSX.Element => {
+  seedOneCompany()
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <CompanyScreen askId={COMPANY_ASKS.test} />
+    </KeptOnHome>
+  )
+}
+
+/** Today with the card of it. */
+const Several = (): JSX.Element => {
+  seedOneCompany()
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
+    </KeptOnHome>
+  )
 }
 
 let answered = false
@@ -277,6 +306,8 @@ export const BRIEF_FIXTURES = {
   "jobs-appointments": routed(Appointments, "/jobs"),
   "jobs-answered": routed(Answered, "/jobs/record"),
   "jobs-work": routed(Work, "/jobs"),
+  "jobs-several": routed(Several, "/jobs"),
+  "jobs-company": routed(Company, "/jobs/company/x"),
   "ask-pass": routed(Pass, "/jobs/brief/x"),
   "ask-exact": routed(slide("04", 0), "/jobs/brief/x"),
   "ask-times": routed(slide("05", 0), "/jobs/brief/x"),
@@ -286,6 +317,7 @@ export const BRIEF_FIXTURES = {
   "ask-booked": routed(Booked, "/jobs/brief/x"),
   "ask-moved": routed(Moved, "/jobs/brief/x"),
   "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
+  "ask-board": routed(slide("13", 3), "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 

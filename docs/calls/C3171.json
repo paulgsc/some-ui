@@ -1,0 +1,23 @@
+{
+  "id": "C3171",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/message-read.ts",
+    "some-ui:packages/job-desk/src/decisions.ts",
+    "some-ui:packages/job-desk/src/digest.ts",
+    "some-ui:packages/job-desk/ROUTINE.md"
+  ],
+  "chose": "A message behind a login that the owner pastes goes to the daily Jobs run in the decisions file, and its draft comes back in the digest, as plain text of at most 400 words with a list of what it lacks. The newest paste of a request stands, and each is drafted once. What the run can't answer from the application or the evidence is named, never filled in. Code picks which messages wait and names their application. The draft goes where the digest goes, its copy in the owner's Drive among them, and carries no link, email, phone number or address. The owner sends it; nothing here writes to a board. With no application matched, the draft is from the company's name and the evidence, and says so.",
+  "options": [
+    "a list in the decisions file and one in the digest, beside redrafts (chosen)",
+    "the scout's posting text made general; rejected: a scout is judged and becomes a pick, and this is neither",
+    "a fixed set of fields for the draft; rejected until the owner's example shows what boards ask"
+  ],
+  "gray": "The owner asked for the blob to be generated in the daily run, and left how it travels and what it may say to Claude.",
+  "undo": "Drop the two lists' step from ROUTINE.md. Files that carry them still parse.",
+  "refs": [
+    "#4548",
+    "#4715"
+  ]
+}

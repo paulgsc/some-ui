@@ -1,0 +1,24 @@
+{
+  "id": "C3180",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/companies.ts",
+    "some-ui:apps/www/src/lib/jobs/company-graph.ts",
+    "some-ui:apps/www/src/components/jobs/company.tsx"
+  ],
+  "chose": "A company that asks two or more things is one card over Today's groups, and opens a page of everything it asks, whichever of the owner's jobs there each is about; with more than one job there, each ask names its own. First there is what can still be met, the soonest; then what is late and still open, the oldest first; then the rest. A late one leads only when nothing else can still be met. Each late one has \"Let this one go\" on its own row. The card counts what the page shows, work begun or put aside too, and names the same thing to do next. Each ask it made before stays under Earlier, with how it ended and when, a lapsed one too. What only a turned-down job would explain is left out, and never given an ending, and so is an earlier ask that one of those took the place of (C1896). Emails that are likely of one company are shown together, with why at the foot of the page. An email the mail check matched to no application is sorted by what it asks, like any other, and is under Needs clarification only when it could be about two jobs there: one taken and not said to be sent counts, and so does one only an email names. The rest of C3088 stands.",
+  "options": [
+    "what can still be met first, the late ones after it (chosen)",
+    "strictly by date, so the late ones lead; rejected: the top of the page would be what can no longer be done on time",
+    "the page alone, with no card on Today; rejected: each request would still look like a stranger's there",
+    "asking which job for every unmatched email, as before; rejected: a company with one application, or none, was asked a question with one answer"
+  ],
+  "gray": "The owner said yes to the picture, one company as one card and one page, and that how each ask ended is worth keeping. They didn't say what leads when some are late, or when an unmatched email should ask which job it is about.",
+  "undo": "Stop showing `SeveralFrom` on Today and drop the `/jobs/company` route: every ask is still in its own group. To ask about every unmatched email again, take `unplacedIn` out of `asksOf`.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ],
+  "moves": "C3088"
+}

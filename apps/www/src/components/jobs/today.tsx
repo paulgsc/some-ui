@@ -28,6 +28,7 @@ import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { frontOf, severalIn } from "@/lib/jobs/companies"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
 import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
@@ -85,6 +86,7 @@ import { ScreenVisitContext, useScreenVisit } from "@/lib/screen-visit"
 import { postingLine, sectionHeading } from "@/components/job-reading"
 
 import { ComingUp } from "./brief-links"
+import { SeveralFrom } from "./company"
 import { Concerns, YourWork } from "./concerns"
 import { MorningCard } from "./morning-card"
 import { OpenDigest, Problem, useJobs, useJourneyContext } from "./parts"
@@ -637,8 +639,10 @@ const Today = ({
   const [hasLacked, setHasLacked] = useState(!hasAll)
   if (!hasAll && !hasLacked) setHasLacked(true)
   const [onward, setOnward] = useState(false)
+  const [front, setFront] = useState(() => frontOf(state, asks, today))
   const show = (): void => {
     setListing(opened(news))
+    setFront(frontOf(state, asks, today))
     setOnward(false)
     onToday()
   }
@@ -689,13 +693,26 @@ const Today = ({
     )
   }
   const first = now.listed.length > 0
+  const several = (
+    <SeveralFrom
+      several={severalIn(state, front, now.listed, work)}
+      today={today}
+    />
+  )
   return (
     <div className="flex flex-col gap-4">
       {notices}
       {first && (
-        <Concerns asks={now.listed} level={level} today={today} empty={null} />
+        <Concerns
+          asks={now.listed}
+          level={level}
+          today={today}
+          empty={null}
+          lead={several}
+        />
       )}
       {lacking}
+      {!first && several}
       <YourWork asks={work} today={today} />
       <ComingUp
         elsewhere={

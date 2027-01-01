@@ -43,6 +43,10 @@ export const UNMEASURED: ReadonlyArray<Unmeasured> = [
     why: "What home does while it runs (Rust Rounds recording): a switch, not an offer.",
   },
   {
+    route: "/jobs/company/$askId",
+    why: "What one company asks, gathered (JC19, #4720): a way to each next step's brief, which is the offer.",
+  },
+  {
     route: "/asks",
     why: "What waits on the owner (docs/asks.md): a desk to decide and tick off steps at, and copy a receipt from, not an offer.",
   },
