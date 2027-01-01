@@ -1,0 +1,188 @@
+inbox	id	kind	day	company	role	place	domain	keys	employer	application
+plain-first-week	x001	application	0	Tarnwick Foods	Payroll Clerk		tarnwickfoods.example	thread t001	tarnwick	tarnwick-1
+plain-first-week	x002	application	1	Ostrel Logistics	Dispatch Coordinator		ostrel.example	thread t002	ostrel	ostrel-1
+plain-first-week	x003	application	1	Quillmere Library Trust	Reading Room Assistant		quillmere.example	thread t003	quillmere	quillmere-1
+plain-first-week	x004	message	6	Ostrel Logistics			ostrel.example	thread t004	ostrel	ostrel-1
+plain-first-week	x005	message	9	Tarnwick Foods	Payroll Clerk		tarnwickfoods.example	thread t001	tarnwick	tarnwick-1
+plain-typed-by-hand	x006	application	0	Harbrook Dental	Receptionist				harbrook	harbrook-1
+plain-typed-by-hand	x007	application	0	Vensley Motors	Service Advisor				vensley	vensley-1
+plain-typed-by-hand	x008	application	3	Pim & Larkin	Bookkeeper				pimlarkin	pimlarkin-1
+plain-typed-by-hand	x009	message	5	Harbrook Dental			harbrookdental.example	thread t005	harbrook	harbrook-1
+plain-typed-by-hand	x010	message	7	Pim & Larkin			pimlarkin.example	thread t006	pimlarkin	pimlarkin-1
+plain-typed-by-hand	x011	message	8	Harbrook Dental			harbrookdental.example	thread t005	harbrook	harbrook-1
+plain-one-long-process	x012	application	0	Cindlemoor Software	Backend Engineer		greenhost.example	thread t007	cindlemoor	cindlemoor-1
+plain-one-long-process	x013	message	4	Cindlemoor Software	Backend Engineer		cindlemoor.example	thread t008; link l001	cindlemoor	cindlemoor-1
+plain-one-long-process	x014	message	8	Cindlemoor Software			cindlemoor.example	meeting m001	cindlemoor	cindlemoor-1
+plain-one-long-process	x015	message	13	Cindlemoor			cindlemoor.example	thread t009	cindlemoor	cindlemoor-1
+plain-one-long-process	x016	message	20	Cindlemoor Software			cindlemoor.example	thread t009; meeting m002	cindlemoor	cindlemoor-1
+plain-one-long-process	x017	message	27	Cindlemoor Software	Backend Engineer		cindlemoor.example	thread t010	cindlemoor	cindlemoor-1
+plain-hiring-systems	x018	application	0	Yarrowgate	Product Designer		greenhost.example	thread t011	yarrowgate	yarrowgate-1
+plain-hiring-systems	x019	application	0	Bluthe Robotics	Test Technician		greenhost.example	thread t012	bluthe	bluthe-1
+plain-hiring-systems	x020	application	2	Mossfen Energy	Data Analyst		leverly.example	thread t013	mossfen	mossfen-1
+plain-hiring-systems	x021	application	2	Kettlestone Bank	Fraud Analyst		leverly.example	thread t014	kettlestone	kettlestone-1
+plain-hiring-systems	x022	message	7	Bluthe Robotics			greenhost.example	thread t015	bluthe	bluthe-1
+plain-hiring-systems	x023	message	8	Mossfen Energy			leverly.example	thread t016	mossfen	mossfen-1
+plain-hiring-systems	x024	message	10	Yarrowgate	Product Designer		greenhost.example	thread t011	yarrowgate	yarrowgate-1
+plain-mostly-silence	x025	application	0	Orrin Vale School	Teaching Assistant				orrinvale	orrinvale-1
+plain-mostly-silence	x026	application	0	Dapplecroft Nurseries	Garden Centre Assistant		dapplecroft.example	thread t017	dapplecroft	dapplecroft-1
+plain-mostly-silence	x027	application	5	Strandley Hotels	Night Auditor		indeed.example	thread t018	strandley	strandley-1
+plain-mostly-silence	x028	application	11	Wexcombe Council	Planning Support Officer		wexcombe.example	posting p001	wexcombe	wexcombe-1
+plain-mostly-silence	x029	application	12	Tolliver Glass	Warehouse Operative		indeed.example	thread t019	tolliver	tolliver-1
+plain-mostly-silence	x030	message	33	Wexcombe Council	Planning Support Officer		wexcombe.example	posting p001; thread t020	wexcombe	wexcombe-1
+plain-boards	x031	application	0	Fennick Plumbing	Office Manager		indeed.example	thread t021	fennick	fennick-1
+plain-boards	x032	application	0	Lumen Row Studio	Junior Animator		linkedin.example	thread t022	lumenrow	lumenrow-1
+plain-boards	x033	application	1	Grayle Insurance	Claims Handler		indeed.example	thread t023	grayle	grayle-1
+plain-boards	x034	message	4	Grayle Insurance			grayle.example	thread t024	grayle	grayle-1
+plain-boards	x035	message	5	Fennick Plumbing			indeed.example	thread t025	fennick	fennick-1
+plain-boards	x036	message	9	Lumen Row Studio	Junior Animator		lumenrow.example	thread t026	lumenrow	lumenrow-1
+plain-boards	x037	message	10	Grayle Insurance			grayle.example	meeting m003	grayle	grayle-1
+plain-tests-and-offers	x038	application	0	Navarth Health	Lab Assistant		navarth.example	thread t027	navarth	navarth-1
+plain-tests-and-offers	x039	application	2	Skelby Rail	Trainee Signaller		skelbyrail.example	thread t028	skelby	skelby-1
+plain-tests-and-offers	x040	message	6	Skelby Rail			provaskill.example	thread t029	skelby	skelby-1
+plain-tests-and-offers	x041	message	12	Navarth Health			navarth.example	meeting m004	navarth	navarth-1
+plain-tests-and-offers	x042	message	19	Navarth Health	Lab Assistant		navarth.example	thread t030	navarth	navarth-1
+plain-tests-and-offers	x043	message	21	Skelby Rail	Trainee Signaller		skelbyrail.example	thread t031	skelby	skelby-1
+plain-small-shop	x044	application	0	The Copper Ladle	Pastry Cook				copperladle	copperladle-1
+plain-small-shop	x045	message	1	The Copper Ladle			gmail.example	thread t032	copperladle	copperladle-1
+plain-small-shop	x046	message	3	The Copper Ladle			gmail.example	thread t032	copperladle	copperladle-1
+spelt-every-way	x047	application	0	Brackenhall & Sons Ltd.	Site Surveyor				brackenhall	brackenhall-1
+spelt-every-way	x048	application	1	JVK Instruments	Calibration Technician		greenhost.example	thread t033	jvk	jvk-1
+spelt-every-way	x049	application	2	Café Sorrél Group	Area Trainer				sorrel	sorrel-1
+spelt-every-way	x050	message	5	Brackenhall and Sons			brackenhall.example	thread t034	brackenhall	brackenhall-1
+spelt-every-way	x051	message	6	J.V.K. Instruments GmbH			jvk-instruments.example	thread t035	jvk	jvk-1
+spelt-every-way	x052	message	7	CAFE SORREL			cafesorrel.example	thread t036	sorrel	sorrel-1
+spelt-every-way	x053	message	9	Brackenhall Talent Team			brackenhall.example	thread t037	brackenhall	brackenhall-1
+spelt-every-way	x054	message	10	Bracken Hall & Sons	Site Surveyor		greenhost.example	thread t038	brackenhall	brackenhall-1
+spelt-every-way	x055	message	12	JVK			jvk-instruments.example	meeting m005	jvk	jvk-1
+names-that-begin-alike	x056	application	0	Northfell Bank	Risk Analyst		greenhost.example	thread t039	northfell-bank	nb-1
+names-that-begin-alike	x057	application	0	Northfell Brewing	Taproom Manager		greenhost.example	thread t040	northfell-brewing	nbr-1
+names-that-begin-alike	x058	application	2	Northfell	Office Administrator				northfell-plain	np-1
+names-that-begin-alike	x059	application	3	Alder	Support Engineer		leverly.example	thread t041	alder	alder-1
+names-that-begin-alike	x060	application	3	Alderpoint	Support Engineer		leverly.example	thread t042	alderpoint	alderpoint-1
+names-that-begin-alike	x061	message	6	Northfell Bank			northfellbank.example	thread t043	northfell-bank	nb-1
+names-that-begin-alike	x062	message	7	Northfell Brewing Co			northfellbeer.example	thread t044	northfell-brewing	nbr-1
+names-that-begin-alike	x063	message	8	Northfell	Office Administrator		northfell-lettings.example	thread t045	northfell-plain	np-1
+names-that-begin-alike	x064	message	9	Alderpoint			leverly.example	thread t046	alderpoint	alderpoint-1
+names-that-begin-alike	x065	message	9	Alder			leverly.example	thread t047	alder	alder-1
+three-roles-one-employer	x066	application	0	Sundrey Media	Copy Editor		sundrey.example	thread t048; posting p002	sundrey	copy
+three-roles-one-employer	x067	application	0	Sundrey Media	Picture Researcher		sundrey.example	thread t049; posting p003	sundrey	picture
+three-roles-one-employer	x068	application	9	Sundrey Media	Audience Editor		sundrey.example	thread t050; posting p004	sundrey	audience
+three-roles-one-employer	x069	message	6	Sundrey Media			sundrey.example	thread t051	sundrey	
+three-roles-one-employer	x070	message	11	Sundrey Media	Picture Researcher		sundrey.example	thread t052; link l002	sundrey	picture
+three-roles-one-employer	x071	message	13	Sundrey Media			sundrey.example	thread t048	sundrey	copy
+three-roles-one-employer	x072	message	14	Sundrey Media			sundrey.example	link l002; meeting m006	sundrey	picture
+three-roles-one-employer	x073	message	18	Sundrey Media			sundrey.example	posting p004; thread t053	sundrey	audience
+three-roles-one-employer	x074	message	20	Sundrey Media			sundrey.example	thread t054	sundrey	
+agency-with-many-clients	x075	application	0	Corvane Textiles	Import Coordinator		hartwellpeople.example	thread t055	corvane	corvane-1
+agency-with-many-clients	x076	application	1	Dunmarsh Paper	Import Coordinator		hartwellpeople.example	thread t056	dunmarsh	dunmarsh-1
+agency-with-many-clients	x077	application	4	Hartwell People	Trainee Recruiter		hartwellpeople.example	thread t057	hartwell	hartwell-1
+agency-with-many-clients	x078	message	6	Hartwell People			hartwellpeople.example	thread t056	dunmarsh	dunmarsh-1
+agency-with-many-clients	x079	message	7	Corvane Textiles			hartwellpeople.example	thread t058; meeting m007	corvane	corvane-1
+agency-with-many-clients	x080	message	10	Corvane Textiles			corvane.example	thread t059	corvane	corvane-1
+agency-with-many-clients	x081	message	12	Hartwell People	Trainee Recruiter		hartwellpeople.example	thread t060	hartwell	hartwell-1
+agency-with-many-clients	x082	message	13	Corvane Textiles			corvane.example	meeting m007	corvane	corvane-1
+moved-and-cancelled	x083	application	0	Ellery Marine	Deck Officer				ellery	deck
+moved-and-cancelled	x084	application	0	Ellery Marine	Port Scheduler				ellery	port
+moved-and-cancelled	x085	application	1	Fothergate Labs	QA Analyst		leverly.example	thread t061	fothergate	fothergate-1
+moved-and-cancelled	x086	message	5	Ellery Marine	Port Scheduler		ellerymarine.example	thread t062; meeting m008	ellery	port
+moved-and-cancelled	x087	message	6	Ellery Marine	Deck Officer		ellerymarine.example	thread t063; meeting m009	ellery	deck
+moved-and-cancelled	x088	message	7	Ellery Marine			ellerymarine.example	meeting m008	ellery	port
+moved-and-cancelled	x089	message	8	Fothergate Labs			slotwise.example	link l003; meeting m010	fothergate	fothergate-1
+moved-and-cancelled	x090	message	9	Fothergate Labs			slotwise.example	meeting m010	fothergate	fothergate-1
+moved-and-cancelled	x091	message	10	Fothergate Labs			slotwise.example	link l003; meeting m011	fothergate	fothergate-1
+moved-and-cancelled	x092	message	11	Ellery Marine			ellerymarine.example	meeting m009	ellery	deck
+threads-split-and-lumped	x093	application	0	Pellarin Shoes	Merchandiser		greenhost.example	thread t064	pellarin	pellarin-1
+threads-split-and-lumped	x094	application	0	Ruscoe Travel	Itinerary Planner		greenhost.example	thread t064	ruscoe	ruscoe-1
+threads-split-and-lumped	x095	application	1	Iddon Water	Field Technician		greenhost.example	thread t064	iddon	iddon-1
+threads-split-and-lumped	x096	message	6	Ruscoe Travel			greenhost.example	thread t064	ruscoe	ruscoe-1
+threads-split-and-lumped	x097	message	8	Pellarin Shoes			pellarin.example	thread t065	pellarin	pellarin-1
+threads-split-and-lumped	x098	message	9	Pellarin Shoes			pellarin.example	thread t066	pellarin	pellarin-1
+threads-split-and-lumped	x099	message	11	Iddon Water	Field Technician		greenhost.example	thread t067	iddon	iddon-1
+threads-split-and-lumped	x100	application	0	Marchbank Opera	Stage Carpenter		marchbankopera.example	thread t068	marchbank	carpenter
+threads-split-and-lumped	x101	application	2	Marchbank Opera	Lighting Technician		marchbankopera.example	thread t068	marchbank	lighting
+threads-split-and-lumped	x102	message	7	Marchbank Opera	Lighting Technician		marchbankopera.example	thread t068; meeting m012	marchbank	lighting
+threads-split-and-lumped	x103	message	8	Marchbank Opera			marchbankopera.example	thread t068	marchbank	
+threads-split-and-lumped	x104	message	10	Marchbank Opera			marchbankopera.example	thread t068; meeting m012	marchbank	lighting
+out-of-order	x105	message	4	Verrin Optics			verrin.example	thread t069	verrin	verrin-1
+out-of-order	x106	application	6	Verrin Optics	Lens Technician				verrin	verrin-1
+out-of-order	x107	message	15	Cobbold Press	Print Finisher		cobboldpress.example	thread t070	cobbold	cobbold-1
+out-of-order	x108	message	9	Verrin Optics	Lens Technician		verrin.example	thread t069	verrin	verrin-1
+out-of-order	x109	application	3	Cobbold Press	Print Finisher		cobboldpress.example	thread t071	cobbold	cobbold-1
+out-of-order	x110	application	0	Tamsel Freight	Yard Planner		indeed.example	thread t072	tamsel	tamsel-1
+out-of-order	x111	message	2	Tamsel Freight			tamsel.example	thread t073	tamsel	tamsel-1
+never-confirmed	x112	message	0	Halverly Museum	Gallery Host		halverly.example	thread t074	halverly	halverly-1
+never-confirmed	x113	message	3	Halverly Museum			halverly.example	thread t074	halverly	halverly-1
+never-confirmed	x114	message	5	Zennor Payments			leverly.example	thread t075	zennor	zennor-1
+never-confirmed	x115	message	9	Zennor Payments			zennorpay.example	thread t076	zennor	zennor-1
+never-confirmed	x116	message	10	Osgarth Farm Shop			gmail.example	thread t077	osgarth	osgarth-1
+never-confirmed	x117	message	10	Brindle Lane Vets			gmail.example	thread t078	brindlelane	brindlelane-1
+never-confirmed	x118	message	12	Halverly Museum			halverly.example	meeting m013	halverly	halverly-1
+slow-long-backlog	x119	application	0	Ministry of Tidal Works	Hydrology Officer		tidalworks.example	posting p005; thread t079	tidal	tidal-1
+slow-long-backlog	x120	application	14	Caskwell University	Lab Manager		caskwell.example	posting p006	caskwell	caskwell-1
+slow-long-backlog	x121	application	40	Rennick Tools	Buyer		indeed.example	thread t080	rennick	rennick-1
+slow-long-backlog	x122	message	118	Ministry of Tidal Works			tidalworks.example	thread t081	tidal	tidal-1
+slow-long-backlog	x123	message	131	Caskwell University			caskwell.example	posting p006	caskwell	caskwell-1
+slow-long-backlog	x124	message	175	Ministry of Tidal Works	Hydrology Officer		tidalworks.example	posting p005	tidal	tidal-1
+slow-long-backlog	x125	message	182	Rennick Tools	Buyer		rennicktools.example	thread t082	rennick	rennick-1
+back-again-next-year	x126	application	0	Lathom Games	Level Designer		greenhost.example	thread t083; posting p007	lathom	first
+back-again-next-year	x127	message	8	Lathom Games			lathomgames.example	thread t084	lathom	first
+back-again-next-year	x128	message	21	Lathom Games	Level Designer		lathomgames.example	thread t084	lathom	first
+back-again-next-year	x129	application	390	Lathom Games	Level Designer		greenhost.example	thread t085; posting p008	lathom	second
+back-again-next-year	x130	message	397	Lathom Games			lathomgames.example	thread t086	lathom	second
+back-again-next-year	x131	message	402	Lathom Games	Level Designer		lathomgames.example	meeting m014	lathom	second
+back-again-next-year	x132	application	260	Quorley Homes	Lettings Assistant				quorley	lettings
+back-again-next-year	x133	message	268	Quorley Homes			quorley.example	thread t087	quorley	lettings
+back-again-next-year	x134	application	388	Quorley Homes	Property Manager				quorley	manager
+back-again-next-year	x135	message	394	Quorley Homes	Property Manager		quorley.example	thread t088	quorley	manager
+same-role-two-places	x136	application	0	Dovecot Pharmacy	Dispenser	Marlstead	dovecot.example	thread t089; posting p009	dovecot	marlow
+same-role-two-places	x137	application	0	Dovecot Pharmacy	Dispenser	Eastonbury	dovecot.example	thread t090; posting p010	dovecot	easton
+same-role-two-places	x138	application	1	Hobley Gyms	Fitness Instructor	Eastonbury	indeed.example	thread t091	hobley	hobley-1
+same-role-two-places	x139	message	5	Dovecot Pharmacy	Dispenser	Eastonbury	dovecot.example	thread t092; meeting m015	dovecot	easton
+same-role-two-places	x140	message	6	Dovecot Pharmacy	Dispenser		dovecot.example	thread t093	dovecot	
+same-role-two-places	x141	message	8	Dovecot Pharmacy		Marlstead	dovecot.example	thread t094	dovecot	marlow
+same-role-two-places	x142	message	9	Dovecot Pharmacy			dovecot.example	meeting m015	dovecot	easton
+same-role-two-places	x143	message	10	Hobley Gyms			hobley.example	thread t095	hobley	hobley-1
+parents-and-brands	x144	application	0	Tansy & Rook	Store Supervisor		carrowaygroup.example	thread t096; posting p011	tansyrook	tansy-1
+parents-and-brands	x145	application	0	Little Fathom Toys	Store Supervisor		carrowaygroup.example	thread t097; posting p012	littlefathom	fathom-1
+parents-and-brands	x146	message	6	Carroway Group			carrowaygroup.example	posting p011; thread t098	tansyrook	tansy-1
+parents-and-brands	x147	message	7	Little Fathom Toys			littlefathom.example	thread t099	littlefathom	fathom-1
+parents-and-brands	x148	message	9	Little Fathom (part of Carroway Group)			carrowaygroup.example	thread t097	littlefathom	fathom-1
+parents-and-brands	x149	application	3	Pinnock Cider	Cellar Hand				pinnock	pinnock-1
+parents-and-brands	x150	message	8	Pinnock Cider			oldorchardholdings.example	thread t100	pinnock	pinnock-1
+parents-and-brands	x151	message	11	Old Orchard Holdings	Cellar Hand		oldorchardholdings.example	thread t100	pinnock	pinnock-1
+sub-domains	x152	application	0	Wrexley Aerospace	Stress Engineer		careers.wrexley.example	thread t101	wrexley	wrexley-1
+sub-domains	x153	message	5	Wrexley			mail.wrexley.example	thread t102	wrexley	wrexley-1
+sub-domains	x154	message	9	Wrexley Aerospace			wrexley.example	thread t103	wrexley	wrexley-1
+sub-domains	x155	application	1	Bosley Cranes	Rigger		bosley.hirebarn.example	thread t104	bosley	bosley-1
+sub-domains	x156	application	1	Umberline Paints	Colour Technician		umberline.hirebarn.example	thread t105	umberline	umberline-1
+sub-domains	x157	message	7	Bosley Cranes			bosley.hirebarn.example	thread t106	bosley	bosley-1
+sub-domains	x158	message	8	Umberline			umberline.hirebarn.example	thread t107	umberline	umberline-1
+sub-domains	x159	message	12	Umberline Paints			hr.umberline.example	thread t108	umberline	umberline-1
+titles-that-drift	x160	application	0	Gantrel Systems	Senior Software Engineer, Payments		greenhost.example	thread t109	gantrel	payments
+titles-that-drift	x161	application	1	Gantrel Systems	Engineering Manager		greenhost.example	thread t110	gantrel	manager
+titles-that-drift	x162	message	6	Gantrel Systems	Sr. Software Engineer (Payments)		gantrel.example	thread t111	gantrel	payments
+titles-that-drift	x163	message	9	Gantrel Systems	Eng Manager		gantrel.example	thread t112	gantrel	manager
+titles-that-drift	x164	message	12	Gantrel Systems	Senior SWE - Payments team		gantrel.example	thread t113	gantrel	payments
+titles-that-drift	x165	application	2	Ivelle Foods	Account Manager		ivelle.example	thread t114	ivelle	am
+titles-that-drift	x166	application	2	Ivelle Foods	Account Manager Assistant		ivelle.example	thread t115	ivelle	ama
+titles-that-drift	x167	message	8	Ivelle Foods	Assistant Account Manager		ivelle.example	thread t116	ivelle	ama
+titles-that-drift	x168	message	10	Ivelle Foods	Account Manager		ivelle.example	thread t117	ivelle	am
+recorded-twice	x169	application	0	Fernhollow Trust	Fundraising Officer				fernhollow	fernhollow-1
+recorded-twice	x170	application	0	The Fernhollow Trust	Fundraising Officer		leverly.example	thread t118	fernhollow	fernhollow-1
+recorded-twice	x171	application	2	Stanmoor Ceramics	Kiln Operator		linkedin.example	thread t119	stanmoor	stanmoor-1
+recorded-twice	x172	application	3	Stanmoor Ceramics	Kiln Operator		stanmoor.example	thread t120	stanmoor	stanmoor-1
+recorded-twice	x173	message	8	Fernhollow Trust			fernhollow.example	thread t121	fernhollow	fernhollow-1
+recorded-twice	x174	message	9	Stanmoor Ceramics			stanmoor.example	thread t120	stanmoor	stanmoor-1
+recorded-twice	x175	message	15	Stanmoor	Kiln Operator		stanmoor.example	meeting m016	stanmoor	stanmoor-1
+busy-month	x176	application	0	Aldous Grain	Commodity Analyst		linkedin.example	thread t122	aldous-grain	grain-1
+busy-month	x177	application	0	Aldous Grant Solicitors	Paralegal		linkedin.example	thread t123	aldous-grant	grant-1
+busy-month	x178	application	4	Merrin Broadcast	Sound Engineer	Remote	greenhost.example	thread t124	merrin	sound
+busy-month	x179	application	5	Merrin Broadcast Ltd	Archive Producer				merrin	archive
+busy-month	x180	message	3	Aldous Grain			aldousgrain.example	thread t125	aldous-grain	grain-1
+busy-month	x181	message	11	Merrin			merrinbroadcast.example	thread t126	merrin	
+busy-month	x182	message	12	Merrin Broadcast	Sound Engineer (Remote)		merrinbroadcast.example	thread t127; meeting m017	merrin	sound
+busy-month	x183	message	13	Merrin Broadcast			slotwise.example	meeting m017	merrin	sound
+busy-month	x184	message	16	Aldous Grant			aldousgrant.example	thread t128	aldous-grant	grant-1
+busy-month	x185	message	17	Peverell Search	Sound Engineer		peverellsearch.example	thread t129	peverell	peverell-1
+busy-month	x186	message	25	Merrin Broadcast			merrinbroadcast.example	thread t130; posting p013	merrin	archive
+busy-month	x187	message	27	Merrin Broadcast	Archive Producer		merrinbroadcast.example	posting p013	merrin	archive
