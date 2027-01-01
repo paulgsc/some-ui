@@ -69,6 +69,11 @@ function titleIs(wanted: string, said: string): Is {
 
 // --- The company -------------------------------------------------------------
 
+/**
+ * Whether a posting is surely that company's. `./company-name` asks less,
+ * whether two names belong on one card, and takes "Quill.ai" for "Quill, Inc.":
+ * where only it says so, `./suggested` says it in `tried`, to be counted.
+ */
 function companyIs(wanted: string, said: string): Is {
   const [mine, theirs] = [
     folded(companyName(wanted)),

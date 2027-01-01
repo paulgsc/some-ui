@@ -7,6 +7,7 @@
  *   every body home's mailbox pass puts, of each shape it files, is taken.
  */
 
+import { SUGGESTED } from "./outcome-shapes"
 import { isSetId } from "./quickfire-shapes"
 import {
   COMMIT,
@@ -39,12 +40,16 @@ const JOBS_INDEX_KEYS: ReadonlySet<string> = new Set([
   "notes",
   "picked",
   "applications",
+  "suggestions",
 ])
 /**
- * What a jobs index may leave out: `applications` (paulgsc/some-ui#4295),
- * which a home from before it doesn't send.
+ * What a jobs index may leave out, which a home from before each doesn't send:
+ * `applications` (paulgsc/some-ui#4295) and `suggestions` (#4721).
  */
-const JOBS_INDEX_OPTIONAL: ReadonlySet<string> = new Set(["applications"])
+const JOBS_INDEX_OPTIONAL: ReadonlySet<string> = new Set([
+  "applications",
+  "suggestions",
+])
 /** The keys of a `some-ui.routine-index/1` body for the reflections routine; any other is refused. */
 const REFLECTIONS_INDEX_KEYS: ReadonlySet<string> = new Set([
   "schema",
@@ -300,6 +305,22 @@ function applicationsRefusal(value: unknown): string | null {
   return null
 }
 
+/** A job a board suggested that the daily run has yet to settle, by its event. */
+const SUGGESTION: EntryRules = {
+  what: "suggestion",
+  keys: { ...SUGGESTED, on: isCalendarDay },
+}
+
+/** The jobs index's `suggestions` (#4721): each exactly its keys, as in its file. */
+function suggestionsRefusal(value: unknown): string | null {
+  if (!Array.isArray(value)) return "suggestions must be a list"
+  for (const entry of value.values()) {
+    const why = entryRefusal(entry, SUGGESTION)
+    if (why !== null) return `suggestions: ${why}`
+  }
+  return null
+}
+
 /** The jobs index: a day, the last day its queue holds, and its parts. */
 const jobsShape: IndexShape = (body) => {
   if (!isCalendarDay(body.day)) return "day must be the day the index is for"
@@ -312,7 +333,8 @@ const jobsShape: IndexShape = (body) => {
   return (
     asOfRefusal(body) ??
     shapeOf(["from", "queue", "new"], ["skipped", "notes", "picked"], body) ??
-    ("applications" in body ? applicationsRefusal(body.applications) : null)
+    ("applications" in body ? applicationsRefusal(body.applications) : null) ??
+    ("suggestions" in body ? suggestionsRefusal(body.suggestions) : null)
   )
 }
 

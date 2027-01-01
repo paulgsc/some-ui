@@ -2418,6 +2418,47 @@ describe("home's indexes", () => {
     ).toBe(201)
   })
 
+  describe("a jobs index's suggestions (#4721)", () => {
+    const job = {
+      id: "mail-18c2f0a9b3d4e5fa-a2",
+      company: "Quill Harbor",
+      title: "Platform Engineer",
+      location: "Oakland, CA",
+      pay: "$120K–$150K a year",
+      board: "indeed",
+      on: "2026-12-07",
+    }
+    const asked = async (value: unknown): Promise<[number, string]> => {
+      const body = JSON.stringify({ ...JOBS, suggestions: value })
+      const response = await asHome(deps(), NAME, body)
+      return [response.status, await response.text()]
+    }
+
+    it("takes them, or none", async () => {
+      for (const value of [[], [job, { ...job, id: "mail-1", pay: null }]])
+        expect((await asked(value))[0]).toBe(201)
+    })
+
+    it.each([
+      ["no list", {}, "must be a list"],
+      ["a link", [{ ...job, url: "https://jobs.example" }], "nothing else"],
+      ["a part left out", [{ ...job, pay: undefined }], "pay is wrong"],
+      ["words for a pay", [{ ...job, pay: "Dana pays" }], "pay is wrong"],
+      [
+        "a board no one named",
+        [{ ...job, board: "monster" }],
+        "board is wrong",
+      ],
+      ["no day", [{ ...job, on: "soon" }], "on is wrong"],
+      ["words for an id", [{ ...job, id: "Dana said" }], "id is wrong"],
+      ["an id no file has", [{ ...job, id: "ev-9" }], "id is wrong"],
+    ])("refuses %s", async (_what, value, why) => {
+      const [status, said] = await asked(value)
+      expect([status, said]).toEqual([422, expect.stringContaining(why)])
+      expect(said).not.toMatch(/Dana|example/)
+    })
+  })
+
   describe("a jobs index's applications (#4295)", () => {
     const pick = {
       day: "2026-10-30",
@@ -5842,6 +5883,9 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
   const WAITING = sample("sample.waiting.json")
   const GOING_ON = sample("sample.going-on.json")
   const TIES = sample("sample.ties.json")
+  const SUGGESTION = sample("sample.suggestion.json")
+  const SUGGESTION_BODY: Record<string, unknown> = JSON.parse(SUGGESTION)
+  const SUGGESTION_AS = `suggestion-${String(SUGGESTION_BODY.id)}.json`
   const APPLIED_BODY: Record<string, unknown> = JSON.parse(APPLIED)
   const WAITING_BODY: Record<string, unknown> = JSON.parse(WAITING)
   const APPLIED_AS = `applied-${String(APPLIED_BODY.id)}.json`
@@ -5860,8 +5904,9 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     expect((await asRoutine(d, WAITING_AS, WAITING)).status).toBe(201)
     expect((await asRoutine(d, GOING_ON_AS, GOING_ON)).status).toBe(201)
     expect((await asRoutine(d, TIES_AS, TIES)).status).toBe(201)
+    expect((await asRoutine(d, SUGGESTION_AS, SUGGESTION)).status).toBe(201)
     expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(200)
-    expect(rings).toEqual(["outcome", "outcome", "outcome", "outcome"])
+    expect(rings).toEqual(Array.from({ length: 5 }, () => "outcome"))
     const read = await send(d, "GET", `/v1/outcome/items/${APPLIED_AS}`, {
       token: HOME,
     })
@@ -6038,6 +6083,47 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
       422,
       expect.stringContaining(why),
     ])
+  })
+
+  /** job-desk's table of what its schema takes and refuses, part by part. */
+  const CASES: Record<
+    "takes" | "refuses",
+    ReadonlyArray<Record<string, unknown>>
+  > = JSON.parse(sample("__tests__/fixtures/suggestions.json"))
+  const suggested = (part: Record<string, unknown>): Promise<Response> => {
+    const body = { ...SUGGESTION_BODY, ...part }
+    const name = `suggestion-${String(body.id)}.json`
+    return asRoutine(deps(), name, JSON.stringify(body))
+  }
+  it.each(CASES.takes)("takes the suggested job with %j", async (part) => {
+    expect((await suggested(part)).status).toBe(201)
+  })
+  it.each(CASES.refuses)("refuses the suggested job with %j", async (part) => {
+    expect((await suggested(part)).status).toBe(422)
+  })
+  it.each(Object.keys(SUGGESTION_BODY))(
+    "refuses a suggested job with no %s",
+    async (key) => {
+      expect((await suggested({ [key]: undefined })).status).toBe(422)
+    }
+  )
+  it("refuses a suggested job under another's name, or a longer one", async () => {
+    for (const name of [
+      "suggestion-mail-2.json",
+      `a-${SUGGESTION_AS}`,
+      `${SUGGESTION_AS}x`,
+    ])
+      expect((await asRoutine(deps(), name, SUGGESTION)).status).toBe(422)
+  })
+  it("refuses a key given twice, whose first value no check reads", async () => {
+    const twice = JSON.stringify(SUGGESTION_BODY).replace(
+      '"pay":',
+      '"pay":"Dana says hi","pay":'
+    )
+    expect(JSON.parse(twice)).toEqual(SUGGESTION_BODY)
+    expect((await asRoutine(deps(), SUGGESTION_AS, twice)).status).toBe(422)
+    const line = `${JSON.stringify(SUGGESTION_BODY)}\n`
+    expect((await asRoutine(deps(), SUGGESTION_AS, line)).status).toBe(201)
   })
 })
 

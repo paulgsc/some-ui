@@ -181,6 +181,22 @@ const FILES: Readonly<
       said: answered("no-go")(id),
     }),
   ],
+  "a job a board suggested": [
+    "hold",
+    (id): Kept => ({
+      file: {
+        schema: "some-ui.job-suggestion/1",
+        id,
+        company: "Acme",
+        title: "Role",
+        location: "Remote",
+        pay: null,
+        board: "indeed",
+        ...mailed,
+      },
+      said: answered("no-go")(id),
+    }),
+  ],
 }
 
 const RECORDED: Recorded = { outcomes: [], withdrawals: [], nextSteps: [] }
@@ -230,7 +246,7 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
         ? []
         : [{ mix, expected, got }]
     })
-    expect(mixes).toHaveLength(23 + 23 ** 2 + 23 ** 3)
+    expect(mixes).toHaveLength(24 + 24 ** 2 + 24 ** 3)
     expect(wrong).toEqual([])
   })
 

@@ -96,6 +96,7 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
   const days = new Map<string, Array<string>>()
   const held = new Set<string>()
   const tied = new Set<string>()
+  const suggested = new Set<string>()
   const tells = (message: string, job: string): void => {
     of.set(message, (of.get(message) ?? new Set()).add(job))
   }
@@ -146,13 +147,19 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
         tied.add(tiedMessage(e.id) ?? e.id)
         break
       }
+      // Of no application, so it tells no job and no day.
+      case "some-ui.job-suggestion/1": {
+        if (message !== undefined) suggested.add(message)
+        break
+      }
       default: {
         assertNever(e)
       }
     }
   }
   // Ties with nothing beside them: what the email says isn't known, so it stays.
-  for (const message of tied) if (!of.has(message)) held.add(message)
+  for (const message of tied)
+    if (!of.has(message) && !suggested.has(message)) held.add(message)
   for (const o of recorded.flatMap((d) => d.outcomes))
     on(ofPrint(o.fingerprint), o.on)
   for (const a of given) on(jobOf(a.outcomeId), sentDay(a.at), a.on ?? null)
@@ -226,14 +233,15 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
  *   phone, an answer and its day, a booking and its day, a call-off, a
  *   settlement, a live deck), about the quiet days and ahead, in its own email
  *   or another, for each request of one email; a request matched to no
- *   application; what ties an email to others, alone or beside any of these;
+ *   application; what ties an email to others, and a job a board suggested,
+ *   alone or beside any of these;
  *   a step with no day, by an answer or a booking, and what was said since; and
  *   how many there are, about the most.
  * - Tolerance: an answer older than 150 days isn't known, so a day only it gave,
  *   or that I go with none, holds nothing then; and a booking with no day that
  *   it said is done holds its emails for good. An email no kept file names (a
- *   confirmation known already) is tied to no application, and with a file of
- *   ties alone it stays for good. Two requests matched to no application are
+ *   confirmation known already) is tied to no application, as one that only
+ *   suggests jobs is, and with a file of ties alone it stays for good. Two requests matched to no application are
  *   one step only where a live deck says so. An email I put under the
  *   label myself is as any other. Gmail keeps what is trashed 30 days.
  * - Proof: `__tests__/kept.test.ts`.

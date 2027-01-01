@@ -400,6 +400,26 @@ describe("findSuggested", () => {
     expect(found).toMatchObject({ kind: "read", link: COPY, place: "same" })
   })
 
+  it("says when only the looser rule has the two names as one company's", async () => {
+    const why = async (name: string, title = FACTS.title): Promise<unknown> => {
+      const { found } = await find([COPY], {
+        [COPY]: page({ ...FACTS, title, hiringOrganization: { name } }),
+      })
+      return found.kind === "unreadable" ? found.tried[0]?.why : found.kind
+    }
+    expect(await why("QuillHarbor.ai")).toBe(
+      "its company is another; its company is written another way"
+    )
+    expect(await why("QuillHarbor.ai", "Porter")).toBe(
+      "its title and company is another; its company is written another way"
+    )
+    expect(await why("Quill Harbor Careers")).toBe(
+      "its company can't be told to be the same; its company is written another way"
+    )
+    expect(await why("Tern Works")).toBe("its company is another")
+    expect(await why("Quill Harbor", "Porter")).toBe("its title is another")
+  })
+
   it("can't choose between two of one site, unless they read alike", async () => {
     const twin = `${WORKABLE}-2`
     const other = { ...FACTS, description: `${WHOLE}<p>Nights.</p>` }
