@@ -1,4 +1,5 @@
 import { companyName, type Posting } from "./boards"
+import { nameKey } from "./fingerprint"
 import { stateName } from "./place-names"
 
 /**
@@ -30,15 +31,6 @@ export type Wanted = {
   readonly location: string
 }
 
-/** A name to compare: its letters and figures alone, in lower case. */
-export const plain = (value: string): string =>
-  value
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-
 // --- The title ---------------------------------------------------------------
 
 const WAY = String.raw`(?:(?:100%|fully)\s*)?(?:remote|hybrid|on-?site)(?:\s+only)?`
@@ -53,7 +45,7 @@ const AFTER = new RegExp(
 
 /** A title to compare: C++ and C# are two languages. */
 const titleKey = (title: string): string =>
-  plain(title.replaceAll("+", " plus ").replaceAll("#", " sharp "))
+  nameKey(title.replaceAll("+", " plus ").replaceAll("#", " sharp "))
 
 /** A title without any word that may only say how the job is worked. */
 const looseTitle = (title: string): string =>
@@ -78,7 +70,10 @@ function titleIs(wanted: string, said: string): Is {
 // --- The company -------------------------------------------------------------
 
 function companyIs(wanted: string, said: string): Is {
-  const [mine, theirs] = [plain(companyName(wanted)), plain(companyName(said))]
+  const [mine, theirs] = [
+    nameKey(companyName(wanted)),
+    nameKey(companyName(said)),
+  ]
   if (mine === theirs) return "same"
   // "Quill Harbor" may be "Quill Harbor Health", or its parent, or neither.
   const isPart = (a: string, b: string): boolean => b.startsWith(`${a} `)
@@ -95,7 +90,7 @@ export type Where =
 /** A city by its name and its state's; null when that is no state's. */
 export function cityOf(name: string, region: string): Where | null {
   const state = stateName(region)
-  return state === null ? null : { is: "city", city: plain(name), state }
+  return state === null ? null : { is: "city", city: nameKey(name), state }
 }
 
 /** "Oakland, CA" and no word more, but for its post code and its country. */

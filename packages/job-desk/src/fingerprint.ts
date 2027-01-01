@@ -4,16 +4,16 @@
  * what it says about itself, normalized: company, title and location.
  */
 
-function part(value: string): string {
-  return (
-    value
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim() || "-"
-  )
-}
+/** A name to compare: its letters and figures alone, in lower case. */
+export const nameKey = (value: string): string =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+
+const part = (value: string): string => nameKey(value) || "-"
 
 export type FingerprintInput = {
   company: string

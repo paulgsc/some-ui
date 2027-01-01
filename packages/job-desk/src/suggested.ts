@@ -9,6 +9,7 @@ import {
   postingRef,
   type Reading,
 } from "./boards"
+import { nameKey } from "./fingerprint"
 import { RUN_HOSTS } from "./policy"
 import {
   type GetPage,
@@ -20,7 +21,7 @@ import {
   siteOf,
 } from "./posting-page"
 import { type Get, readPostings } from "./read-postings"
-import { plain as nameKey, sameJob, sameness } from "./same-job"
+import { sameJob, sameness } from "./same-job"
 import { IdSchema, parseWith, type Parsed } from "./shared"
 
 /**
