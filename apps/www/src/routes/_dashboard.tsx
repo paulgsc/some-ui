@@ -65,8 +65,18 @@ import { RoomPages } from "@/components/room-pages"
 import { DeviceStoragePrompt } from "@/components/settings/device-storage"
 import { SiteLauncher } from "@/components/site-launcher"
 import { SpeakNotices } from "@/components/speak"
+import { NotesHere } from "@/components/speak/notes-here"
 import { ThemeSwitcher } from "@/components/theme-switcher"
 import { WingGlyph } from "@/components/wing-glyph"
+
+/**
+ * A page that fills has all of the first screen, whatever is said at its end:
+ * once a note is, the screen less the header (3.5rem), the page's own space
+ * (2rem) and the bar with the gap under it (5.25rem) stays the page's, and
+ * the note's line is below it.
+ */
+const FIRST_SCREEN =
+  "flex flex-1 shrink-0 flex-col upright:has-[+[data-notes-here]]:min-h-[calc(100svh-10.75rem)]"
 
 /**
  * Matches only the session player route (/sessions/$sessionId), whose
@@ -318,7 +328,14 @@ const DashboardLayout = (): JSX.Element => {
               fills={declaredFit === "fills"}
               bare={bareViewport}
             >
-              <Outlet />
+              <div
+                className={declaredFit === "fills" ? FIRST_SCREEN : "contents"}
+              >
+                <Outlet />
+              </div>
+              {/* What was said on this page, at its end (#4724). */}
+              {import.meta.env.VITE_PHONE_BUILD === "true" &&
+                !isBoundedRoute && <NotesHere />}
             </PageBody>
             {/* A persistent bar may not paint over a bounded surface
             (docs/session-viewport/05-the-mobile-shell.md §4). */}

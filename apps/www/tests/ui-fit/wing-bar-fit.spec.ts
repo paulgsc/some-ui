@@ -230,6 +230,68 @@ test.describe("Speak is a tab of the bar, and moves nothing (#4724)", () => {
       ).toHaveText("Speak")
     })
 
+    test(`leaves one closed line at the page's end, ${at}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("speak"), { waitUntil: "load" })
+      await expect(bars(page)).toBeVisible()
+      const before = await still(page)
+      const resting = await bars(page).boundingBox()
+      await bars(page).getByRole("button", { name: "Speak a note" }).click()
+      await expect(
+        bars(page).getByRole("button", { name: /^Stop/ })
+      ).toHaveText("0:01")
+      await bars(page).getByRole("button", { name: /^Stop/ }).click()
+      const line = page.getByRole("button", { name: /^1 note, today/ })
+      await expect(line).toBeAttached()
+      expect(await still(page), "the page stays put").toEqual(before)
+
+      await scroll(page, 6_000)
+      const end = async (): Promise<number> => {
+        const box = await line.locator("..").boundingBox()
+        return box!.y + box!.height
+      }
+      // Beside a rail it may reach the foot of the screen.
+      const foot =
+        phone.height < phone.width ? phone.height : Math.ceil(resting!.y)
+      await expect.poll(end, "clear of the bar").toBeLessThanOrEqual(foot)
+      await line.click()
+      await expect(
+        page.getByRole("button", { name: /^Let it go the note/ })
+      ).toBeVisible()
+      await expect(
+        page.getByRole("button", { name: /^Play the/ })
+      ).toBeVisible()
+      await page.getByRole("button", { name: /^Let it go the note/ }).click()
+      await expect(line).toBeHidden()
+    })
+
+    test(`keeps the line clear of a button floating over its page, ${at}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("speak-over-float"), { waitUntil: "load" })
+      const nav = page.getByRole("navigation", { name: "Studio" })
+      await nav.getByRole("button", { name: "Speak a note" }).click()
+      const stop = nav.getByRole("button", { name: /^Stop/ })
+      await expect(stop).toHaveText("0:01")
+      await stop.click()
+      const line = page.getByRole("button", { name: /^1 note, today/ })
+      await expect(line).toBeAttached()
+      await scroll(page, 6_000)
+      const float = page.locator(".above-wing-bar")
+      await expect
+        .poll(async () => {
+          const [end, over] = [
+            await line.locator("..").boundingBox(),
+            await float.boundingBox(),
+          ]
+          return over!.y - (end!.y + end!.height)
+        })
+        .toBeGreaterThanOrEqual(0)
+    })
+
     test(`is in the same place under an open sheet, ${at}`, async ({
       page,
     }) => {
@@ -346,6 +408,35 @@ test.describe("a page that gained the bar keeps its main button clear of it (#47
             .click({ trial: true, timeout: 1_000 })
         expect(await page.evaluate(() => window.scrollY)).toBe(0)
       })
+})
+
+test.describe("Self's Log keeps its place once a note was said on it (#4724)", () => {
+  PAGE.skipUnbuilt()
+  for (const size of WINDOWS.filter(({ height }) => height >= 728))
+    test(`at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size)
+      await page.goto(PAGE.url("bar-aph"), { waitUntil: "load" })
+      const bar = page.locator("[data-wing-bar]")
+      const places = (): Promise<ReadonlyArray<unknown>> =>
+        Promise.all(
+          ["1", "0", "Delete digit", /^Save/].map((name) =>
+            page.getByRole("button", { name, exact: true }).boundingBox()
+          )
+        )
+      const before = await places()
+      await bar.getByRole("button", { name: "Speak a note" }).click()
+      const stop = bar.getByRole("button", { name: /^Stop/ })
+      await expect(stop).toHaveText("0:01")
+      await stop.click()
+      const line = page.getByRole("button", { name: /^1 note, today/ })
+      await expect(line).toBeAttached()
+      expect(await places()).toEqual(before)
+      await scroll(page, 6_000)
+      const box = (await line.boundingBox())!
+      const over = (await bar.boundingBox())!
+      await expect(bar).toBeVisible()
+      expect(box.y + box.height).toBeLessThanOrEqual(over.y)
+    })
 })
 
 test.describe("Self's Log with the phone's text made larger (#4724)", () => {

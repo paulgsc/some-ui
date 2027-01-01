@@ -97,3 +97,7 @@
 # Plain: which of a reading's steps this is ("Step 1 of 2"), and the steps are
 # the list it heads.
 1 apps/www/src/components/readings.tsx
+
+# Plain: how many notes were said on this page; a tap on the line lists them
+# right under it.
+1 apps/www/src/components/speak/notes-here.tsx

@@ -137,7 +137,9 @@ describe("Speak, in the menu", () => {
 
     await tap("Stop, and keep the note")
     expect(lines()).toEqual(["jobs:brief:mail-1"])
-    expect(screen.getByRole("status").textContent).toBe("Kept.")
+    expect(screen.getByRole("status").textContent).toBe(
+      "Kept, at the end of its page."
+    )
     expect(screen.getByTestId("menu").textContent).toBe("as it was")
   })
 
@@ -299,7 +301,9 @@ describe("Speak, in the menu", () => {
     await pass(50)
     expect(desk.phone.pattern.getSnapshot().take.kind).toBe("idle")
     expect(lines()).toEqual(["jobs"])
-    expect(screen.getByRole("status").textContent).toBe("Kept.")
+    expect(screen.getByRole("status").textContent).toBe(
+      "Kept, at the end of its page."
+    )
   })
 
   it("steps aside at the next tap where it heard nothing, the note kept", async () => {
