@@ -650,7 +650,6 @@ describe("which steps are owed a mock session (#3844)", () => {
     rehearsalsOwed({
       mail: [],
       recorded: [],
-      picks: [],
       held: [],
       briefs: [],
       since: "2026-07-14",
