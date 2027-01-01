@@ -1,5 +1,5 @@
 /**
- * What I have typed into a pick's pass, fit note or debrief and not yet
+ * What I have typed into a pick's pass, fit note or debrief, or the scout form, and not yet
  * kept: one draft per form, under the owner its voice notes use
  * (`pickOwner`), so leaving the app halfway loses nothing (JB1). Drafts are
  * not the record: they live under a `localStorage` key of their own, never
@@ -14,11 +14,17 @@ import {
   salvageEntries,
   writeKept,
 } from "@some-ui/core-utils"
-import { FRICTION, PASS_REASONS } from "@some-ui/job-desk"
+import type { AdjacentFamily, Track } from "@some-ui/job-desk"
+import {
+  ADJACENT_FAMILIES,
+  FRICTION,
+  PASS_REASONS,
+  TRACKS,
+} from "@some-ui/job-desk"
 import { z } from "zod"
 
 import type { Draft, FrictionChip, PassReason } from "./model"
-import { askOwner, pickOwner } from "./voice-forms"
+import { askOwner, pickOwner, scoutOwner } from "./voice-forms"
 
 const DRAFTS_KEY = "some-ui:jobs:drafts"
 /** Followed by 1, 2 …: an unreadable value, kept as it was found. */
@@ -58,7 +64,27 @@ export type AskDraft = {
   openedOn: string | null
 }
 
-export type FormDraft = PassDraft | FitDraft | DebriefDraft | AskDraft
+/** The scout form as I left it: my own, or one for a suggested job's posting. */
+export type ScoutFormDraft = {
+  form: "scout"
+  url: string
+  title: string
+  why: string
+  postingText: string
+  location: string
+  /** As its input has it; `""` while none is said. */
+  posted: string
+  notShown: boolean
+  track: Track
+  family: AdjacentFamily
+}
+
+export type FormDraft =
+  | PassDraft
+  | FitDraft
+  | DebriefDraft
+  | AskDraft
+  | ScoutFormDraft
 
 export type FormDrafts = Readonly<Record<string, FormDraft>>
 
@@ -83,6 +109,18 @@ const FormDraftSchema = z.discriminatedUnion("form", [
     note: z.string(),
     wholeJob: z.boolean(),
     openedOn: z.string().nullable(),
+  }),
+  z.object({
+    form: z.literal("scout"),
+    url: z.string(),
+    title: z.string(),
+    why: z.string(),
+    postingText: z.string(),
+    location: z.string(),
+    posted: z.string(),
+    notShown: z.boolean(),
+    track: z.enum(TRACKS),
+    family: z.enum(ADJACENT_FAMILIES),
   }),
 ])
 
@@ -134,6 +172,9 @@ export function draftRecordedBy(event: Draft): string | null {
     case "answered": {
       return event.answer === "later" ? null : askOwner(event.outcomeId)
     }
+    case "scout": {
+      return scoutOwner(event.scout.suggestionId)
+    }
     case "archived":
     case "resume-ready":
     case "apply-opened":
@@ -144,10 +185,10 @@ export function draftRecordedBy(event: Draft): string | null {
     case "step-settled":
     case "going-on":
     case "mail-ties":
+    case "suggested":
     case "step-booking":
     case "outcome-withdrawn":
     case "disagree":
-    case "scout":
     case "shared":
     case "arrived": {
       return null

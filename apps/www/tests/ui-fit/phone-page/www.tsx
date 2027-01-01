@@ -237,7 +237,7 @@ export const WWW_FIXTURES = {
    * Jobs → Scout, alone on its page as the route draws it, on the app's own
    * record over this page's `localStorage`.
    */
-  "www-scout": JobsScout,
+  "www-scout": (): JSX.Element => <JobsScout />,
   "www-home": HomeFixture,
   "www-welcome": WelcomeFixture,
   "www-storage": StorageFixture,

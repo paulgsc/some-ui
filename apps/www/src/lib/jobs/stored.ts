@@ -90,6 +90,7 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
   shared: true,
   "step-booking": true,
   "step-settled": true,
+  suggested: true,
   taken: true,
 }
 
@@ -209,6 +210,17 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
   }),
   z.object({
     ...Stamp,
+    type: z.literal("suggested"),
+    company: z.string(),
+    title: z.string(),
+    location: z.string(),
+    pay: z.string().nullable(),
+    board: z.enum(BOARDS),
+    on: z.string(),
+    source: z.literal("mail"),
+  }),
+  z.object({
+    ...Stamp,
     type: z.literal("outcome-withdrawn"),
     outcomeId: z.string(),
   }),
@@ -251,6 +263,7 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
         postingText: z.string().max(MAX_POSTING_TEXT).nullable(),
         location: z.string().optional(),
         postedOn: z.string().nullable().optional(),
+        suggestionId: z.string().optional(),
       })
       .and(TrackedSchema),
     voice: Ids,

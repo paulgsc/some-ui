@@ -73,3 +73,14 @@ export const startsAlike = (a: NameForms, b: NameForms): boolean =>
         (x.startsWith(y) || y.startsWith(x))
     )
   )
+
+/**
+ * Whether `print`, a fingerprint my record holds, may be of a job at
+ * `company`, leaning to yes: one name may start the other. A fingerprint has
+ * lost its name's marks, so `company` is read without them too.
+ */
+export function mayBeAt(print: string, company: string): boolean {
+  const mine = nameForms(print.split("|")[0] ?? "")
+  const theirs = new Set([...nameForms(company), ...nameForms(folded(company))])
+  return isSameName(mine, theirs) || startsAlike(mine, theirs)
+}

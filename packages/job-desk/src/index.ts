@@ -242,3 +242,4 @@ export {
   reachedBy,
   seenFindings,
 } from "./seen"
+export { mayBeAt } from "./company-name"
