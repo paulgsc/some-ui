@@ -5,11 +5,12 @@
   "paths": [
     "server:crates/job_patterns/src/lib.rs"
   ],
-  "chose": "What a pattern needs before it counts as one: twelve fixed questions; the last 12 weeks; 8 cases of the kind and 8 of the rest; a gap of 25 points with under a 5% chance of luck over all the questions, and the same in the newest third; only cases at the same place in the day's list compared. One that holds already keeps acting at a gap of 15 points, and stops with too few cases to compare. A case counts once the week it was due in is over. Reach: analytics tools would need the owner's record sent to them, or a second copy at home, so home counts what it holds already.",
+  "chose": "What a pattern needs before it counts as one: twelve fixed questions; the last 26 weeks; 8 cases of the kind and 8 of the rest; a gap of 25 points that week after week agrees on, with under a 5% chance of luck over all the questions, and the same in the newest third; only cases at the same place in the day's list compared, alike in the surer patterns. It says nothing where one side lost far more cases than the other by ending early. One that holds already keeps acting at a gap of 15 points, and stops with too few cases to compare. A case counts once the week it was due in is over. The design said 12 weeks: at 4 cases a week, 26 finds a clear habit within a year in 83% of made-up histories against 38%, and claims something false in 2.5% against 3.1%; a habit that ends still acts 8 weeks later in 15% against 2%. Reach: analytics tools would need the owner's record sent to them, or a second copy at home, so home counts what it holds already.",
   "options": [
-    "These limits, which claimed something in 0.45% of made-up half-years with nothing in them (chosen)",
-    "Lower limits, which find a habit sooner at a few cases a week and make more up",
-    "Let a pattern stand when there is too little left to compare it with; rejected: a third of the false ones put in on purpose were still acting after 8 weeks",
+    "26 weeks and these limits (chosen)",
+    "12 weeks, as the design had it: quicker to drop a habit that ends, and seldom finds one at a few cases a week",
+    "52 weeks: finds little more, and a habit that ended still acts 8 weeks later in 65 to 82%",
+    "Count every case alone, whatever its day; rejected: good days and bad made false patterns in 13% of half-years",
     "A routine with a model reading months of files each week, to do the same sums"
   ],
   "gray": "They decide how soon the app speaks of a habit and how often it is wrong, and no earlier call sets them.",
