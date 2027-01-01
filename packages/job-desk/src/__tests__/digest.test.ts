@@ -669,6 +669,130 @@ describe("digestFindings", () => {
     ])
   })
 
+  it("drafts one reply a request, by a kit's rules, or says what it lacks (#4715)", () => {
+    const digest = sample()
+    const reply = {
+      outcomeId: "mail-1",
+      from: "ev-1",
+      draft: "I have worked with the tools you name for four years.",
+      lacks: [],
+    }
+    digest.replies = [
+      reply,
+      { ...reply, outcomeId: "mail-2", draft: null, lacks: ["A start date"] },
+    ]
+    expect(messages(digest)).toEqual([])
+    digest.replies = [
+      reply,
+      { ...reply, from: "ev-2" },
+      { ...reply, outcomeId: "mail-2", draft: null },
+      { ...reply, outcomeId: "mail-3", draft: "word ".repeat(401) },
+      { ...reply, outcomeId: "mail-4", draft: "I run Kubernetes." },
+      { ...reply, outcomeId: "mail-5", draft: "Call me on 415-555-0100." },
+      {
+        ...reply,
+        outcomeId: "mail-6",
+        draft: "I run Kubernetes at 12 Elm Street.",
+      },
+      ...[
+        "See https://a.example.",
+        "Write to me@a.example.",
+        "At PO Box 12.",
+        "On 4155550100.",
+        "On +44 20 7946 0958.",
+        "It is 078-05-1120.",
+      ].map((draft, n) => ({
+        ...reply,
+        outcomeId: `mail-1${String(n)}`,
+        draft,
+      })),
+      {
+        ...reply,
+        outcomeId: "mail-7",
+        lacks: ["415-555-0100", "www.a.example"],
+      },
+    ]
+    expect(messages(digest)).toEqual([
+      "replies.1: mail-1 is answered twice",
+      "replies.2: with no draft it says what it lacks",
+      "replies.3.draft: 401 words; the most is 400",
+      'replies.4.draft: claims "Kubernetes", which the evidence doesn\'t support',
+      "replies.5.draft: a phone number or street address is mine to type",
+      "replies.5.draft: a link, an email or a run of nine digits or more is mine to add",
+      'replies.6.draft: claims "Kubernetes", which the evidence doesn\'t support',
+      "replies.6.draft: a phone number or street address is mine to type",
+      ...[7, 8, 9, 10, 11, 12].map(
+        (n) =>
+          `replies.${String(n)}.draft: a link, an email or a run of nine digits or more is mine to add`
+      ),
+      "replies.13.lacks.0: a phone number or street address is mine to type",
+      "replies.13.lacks.0: a link, an email or a run of nine digits or more is mine to add",
+      "replies.13.lacks.1: a link, an email or a run of nine digits or more is mine to add",
+    ])
+    // At the cap, and with the days and pay an answer may name.
+    digest.replies = [
+      { ...reply, draft: "word ".repeat(400).trim() },
+      {
+        ...reply,
+        outcomeId: "mail-2",
+        draft: "From 2019-2024, on 2026-10-19, for $110,000 to $115,000.",
+      },
+      {
+        ...reply,
+        outcomeId: "mail-3",
+        draft:
+          "2027-01-12 10:00, or 2027-01-11 - 2027-01-15.\n2019 - 2021\n2022 - 2024",
+      },
+      { ...reply, outcomeId: "mail-4", lacks: Array(12).fill("x".repeat(200)) },
+    ]
+    expect(messages(digest)).toEqual([])
+    for (const bad of [
+      { ...reply, draft: " " },
+      { ...reply, lacks: [""] },
+      { ...reply, lacks: ["x".repeat(201)] },
+      { ...reply, lacks: Array(13).fill("x") },
+      { ...reply, lacks: undefined },
+      { ...reply, from: "no id!" },
+    ])
+      expect(
+        parseDigest(JSON.stringify({ ...sample(), replies: [bad] })).ok
+      ).toBe(false)
+    // A digest from before them has none.
+    const { replies: _, ...before } = sample()
+    const parsed = parseDigest(JSON.stringify(before))
+    expect(parsed.ok && (parsed.value.replies ?? null)).toBeNull()
+  })
+
+  it("carries each message I read, with what it asks or null, and none in a file before", () => {
+    const file = {
+      schema: "some-ui.job-decisions/1",
+      day: "2027-01-02",
+      digestDay: "2027-01-02",
+      sharedAt: "2027-01-02T20:00:00Z",
+      picks: [],
+      notes: {},
+      disagreements: [],
+      outcomes: [],
+    }
+    const read = (messages: unknown): unknown => {
+      const parsed = parseDecisions(JSON.stringify({ ...file, messages }))
+      return parsed.ok && (parsed.value.messages ?? null)
+    }
+    const message = {
+      id: "ev-1",
+      outcomeId: "mail-1",
+      at: "2027-01-02T19:00:00Z",
+      asks: "Tell us more.\nWhen can you start?",
+    }
+    const none = { ...message, id: "ev-2", asks: null }
+    expect(read([message, none])).toEqual([message, none])
+    expect(read(undefined)).toBeNull()
+    expect(read([{ ...message, at: "today" }])).toBe(false)
+    for (const asks of ["", " ", "x".repeat(20_001), undefined])
+      expect(read([{ ...message, asks }])).toBe(false)
+    expect(read([{ ...message, asks: "x".repeat(20_000) }])).toHaveLength(1)
+  })
+
   it("opens a digest written before the form was read", () => {
     const [first, second, ...rest] = sample().picks
     const digest = {

@@ -62,6 +62,7 @@
     "owed": "node scripts/owed.mjs",
     "queue": "node scripts/queue.mjs",
     "read": "node scripts/read.mjs",
+    "replies": "node scripts/replies.mjs",
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
     "test": "vitest run",
