@@ -45,7 +45,7 @@ describe("MAIL-EVERY.md", () => {
     const commands = [
       ...text.matchAll(/--filter @some-ui\/job-desk ([a-z]+)/g),
     ].map(([, name]) => name ?? "")
-    expect(commands).toEqual(["unread", "check", "finish", "steps"])
+    expect(commands).toEqual(["unread", "check", "finish", "steps", "flush"])
     for (const name of commands) expect(manifest).toContain(`"${name}": "node `)
     const files = [...text.matchAll(/`((?:src|scripts)\/[\w./-]+)`/g)].map(
       ([, name]) => name ?? ""
@@ -117,6 +117,33 @@ describe("MAIL-EVERY.md", () => {
         at("## 9. Say what the run did")
       )
     ).not.toMatch(/\b(Write|Put|put it|Copy|Settle)\b/)
+  })
+
+  it("KL1: empties the kept label only while its switch says so, listed before the moves and last of all", () => {
+    const plain = text.replace(/\s+/g, " ")
+    expect(text).toContain("\n**Empty the kept label: off.**\n")
+    const order = [
+      "Unless that line reads exactly `**Empty the kept label: on.**`, nothing leaves",
+      "**Find the label first.**",
+      "only while its switch above reads `on`, and never when the label had to be made. Before the first move, search",
+      "<the day 179 days before today, as YYYY/MM/DD>`, 50 threads a page, at most two pages",
+      "When it stops with an error, nothing leaves the label in this run. The ids in its `flush` go last of all.",
+      "Take them one at a time",
+      "- else move that one message",
+      "one in the inbox or starred is **held**, one no longer under the label counts nowhere, and the rest are trashed, each",
+      "Never add one. A new message in the thread",
+    ].map((words) => [words, plain.indexOf(words)] as const)
+    for (const [words, at] of order)
+      expect([words, at > 0]).toEqual([words, true])
+    for (const words of [
+      "the part of step 8 about it is skipped",
+      "Open a thread of more messages than the preview shows, as step 2 does.",
+      "and every id of `flush` still under the label",
+      "while the switch below is on, search that label and trash from it what step 8 says",
+    ])
+      expect(plain).toContain(words)
+    const places = order.map(([, at]) => at)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 
   it("is on, from a day, and MAIL.md sends the pass here", () => {

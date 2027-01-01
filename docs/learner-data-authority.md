@@ -107,7 +107,8 @@ and only while that file's switch reads `on`.
   over (TM3, `packages/job-desk/src/over.ts`), or an outcome taken back (TM1, `packages/job-desk/src/trash.ts`).
   Single messages, never a thread. Job mail goes to a hidden Gmail label,
   `Jobs kept`, in the owner's own mailbox, where a later run can still find it
-  (C3217); Promotions-category mail about no job goes to Gmail's trash, which
+  (C3217), and from there to Gmail's trash 180 days after it was sent, once a
+  switch in `MAIL-EVERY.md` is on (C3219); Promotions-category mail about no job goes to Gmail's trash, which
   keeps it 30 days, and a board's or a hiring system's stays in the inbox. Nothing else leaves the inbox, and it never replies or
   sends, nor gives any other label.
 - **What leaves the mail:** one file per message it is sure of, in the

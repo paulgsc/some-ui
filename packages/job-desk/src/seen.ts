@@ -32,7 +32,7 @@ export const MAX_UNREAD_PER_RUN = 150
  */
 const OVERLAP_DAYS = 14
 
-const MessageIdSchema = z.string().regex(/^[0-9a-f]{1,32}$/)
+export const MessageIdSchema = z.string().regex(/^[0-9a-f]{1,32}$/)
 
 /**
  * What a message came to:
