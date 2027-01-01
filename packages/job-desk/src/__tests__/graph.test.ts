@@ -414,6 +414,29 @@ describe("JG1", () => {
         if (says === "same" && words.every((w) => w.says === "same"))
           expect(a, `seed ${String(seed)}`).toBe(b)
       }
+      for (const application of graph.flatMap((e) => e.applications))
+        for (const { id, placement } of application) {
+          if (placement.is !== "likely") continue
+          const has = (one: string): ReadonlyArray<string> =>
+            (entries.find((e) => e.id === one)?.keys ?? [])
+              .filter((k) => placement.by.includes(k.is))
+              .map((k) => `${k.is} ${k.key}`)
+          const theirs = new Set(
+            application.flatMap((p) => (p.id === id ? [] : has(p.id)))
+          )
+          const reasons = new Set(
+            has(id)
+              .filter((k) => theirs.has(k))
+              .map((k) => k.split(" ")[0])
+          )
+          const given = placement.by.filter(
+            (why) => KeySchema.safeParse(why).success
+          )
+          expect(
+            given.filter((why) => !reasons.has(why)),
+            `seed ${String(seed)}`
+          ).toEqual([])
+        }
       for (const { id, placement } of placed) {
         if (placement.is === "likely") expect(placement.by).not.toEqual([])
         const entry = entries.find((e) => e.id === id)
@@ -421,6 +444,13 @@ describe("JG1", () => {
           expect(placement.is, `seed ${String(seed)}`).not.toBe("unknown")
       }
     }
+  })
+
+  it("takes no minutes over 500 emails of one company that name no job", () => {
+    const many = Array.from({ length: 500 }, (_, i) =>
+      entry(`e${String(i)}`, {})
+    )
+    expect(graphOf(many)[0]?.applications).toHaveLength(1)
   })
 
   it("has my newest word on any two entries stand", () => {
@@ -498,6 +528,17 @@ describe("what the record already says", () => {
     ])
   })
 
+  it("gives no thread as a reason where no two share one", () => {
+    const [employer] = graphOf(
+      ["a", "b", "c"].map((id) =>
+        entry(id, { keys: [{ is: "thread", key: id }] })
+      )
+    )
+    expect(employer?.applications.flat().map((p) => p.placement)).toEqual(
+      ["a", "b", "c"].map(() => ({ is: "likely", by: ["name"] }))
+    )
+  })
+
   it("says why, for what is only likely", () => {
     const keys = [{ is: "meeting", key: "m" }] as const
     const [employer] = graphOf([
@@ -514,18 +555,6 @@ describe("what the record already says", () => {
 })
 
 describe("what is no guess", () => {
-  const entry = (id: string, more: Partial<Entry>): Entry => ({
-    id,
-    kind: "message",
-    day: "2027-01-05",
-    company: "Quillon",
-    role: null,
-    place: null,
-    job: null,
-    sender: null,
-    keys: [],
-    ...more,
-  })
   const [m, t] = [
     { is: "meeting", key: "m" },
     { is: "thread", key: "t" },
