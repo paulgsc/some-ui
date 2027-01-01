@@ -110,20 +110,6 @@ describe("ENT2: how each way in was reached", () => {
     expect(entered[0]).not.toHaveProperty("offer")
   })
 
-  it("a reminder handed on by its reload is the reminder, as warm as the tap", () => {
-    const { entered } = run([
-      {
-        k: "began",
-        launch: "warm",
-        mark: { practice: null, way: { route: "reminder" } },
-      },
-      "/practice",
-    ])
-    expect(entered).toEqual([
-      { practice: "topik", entry: "e1", route: "reminder", launch: "warm" },
-    ])
-  })
-
   it("a wing's icon is direct, cold on a page it started, warm on one already open", () => {
     expect(
       run([{ k: "began", launch: "cold", mark: iconMark }, "/practice"]).entered

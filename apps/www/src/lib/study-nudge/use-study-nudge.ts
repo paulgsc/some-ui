@@ -50,7 +50,6 @@ export function useStudyNudge(): void {
 
     void import("./native").then(async (native) => {
       if (cancelled) return
-      native.listenForNudgeTaps()
       await native.refreshNativePermission()
       await native.reconcileNativeNudge(new Date())
     })
