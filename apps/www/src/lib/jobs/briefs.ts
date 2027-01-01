@@ -85,8 +85,6 @@ export type BriefView = {
   readonly names: Names | null
   /** Whether it is a reply that matched no job here (C1942). */
   readonly unmatched: boolean
-  /** Whether it was read from my mail, so letting it pass trashes its email. */
-  readonly mailed: boolean
   /** The day they wrote it, when it was read from my mail. */
   readonly wrote: string | null
   /** Its application's fingerprint, or null when it matched none. */
@@ -111,13 +109,6 @@ export type BriefView = {
   readonly replacedBy: string | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
-}
-
-/** Whether the event `id` was read from my mail, not recorded by me. */
-function isFromMail(state: JobsState, id: string): boolean {
-  return state.log.some(
-    (e) => e.id === id && "source" in e && e.source === "mail"
-  )
 }
 
 /** Whether a deck's saved application holds anything at all. */
@@ -306,7 +297,6 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
     unmatched: event?.type === "mail-waiting",
-    mailed: isFromMail(state, outcomeId),
     wrote:
       (event?.type === "outcome" || event?.type === "mail-waiting") &&
       event.source === "mail"

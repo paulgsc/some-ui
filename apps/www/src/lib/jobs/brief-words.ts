@@ -214,16 +214,16 @@ export const BRIEF_WORDS = {
     /** A go kept from before it was retired: going through, no day. */
     go: "You said you’d go through.",
     done: "You said it’s done.",
-    "no-go": (reason: NextStepReason, mailed: boolean): string =>
-      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.${mailed ? " Its email goes to the trash on the next mail check, unless something else in it is still needed." : ""}`,
+    "no-go": (reason: NextStepReason): string =>
+      `Closed by you: ${REASON_LOWER[reason]}. This app sent no reply.`,
     /** What my mail showed, when I hadn't said (JOBMAIL-ACT). */
     mailScheduled: (on: string | null): string =>
       on === null
-        ? "Your mail shows it’s booked."
-        : `Your mail shows it’s booked for ${formatDay(on)}.`,
-    mailDone: "Your mail shows it’s done.",
-    cancelled: "Your mail shows they called it off.",
-    lapsed: "Its day passed, and nothing in your mail shows it was done.",
+        ? "Your mail said it’s booked."
+        : `Your mail said it’s booked for ${formatDay(on)}.`,
+    mailDone: "Your mail said it’s done.",
+    cancelled: "Your mail said they called it off.",
+    lapsed: "Its day passed, and nothing in your mail showed it was done.",
   },
   /** Over the requests I answered, in Record (#4642). */
   answered: "Requests you answered",
@@ -241,9 +241,12 @@ export const BRIEF_WORDS = {
   moreAnswered: "Show older ones",
   /** Answering again is kept too, and the newest answer stands. */
   changeMind: "Change your answer",
-  /** Beside it, once I let one from my mail pass. */
-  noUntrash:
-    "Changing your answer doesn’t bring back an email already in the trash.",
+  /**
+   * Beside it, on any request from my mail that is answered, settled or
+   * replaced: one line for every one, true before its email goes and after (C3169).
+   */
+  emailGoes:
+    "An email leaves your inbox once nothing in it is needed. Nothing you say here brings it back.",
   /** Said over the screen once an answer is kept. */
   kept: "Kept. It’s in your record.",
   /** This one closed, and not every other of its job. */
@@ -261,9 +264,9 @@ export const BRIEF_WORDS = {
   /** A row my mail says is off, in place of its day. */
   calledOff: "They called it off.",
   /** Beside my own answer, which stands: what my mail says otherwise. */
-  besideOff: "Your mail says they called it off.",
-  besideDone: "Your mail shows it’s done.",
-  besideMoved: (to: string): string => `Your mail has it for ${to}.`,
+  besideOff: "Your mail said they called it off.",
+  besideDone: "Your mail said it’s done.",
+  besideMoved: (to: string): string => `Your mail had it for ${to}.`,
   joinCall: "Join the call",
   /** A step on Coming up: its kind when a brief says, and its day. */
   booked: (kind: NextStepKind | null, on: string | null): string =>

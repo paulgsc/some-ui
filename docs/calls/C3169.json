@@ -1,0 +1,24 @@
+{
+  "id": "C3169",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/brief-words.ts",
+    "some-ui:apps/www/src/lib/jobs/ask-words.ts",
+    "some-ui:apps/www/src/components/jobs/brief.tsx",
+    "some-ui:apps/www/src/components/jobs/ask-slides.tsx"
+  ],
+  "chose": "What the phone says of a job email is true before it leaves the inbox and after, and is one line for every request read from mail that is answered, settled or replaced by a later one: \"An email leaves your inbox once nothing in it is needed. Nothing you say here brings it back.\" It says where an email came, never that it is there; what my mail said is told as past; only while a request waits does it say how to find its email, or that it is still in the inbox. Nothing differs for an application that was turned down (C1896).",
+  "options": [
+    "one general line, and where the email came (chosen)",
+    "say of each request whether its email is gone; rejected: the phone doesn't know, and one that differed would tell of a rejection",
+    "say it only of a request let pass, as before; rejected: it is no longer the only kind that goes (C3168)"
+  ],
+  "gray": "The owner is told their mail is being moved out of sight, and a request that ended with its application must read like any other.",
+  "undo": "Restore the words that say it of a request let pass alone.",
+  "refs": [
+    "#4548",
+    "#4714",
+    "#4727"
+  ]
+}
