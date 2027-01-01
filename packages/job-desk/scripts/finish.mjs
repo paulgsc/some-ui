@@ -4,10 +4,18 @@
 // folder's live files as step 2 fetched them. Prints the ids whose messages the mail
 // pass finishes trashing (MAIL.md step 7), as a JSON array. With <start>, the
 // day every message is accounted for from (MAIL-EVERY.md), <run dir> also
-// holds `run/`, and a message no check has settled is left out.
+// holds `run/`, and a message no check has settled is left out. `digest/`,
+// the live digests of the mailbox's `brief` folder, says which suggested jobs'
+// emails may go.
 import { finishWork, parseMailEvent } from "@some-ui/job-desk"
 
-import { applicationsIn, requiredIn, runDir, mayTrash } from "./run-dir.mjs"
+import {
+  applicationsIn,
+  requiredIn,
+  runDir,
+  mayTrash,
+  suggestionsDoneIn,
+} from "./run-dir.mjs"
 
 const [dir, start, ...rest] = process.argv.slice(2)
 if (dir === undefined || rest.length > 0) {
@@ -18,8 +26,7 @@ if (dir === undefined || rest.length > 0) {
 const at = runDir(dir)
 const { recorded } = applicationsIn(at)
 
-const ids = finishWork({
-  mail: requiredIn(at, "outcome", parseMailEvent).map((f) => f.file),
-  recorded,
-})
+const mail = requiredIn(at, "outcome", parseMailEvent).map((f) => f.file)
+const settled = suggestionsDoneIn(at, mail)
+const ids = finishWork({ mail, recorded, settled })
 process.stdout.write(`${JSON.stringify(mayTrash(at, start, ids), null, 2)}\n`)

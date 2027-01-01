@@ -13,15 +13,22 @@ import { trashable } from "./trash"
  *   (`noticeBoardOf`; JM1, C2435), never another `reply`;
  * - an application a confirmation recorded (C2231), which can't be taken
  *   back on the phone;
- * - news that an application goes on (#4714).
+ * - news that an application goes on (#4714);
+ * - a job a board suggested, once the daily run is done with it (#4721).
  *
  * An outcome I took back (`withdrawals`), at any age, is left, and so is a
  * message anything else kept of it holds (`./trash`, TM1): a reply that waits,
  * another ask, a booking. One whose asks are over is step 9's.
  */
 export const finishWork = (
-  input: Pick<OwedInput, "mail" | "recorded">
-): ReadonlyArray<string> => trashable(input, withdrawnIn(input))["asks-nothing"]
+  input: Pick<OwedInput, "mail" | "recorded"> & {
+    /** The suggested jobs the daily run is done with (`suggestionsDone`); none when left out. */
+    readonly settled?: ReadonlySet<string>
+  }
+): ReadonlyArray<string> =>
+  trashable(input, withdrawnIn(input), { settled: input.settled })[
+    "asks-nothing"
+  ]
 
 /**
  * What `finish` stops with when its `outcome/` isn't there (`requiredIn`,

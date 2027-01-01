@@ -4,7 +4,9 @@ import { digestFindings } from "@job-desk/findings"
 import { oddsOf } from "@job-desk/odds"
 import { MAX_SUGGESTIONS_PER_RUN } from "@job-desk/policy"
 import { sampleDigest } from "@job-desk/sample"
+import type { JobSuggestion } from "@job-desk/suggestion"
 import { parseSuggestionsIndex, suggestionsFor } from "@job-desk/suggestions"
+import { suggestionsDone } from "@job-desk/suggestions-done"
 import { describe, expect, it } from "vitest"
 
 const TODAY = "2026-12-31"
@@ -116,6 +118,62 @@ describe("which suggested jobs a run works through", () => {
       had: [],
       later: 0,
     })
+  })
+})
+
+describe("which suggested jobs' emails may leave the inbox", () => {
+  const mail = (id: string, on: string): JobSuggestion => ({
+    schema: "some-ui.job-suggestion/1",
+    id,
+    company: "Quill Harbor",
+    title: "Platform Engineer",
+    location: "Oakland, CA",
+    pay: null,
+    board: "indeed",
+    on,
+    sent: `${on}T20:00:00Z`,
+  })
+  const ended = (
+    end: (typeof SUGGESTION_ENDS)[number],
+    day = "2026-12-30"
+  ): Pick<Digest, "day" | "scouts"> => ({
+    day,
+    scouts: [
+      {
+        scoutId: "mail-1",
+        verdict: "disagree",
+        note: "As it says.",
+        pickId: null,
+        rule: null,
+        review: null,
+        suggested: { end, read: null },
+      },
+    ],
+  })
+  const done = (
+    on: string,
+    ...digests: ReadonlyArray<Pick<Digest, "day" | "scouts">>
+  ): ReadonlyArray<string> => [
+    ...suggestionsDone(
+      [mail("mail-1", on), mail("mail-2", TODAY)],
+      digests,
+      TODAY
+    ),
+  ]
+
+  it.each(SUGGESTION_ENDS)("goes by the answer: %s", (end) => {
+    const gone = end === "waits" ? [] : ["mail-1"]
+    expect(done(TODAY, ended(end))).toEqual(gone)
+    // The newest stands, but for a good one that couldn't be read since.
+    expect(done(TODAY, ended(end, TODAY), ended("waits"))).toEqual(
+      end === "unread" ? [] : gone
+    )
+    expect(done(TODAY, ended("waits", TODAY), ended(end))).toEqual([])
+  })
+
+  it("stays unanswered for as long as it is tried", () => {
+    expect(done("2026-12-01")).toEqual([])
+    expect(done("2026-11-30")).toEqual(["mail-1"])
   })
 })
 

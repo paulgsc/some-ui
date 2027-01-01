@@ -97,6 +97,8 @@ export type StepWorkInput = OwedInput & {
   readonly today: string
   /** The picks I took (`applicationsOf`), each a sending of its job. */
   readonly picks: Applications["picks"]
+  /** The suggested jobs the daily run is done with (`suggestionsDone`); none when left out. */
+  readonly settled?: ReadonlySet<string>
 }
 
 /**
@@ -213,11 +215,10 @@ export function stepWork(input: StepWorkInput): {
     answers,
     input.mail
   )
-  const { over: trash } = trashable(
-    input,
-    withdrawn,
-    overIn({ ...input, decks, answers, replaced, withdrawn })
-  )
+  const { over: trash } = trashable(input, withdrawn, {
+    settled: input.settled,
+    isOver: overIn({ ...input, decks, answers, replaced, withdrawn }),
+  })
   // One settlement a step (`stepFileName`): with one kept, none is written.
   const settlements = new Set(
     input.mail.flatMap((e) => (e.schema === STEP_SCHEMA ? [e.outcomeId] : []))
