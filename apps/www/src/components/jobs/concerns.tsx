@@ -74,8 +74,19 @@ const GroupIcon = ({ icon: Icon }: { icon: LucideIcon }): JSX.Element => (
 )
 
 /** The way to a row's page: a level of Today's, or an ask's own screen. */
-const To: PageLink<Page> = ({ page, children, ...props }) => {
+export const To: PageLink<Page> = ({ page, children, ...props }) => {
   const way = wayTo(page)
+  if ("company" in way) {
+    return (
+      <Link
+        to="/jobs/company/$askId"
+        params={{ askId: way.company }}
+        {...props}
+      >
+        {children}
+      </Link>
+    )
+  }
   return "ask" in way ? (
     <Link
       to="/jobs/brief/$outcomeId"
@@ -92,7 +103,7 @@ const To: PageLink<Page> = ({ page, children, ...props }) => {
 }
 
 /** The mark that some of `asks` carry a date, and how many need me by tomorrow. */
-const Dates = ({
+export const Dates = ({
   asks,
   today,
 }: {
@@ -283,9 +294,11 @@ const LevelPage = ({
 const AllConcerns = ({
   asks,
   today,
+  lead,
 }: {
   asks: ReadonlyArray<Ask>
   today: string
+  lead: ReactNode
 }): JSX.Element => (
   <section className="flex flex-col gap-3">
     <div>
@@ -295,6 +308,7 @@ const AllConcerns = ({
       </div>
       <p className="text-muted-foreground text-sm">{W.first}</p>
     </div>
+    {lead}
     <ul className="flex flex-col gap-2">
       {byConcern(asks).map((group: Group<Concern>) => (
         <li key={group.key}>
@@ -349,16 +363,19 @@ export const Concerns = ({
   level,
   today,
   empty,
+  lead = null,
 }: {
   asks: ReadonlyArray<Ask>
   level: Level
   today: string
   /** What a level with none to list says; null when that isn't known. */
   empty: string | null
+  /** What goes over the concerns: the companies that ask several things. */
+  lead?: ReactNode
 }): JSX.Element | null => {
   if (!hasAudience("apk")) return null
   if (level.at === "concerns") {
-    return <AllConcerns asks={newOf(asks)} today={today} />
+    return <AllConcerns asks={newOf(asks)} today={today} lead={lead} />
   }
   if (level.at === "steps") {
     const { concern } = level

@@ -135,6 +135,8 @@ export {
   NEXT_STEP_KINDS,
 } from "./request"
 export { messageOf } from "./ask-id"
+export type { Entry, Evidence, Placed } from "./graph"
+export { graphOf } from "./graph"
 export { settledOnly } from "./trash"
 export { flushWork, isFlushOn, parseKept } from "./kept"
 export type { MailEvent } from "./mail"
