@@ -3,7 +3,23 @@
  * to run, and each command and file it names is there.
  */
 import { existsSync, readFileSync } from "node:fs"
+import type { JobApplication } from "@job-desk/application"
+import {
+  applicationFileName,
+  applicationFindings,
+  APPLIED_NOTE,
+  NOT_STATED,
+  parseJobApplication,
+} from "@job-desk/application"
+import {
+  briefFileName,
+  briefFindings,
+  parseJobBrief,
+  requestOf,
+} from "@job-desk/brief"
+import { excerptFindings } from "@job-desk/from-mail"
 import { mailRunFindings, parseMailRun, runName } from "@job-desk/mail-run"
+import { sampleRequests } from "@job-desk/sample"
 import {
   MAX_OLDER_PER_RUN,
   olderFrom,
@@ -239,6 +255,91 @@ describe("MAIL-EVERY.md", () => {
         "```text\nMail checked. I found nothing new that asks for you.\n```\n"
       )
     ).toBe(true)
+  })
+
+  it("shows an account that asks nothing and one that is a request, each kept as the check takes it (C3228)", () => {
+    const [, part = ""] = text.split("**An account offered only to follow")
+    const [rule = ""] = part.split("**One that can't be opened**")
+    const plain = rule.replace(/\s+/g, " ")
+    const shown = [...rule.matchAll(/```text\n(.*)\n```/g)].map(
+      ([, email]) => email ?? ""
+    )
+    expect(shown).toHaveLength(2)
+    const [follows = "", needed = ""] = shown
+    // Which side each is on, what puts one there, and where a doubt goes.
+    const order = [
+      "an application asks nothing** (C3228)",
+      'A standing list of what the account can do ("messages, tasks") is no message or task.',
+      "The day such an account's link stops working is no last day of mine.",
+      "says that the application was received, it is that news: the application is kept when the record lacks it",
+      "the email goes as any confirmation does.",
+      "if the record holds the application, and else `unsure`.",
+      "This one asks nothing:",
+      follows,
+      "It is a request when I need the account to go on: to finish or submit the application, or keep it from being dropped; to sign something, take a test, or book a time; to read a message kept there; or because what comes next will be told only there.",
+      "Then the day its link stops working is my last day, unless the email gives an earlier one.",
+      "This one is a request, with its last day:",
+      needed,
+      "When the email doesn't say which the account is for, it is a request: never guess toward silence.",
+      "that is the request, and the account is none.",
+      "in an email that turns me down, an account is a request only when something they still ask of me, or a message about another job of mine, surely needs it; on a doubt it asks nothing (C1896).",
+    ].map((words) => plain.indexOf(words))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+
+    // The first is kept as an application, by the names it gives.
+    const application: JobApplication = {
+      schema: "some-ui.job-application/1",
+      id: "mail-18f0000000000005",
+      fingerprint: "fernhill logistics|support engineer|not stated",
+      company: "Fernhill Logistics",
+      title: "Support Engineer",
+      location: NOT_STATED,
+      board: "other",
+      on: "2027-01-20",
+      sent: "2027-01-20T15:00:00Z",
+      note: APPLIED_NOTE,
+    }
+    expect(follows).toContain(
+      `applying to ${application.company} for the ${application.title} role`
+    )
+    expect(parseJobApplication(JSON.stringify(application)).ok).toBe(true)
+    expect(
+      applicationFindings(application, applicationFileName(application.id))
+    ).toEqual([])
+
+    // The second is a request: a deck with its own words and its last day.
+    const [sample] = sampleRequests()
+    const [request, ...cards] = sample?.brief.cards ?? []
+    const deck = {
+      ...sample?.brief,
+      outcome: "reply",
+      cards: [
+        {
+          ...request,
+          kind: "form",
+          excerpt: needed.slice(needed.indexOf("Create an account")),
+          replyBy: { day: "2027-01-22", time: null, until: null, zone: null },
+          minutes: null,
+          attempts: null,
+          ai: null,
+        },
+        ...cards,
+      ],
+    }
+    const parsed = parseJobBrief(JSON.stringify(deck))
+    if (!parsed.ok) throw new Error(parsed.problem)
+    expect(
+      briefFindings(parsed.value, briefFileName(parsed.value.outcomeId))
+    ).toEqual([])
+    const asked = requestOf(parsed.value)
+    expect(excerptFindings(asked?.excerpt ?? null, needed)).toEqual([])
+    expect(excerptFindings(asked?.excerpt ?? null, follows)).not.toEqual([])
+
+    // And the email that asks nothing may leave, as a confirmation does.
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "an account offered only to follow it being no more than that"
+    )
   })
 
   it("keeps no suggested job until its switch is turned on (#4721)", () => {
