@@ -2201,7 +2201,7 @@ describe("voice transcripts", () => {
       [{ ...HEARD, note: "k3v" }, "the name must carry the note's id"],
       [
         { ...HEARD, of: "diary" },
-        "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire",
+        "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite",
       ],
       [{ ...HEARD, ref: 7 }, "ref must name what the note belongs to"],
       [{ ...HEARD, at: "soon" }, "at must be when the note was recorded"],
@@ -5634,7 +5634,7 @@ describe("what home puts (MB7)", () => {
     await refuses(
       silence,
       { ...silence.body, of: "diary" },
-      "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
+      "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -5677,6 +5677,89 @@ describe("what home puts (MB7)", () => {
       }
     }
   )
+
+  it("takes a note said with Speak by its wing, and by what I said it is about (C3205)", async () => {
+    const spoken = { ...transcript.body, of: "soundbite" }
+    const STAYS = "a note said there stays home, unless it is about the app"
+    const open = [
+      "practice:session:s1",
+      "studio",
+      "jobs:company:ask-1",
+      "cast:look",
+    ]
+    const home = ["self:history", "clock", "start", "settings:home"]
+    for (const ref of [...open, ...home])
+      for (const about of [undefined, "this", "app"]) {
+        const body = {
+          ...spoken,
+          ref,
+          ...(about === undefined ? {} : { about }),
+        }
+        if (home.includes(ref) && about !== "app")
+          await refuses(transcript, body, STAYS)
+        else {
+          const taken = await put(deps(), transcript.folder, transcript.name, {
+            token: HOME,
+            body: JSON.stringify(body),
+          })
+          expect([ref, about, taken.status]).toEqual([ref, about, 201])
+        }
+      }
+    const WING = "a soundbite's ref must start with its wing"
+    for (const ref of [
+      "direct",
+      "sessions",
+      "reminder",
+      "capture",
+      "wrap",
+      "jobsy:record",
+      ":jobs",
+    ])
+      await refuses(transcript, { ...spoken, ref, about: "app" }, WING)
+    for (const about of ["both", null])
+      await refuses(
+        transcript,
+        { ...spoken, ref: "jobs", about },
+        "about must be this or app, or left out while nobody said"
+      )
+    await refuses(
+      transcript,
+      { ...transcript.body, about: "app" },
+      "about is a soundbite's alone"
+    )
+  })
+
+  it("takes back a note said in Self that is not about the app after all, and never its words", async () => {
+    const back = {
+      ...transcript.body,
+      of: "soundbite",
+      ref: "self:history",
+      about: "this",
+      text: "",
+      language: null,
+      words: [],
+      verdict: null,
+    }
+    const taken = await put(deps(), transcript.folder, transcript.name, {
+      token: HOME,
+      body: JSON.stringify(back),
+    })
+    expect(taken.status).toBe(201)
+    const STAYS = "a note said there stays home, unless it is about the app"
+    await refuses(transcript, { ...back, text: "a word" }, STAYS)
+    await refuses(transcript, { ...back, about: undefined }, STAYS)
+    await refuses(transcript, { ...back, verdict }, STAYS)
+    await refuses(
+      transcript,
+      { ...back, words: [{ text: "x", startMs: 0, endMs: 1 }] },
+      "words must be empty for a take home heard nothing in"
+    )
+    await refuses(
+      transcript,
+      { ...back, ref: "jobs" },
+      "text must be what home heard"
+    )
+  })
 
   it("takes none of a reason I said when I let an ask pass, whatever home heard (C3095)", async () => {
     for (const item of [transcript, silence]) {

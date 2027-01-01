@@ -1,0 +1,21 @@
+{
+  "id": "C3205",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/shapes.ts",
+    "some-ui:docs/learner-data-authority.md"
+  ],
+  "chose": "What I say with Speak may go to the routines by the wing I began it in. Begun in Jobs, it is for the Jobs run, and in Practice, Studio or Cast, for the Reflections run. Begun in Self, in Clock, on the start page or in Settings, its words stay at home unless I tap \"About the app\", which is for the Reflections run. If I then say it is not about the app, the run is told to drop it.",
+  "options": [
+    "by wing, with Self, Clock and the rest staying home unless it is about the app (chosen)",
+    "every note to one routine; not chosen: what is said in Self and Clock is the most personal of all, and no routine has a use for it",
+    "only notes marked by hand; not chosen: a thought about a job would reach the Jobs run only if I remembered to mark it"
+  ],
+  "gray": "The owner asked for notes that routines learn from, on every screen, and not which wing's words may leave home.",
+  "undo": "Record a call that moves this one, and change SPOKEN_WINGS in apps/mailbox/src/shapes.ts with what home files.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}
