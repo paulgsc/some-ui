@@ -13,8 +13,8 @@ import { parseSuggested } from "@some-ui/job-desk/routine"
 
 import { inTurn } from "./in-turn.mjs"
 
-/** Time for 8 links that each answer slowly, and no more. */
-const MS_EACH = 180_000
+/** Time for the last link begun (`./suggested-one.mjs`) to answer slowly, and no more. */
+const MS_EACH = 300_000
 
 const [file, ...rest] = process.argv.slice(2)
 if (file === undefined || rest.length > 0) {

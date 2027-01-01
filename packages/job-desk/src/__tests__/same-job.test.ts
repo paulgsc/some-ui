@@ -138,6 +138,8 @@ describe("its place", () => {
     ["Saint Louis, MO", ["St. Louis, Missouri"]],
     ["New York City, NY", ["New York"]],
     ["San Francisco, CA", ["San Francisco"]],
+    ["Portland, OR", ["Portland, OR"]],
+    ["Portland, OR", ["Portland, Oregon, United States"]],
   ])("%s is in %j", (location, places) => {
     expect(is(location, places, false)).toBe("same")
   })
@@ -147,6 +149,8 @@ describe("its place", () => {
     ["Oakland, CA", ["Oakland, NJ"], "other"],
     ["Oakland, CA", ["Oakland, Canada"], "other"],
     ["Paris, TX", ["Paris, France"], "other"],
+    ["Milan, MI", ["Milan, MI, Italy"], "other"],
+    ["Los Angeles", ["Los Angeles, Chile"], "other"],
     ["Cambridge, MA", ["Cambridge"], "unknown"],
     ["Cambridge", ["Cambridge, MA"], "unknown"],
     ["Washington, DC", ["State of Washington, United States"], "unknown"],
@@ -178,6 +182,8 @@ describe("its place", () => {
     ["Austin, Texas"],
     ["Brooklyn, NY"],
     ["San Francisco, CA"],
+    ["Portland, OR"],
+    ["Austin, TX", "Remote"],
     ["Toronto, Canada", "Oakland, CA, United States"],
     ["State of Georgia, United States"],
   ])("a remote job in %j is at home", (...places) => {
@@ -189,6 +195,9 @@ describe("its place", () => {
     [["Remote - Germany"], "other"],
     [["Toronto, Canada"], "other"],
     [["London, UK"], "other"],
+    [["New York, NY", "Remote - Germany"], "other"],
+    [["Austin, TX", "Remote - Canada"], "other"],
+    [["Los Angeles, Chile"], "other"],
     [["Location: Germany"], "unknown"],
     [["🇩🇪 Germany"], "unknown"],
     [["Europe / EMEA"], "unknown"],
@@ -209,6 +218,24 @@ describe("its place", () => {
         location,
         verdict,
       ])
+  })
+  it("knows every state by its name and its code, and no code that is a country's too", () => {
+    const isCountry = new Intl.DisplayNames(["en"], {
+      type: "region",
+      fallback: "none",
+    })
+    for (const code of "AL AK AZ AR CA CO CT DE FL HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(
+      " "
+    )) {
+      expect([code, is(`Salem, ${code}`, [`Salem, ${code}`], false)]).toEqual([
+        code,
+        "same",
+      ])
+      expect([code, is("Remote", [`Salem, ${code}`], true)]).toEqual([
+        code,
+        isCountry.of(code) === undefined ? "same" : "unknown",
+      ])
+    }
   })
   it("isn't remote because the page doesn't say so", () => {
     expect(is("Remote", ["United States"], false)).toBe("unknown")

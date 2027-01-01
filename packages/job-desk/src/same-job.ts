@@ -118,7 +118,8 @@ function namesIn(place: string): ReadonlyArray<string> | null {
   const ordered =
     names.length > 2 && isHome(names[0] ?? "") ? [...names].reverse() : names
   return ordered.every((name) => /^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(name)) &&
-    !/\b(?:or|and|ets?|only|location|offices?)\b/i.test(bare)
+    // "OR" is Oregon; " or " is a choice.
+    !/\s(?:or|and|et)\s|\b(?:[Oo]nly|[Ll]ocations?|[Oo]ffices?)\b/.test(bare)
     ? ordered
     : null
 }
@@ -145,14 +146,18 @@ function atHome(place: string): Is {
   const country = countryNamed(named)
   // "Berlin, DE", "Toronto, CA" and "Tbilisi, Georgia" are not in a state.
   if (state !== null && country === null) return "same"
+  if (state === null && country !== null) return "other"
   if (ALONE.has(cityKey(names[0] ?? ""))) return "same"
-  return state === null && country !== null ? "other" : "unknown"
+  return "unknown"
 }
 
 /** Whether one place a posting gives is the city wanted. */
 function cityIs(wanted: ReadonlyArray<string>, place: string): Is {
   const names = namesIn(place)
   if (names === null || /^state of /i.test(names[0] ?? "")) return "unknown"
+  // "Milan, MI, Italy" is not in Michigan, though its first two names agree.
+  if (atHome(place) === "other" && countryNamed(wanted.at(-1) ?? "") === null)
+    return "other"
   const regionOf = (of: ReadonlyArray<string>): string | null => {
     const region = of.slice(1).find((name) => !isHome(name))
     return region === undefined ? null : (stateIn(region) ?? plain(region))
@@ -202,7 +207,11 @@ function placeIs(
       !/^\s*remote\s*$/i.test(location)
     )
       return "unknown"
-    const home = any(places.map(atHome))
+    // "New York, NY; Remote - Germany" is remote from Germany alone.
+    const from = places.filter(
+      (p) => /\bremote\b/i.test(p) && !/^\W*remote\W*$/i.test(p)
+    )
+    const home = any((from.length > 0 ? from : places).map(atHome))
     if (home !== "same" || posting.remote) return home
     // "United States" on both is one place, whatever else is left unsaid.
     return !isRemote && places.some(isHome) ? "same" : "unknown"

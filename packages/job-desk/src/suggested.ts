@@ -172,7 +172,7 @@ type Outcome =
   | ({ readonly is: "the-job" } & Match)
   /** The job, ended since the email, by its employer's own page. */
   | { readonly is: "its-end"; readonly link: string }
-  /** Another job's page, known to be. */
+  /** Another job's page, as far as its words say. */
   | { readonly is: "another"; readonly why: string }
   /** Nothing is there now, or what is there ended. */
   | { readonly is: "over"; readonly why: string }
@@ -183,12 +183,14 @@ type Outcome =
 /**
  * Whether each outcome leaves it sure that the job isn't open there. A job is
  * called closed only when every link's does, since calling an open one closed
- * loses it for good. A new outcome has to say here.
+ * loses it for good. Another job's page doesn't: "NYC" for "New York", or "Sr."
+ * for "Senior", is enough to take the job for another. A new outcome has to say
+ * here.
  */
 const IS_SURELY_NOT_OPEN: Readonly<Record<Outcome["is"], boolean>> = {
   "the-job": false,
   "its-end": true,
-  another: true,
+  another: false,
   over: true,
   unknown: false,
   "no-answer": false,
@@ -336,6 +338,10 @@ async function find(
   const outcomes: Array<{ readonly link: string } & Outcome> = []
   // One at a time, so a site's first refusal is its last request.
   for (const link of new Set(links.map((l) => l.trim()))) {
+    if (means.isLate()) {
+      outcomes.push({ is: "no-answer", why: "no time was left for it", link })
+      continue
+    }
     // oxlint-disable-next-line no-await-in-loop -- in turn, as above
     outcomes.push({ ...outcomeOf(job, link, await read(link)), link })
   }
@@ -367,6 +373,8 @@ export type Means = {
   readonly get: Get
   readonly getPage: GetPage
   readonly now: Date
+  /** Whether to read no further link, so what is read already is kept. */
+  readonly isLate: () => boolean
   /** Kept across a run's suggestions, and added to. */
   readonly refused: Refusals
 }

@@ -5,10 +5,13 @@ const TIMEOUT_MS = 15_000
  * a small answer that unpacks to gigabytes is dropped. `isWhole` fails one
  * longer than that, where part of it would be no use.
  */
-export async function fetchUpTo(url, { redirect, max, isWhole = false }) {
+export async function fetchUpTo(
+  url,
+  { redirect, max, isWhole = false, ms = TIMEOUT_MS }
+) {
   const answer = await fetch(url, {
     redirect,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(ms),
   })
   const chunks = []
   let left = max

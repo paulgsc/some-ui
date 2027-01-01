@@ -13,7 +13,7 @@ import {
   type Reading,
 } from "./boards"
 import { countryNamed, stateName } from "./place-names"
-import { postingInText } from "./posting-text"
+import { postingInText, saysEnded } from "./posting-text"
 
 /**
  * One posting read from its own web page, by the structured data job sites
@@ -32,11 +32,11 @@ export type GetPage = (
 ) => Promise<{ status: number; body: string; location: string | null }>
 
 /**
- * Boards whose pages refuse agents, in any country, and LinkedIn's short links:
+ * Boards whose pages refuse agents, in any country, and their short links:
  * nothing on them is opened (ROUTINE.md §3, #1902).
  */
 const REFUSES_AGENTS =
-  /(?:^|\.)(?:(?:indeed|linkedin|glassdoor)\.[a-z]{2,}(?:\.[a-z]{2,})?|lnkd\.in)\.?$/i
+  /(?:^|\.)(?:(?:indeed|linkedin|glassdoor)\.[a-z]{2,}(?:\.[a-z]{2,})?|lnkd\.in|indeedhi\.re)\.?$/i
 
 /**
  * Who asks: any agent, and Anthropic's by name, since what is read goes to
@@ -347,9 +347,10 @@ function postingOnPage(html: string, url: string, now: Date): PageReading {
   }
   const posting = postingOf(parsed.data, url)
   const on = endedOn(parsed.data, now)
-  return on === null
-    ? { kind: "open", posting }
-    : { kind: "ended", on, posting }
+  // A page can say that it is over and leave its facts as they were.
+  return on !== null || saysEnded(html, posting.title)
+    ? { kind: "ended", on, posting }
+    : { kind: "open", posting }
 }
 
 /** Workable's Markdown copy says no posted day; the same posting's page does. */
@@ -361,11 +362,22 @@ const pageOf = (url: URL): URL => {
 }
 
 /** An address no posting is at: this machine's, a private network's, or a number. */
-const isNowhere = (hostname: string): boolean =>
-  /^[\d.]+$/.test(hostname) ||
-  hostname.startsWith("[") ||
-  !hostname.includes(".") ||
-  /\.(?:localhost|local|internal|lan|home|arpa)\.?$/i.test(hostname)
+function isNowhere(hostname: string): boolean {
+  const host = hostname.replace(/\.$/, "")
+  return (
+    /^[\d.]+$/.test(host) ||
+    host.startsWith("[") ||
+    !host.includes(".") ||
+    /\.(?:localhost|local|internal|lan|home|arpa)$/i.test(host)
+  )
+}
+
+/** An address with each letter, figure and mark that needs no escape written plainly, so `/%6Aobs` is `/jobs`. */
+const unescaped = (address: string): string =>
+  address.replace(/%([0-9a-f]{2})/gi, (escape, code: string) => {
+    const said = String.fromCodePoint(Number.parseInt(code, 16))
+    return /[\w.~-]/.test(said) ? said : escape
+  })
 
 /** Whether `robots`, a site's `robots.txt`, lets an agent read `url` into a model. */
 function mayRead(robots: string, url: URL): boolean {
@@ -376,8 +388,11 @@ function mayRead(robots: string, url: URL): boolean {
   // Each star is a guess the matcher goes back over, so a rule of many is a bar.
   if (robots.split("\n").some((line) => line.split("*").length > MAX_STARS + 1))
     return false
-  const rules = robotsParser(new URL("/robots.txt", url).href, robots)
-  return AGENTS.every((agent) => rules.isAllowed(url.href, agent) !== false)
+  const at = new URL("/robots.txt", url).href
+  const rules = robotsParser(at, unescaped(robots))
+  return AGENTS.every(
+    (agent) => rules.isAllowed(unescaped(url.href), agent) !== false
+  )
 }
 
 type Got = { status: number; body: string; url: URL }

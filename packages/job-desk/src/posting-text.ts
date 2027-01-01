@@ -74,6 +74,29 @@ export type TextReading = {
   readonly ended: boolean
 }
 
+/** A page's lines after the one that is its job's title; null when none is. */
+function linesAfter(html: string, title: string): ReadonlyArray<string> | null {
+  const [, ...body] = html.split(/<\/head[^>]{0,20}>/i)
+  const lines = textOf(body.length > 0 ? body.join("") : html)
+    .replace(/ ?\[[^[\]\s]{1,2000}\]/g, "")
+    .split("\n")
+    .map((l) => l.trimEnd())
+  const wanted = oneLine(title).toLowerCase()
+  const at = lines.findIndex((l) => oneLine(l).toLowerCase() === wanted)
+  return at === -1 ? null : lines.slice(at + 1)
+}
+
+const isNotice = (lines: ReadonlyArray<string>): boolean =>
+  lines
+    .map(oneLine)
+    .filter(Boolean)
+    .slice(0, NOTICE_LINES)
+    .some((l) => ENDED.test(l))
+
+/** Whether a page says near its job's title that the job is over. */
+export const saysEnded = (html: string, title: string): boolean =>
+  isNotice(linesAfter(html, title) ?? [])
+
 /** The one posting a page is of, by its own words; null when its title names none. */
 export function postingInText(
   html: string,
@@ -82,15 +105,8 @@ export function postingInText(
 ): TextReading | null {
   const named = namedIn(html)
   if (named === null) return null
-  const [, ...body] = html.split(/<\/head[^>]{0,20}>/i)
-  const lines = textOf(body.join(""))
-    .replace(/ ?\[[^[\]\s]{1,2000}\]/g, "")
-    .split("\n")
-    .map((l) => l.trimEnd())
-  const title = oneLine(named.title).toLowerCase()
-  const at = lines.findIndex((l) => oneLine(l).toLowerCase() === title)
-  if (at === -1) return null
-  const rest = lines.slice(at + 1)
+  const rest = linesAfter(html, named.title)
+  if (rest === null) return null
   const end = rest.findIndex((l) => l.length <= 80 && FOOTER.test(l.trim()))
   const after = end === -1 ? rest : rest.slice(0, end)
   const shown = after.map(oneLine).filter(Boolean)
@@ -107,7 +123,7 @@ export function postingInText(
       !NOT_A_PLACE.test(l)
   )
   return {
-    ended: shown.slice(0, NOTICE_LINES).some((l) => ENDED.test(l)),
+    ended: isNotice(after),
     posting: {
       source: "page",
       title: named.title,

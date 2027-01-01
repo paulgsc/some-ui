@@ -70,7 +70,7 @@ async function find(
   }
   const found = await findSuggested(
     { ...JOB, ...job, links: [...links] },
-    { get: getPage, getPage, now: NOW, refused }
+    { get: getPage, getPage, now: NOW, isLate: () => false, refused }
   )
   return { found, asked }
 }
@@ -82,6 +82,7 @@ describe("findSuggested", () => {
       get: asks,
       getPage: asks,
       now: NOW,
+      isLate: () => false,
       refused: new Map(),
     })
     expect(found).toMatchObject({ id: JOB.id, kind: "to-search" })
@@ -284,6 +285,16 @@ describe("findSuggested", () => {
       "none-is-it",
     ],
     [
+      "the job in other words",
+      page({ ...FACTS, title: "Platform Eng." }),
+      "none-is-it",
+    ],
+    [
+      "its city in other words",
+      page({ ...FACTS, jobLocation: { address: "Oaktown, CA" } }),
+      "none-is-it",
+    ],
+    [
       "one that may be its parent",
       page({ ...FACTS, hiringOrganization: "Quill" }),
       "none-is-it",
@@ -314,7 +325,6 @@ describe("findSuggested", () => {
     expect(barred.found.kind).toBe("unreadable")
   })
   it.each([
-    ["another job", page({ ...FACTS, title: "Porter" })],
     ["a page that is gone", { status: 404 }],
     ["a copy that ended", page({ ...FACTS, validThrough: "2026-12-29" })],
   ] satisfies ReadonlyArray<[string, Answer]>)(
@@ -339,6 +349,41 @@ describe("findSuggested", () => {
     expect(first.asked).toHaveLength(2)
     const later = await find([COPY], {}, {}, refused)
     expect([later.found, later.asked]).toMatchObject([{ why: "no-answer" }, []])
+  })
+
+  it("isn't closed by a copy alone, whatever it says", async () => {
+    const { found } = await find([COPY], {
+      [COPY]: page({ ...FACTS, validThrough: "2026-12-29" }),
+    })
+    expect(found.kind).toBe("unreadable")
+  })
+  it("doesn't read a page whose words say it is over, whatever its facts", async () => {
+    const said = `${page(FACTS)}<h1>Platform Engineer</h1><p>This job is no longer available.</p>`
+    const { found } = await find([WORKABLE], { [WORKABLE]: said })
+    expect(found).toMatchObject({ why: "none-is-it" })
+  })
+  it("keeps what it read when no time is left for the rest", async () => {
+    const asked: Array<string> = []
+    const getPage: GetPage = (url) => {
+      asked.push(url)
+      const isRules = url.endsWith("/robots.txt")
+      return Promise.resolve({
+        status: isRules ? 404 : 200,
+        body: page(FACTS),
+        location: null,
+      })
+    }
+    const found = await findSuggested(
+      { ...JOB, links: [WORKABLE, COPY] },
+      {
+        get: getPage,
+        getPage,
+        now: NOW,
+        isLate: () => asked.length > 0,
+        refused: new Map(),
+      }
+    )
+    expect([found.kind, asked.includes(COPY)]).toEqual(["read", false])
   })
 
   it("reads a copy still open before an ended page of the employer's", async () => {
@@ -665,6 +710,7 @@ describe("where an agent may read", () => {
     "https://uk.indeed.com/x",
     "https://www.linkedin.com/jobs/view/1",
     "https://lnkd.in/x",
+    "https://indeedhi.re/x",
     "https://www.glassdoor.com/x",
     "https://www.glassdoor.co.uk/x",
   ])("never opens %s, nor follows a link to it", async (link) => {
@@ -703,6 +749,8 @@ describe("where an agent may read", () => {
     "https://2130706433/1",
     "https://[::1]/1",
     "https://localhost/1",
+    "https://localhost./1",
+    "https://router./1",
     "https://home.local/1",
   ])("never asks %s, which is no public address", async (link) => {
     const { found, asked } = await find([link], { [link]: page(FACTS) })
@@ -716,6 +764,19 @@ describe("where an agent may read", () => {
     })
     expect(stars.found.kind).toBe("unreadable")
   }, 2000)
+
+  it.each([
+    ["an escape in the address", "https://remote.example/%6Aobs/1", "/jobs/"],
+    ["an escape in the rule", "https://remote.example/jobs/1", "/%6Aobs/"],
+    ["a path too long", `https://remote.example/${"a".repeat(3000)}`, "/x"],
+    ["a rule of many stars", COPY, "/*a*b*c*d*e*f*g*h*i"],
+  ])("reads nothing past %s", async (_, link, rule) => {
+    const { asked } = await find([link], {
+      "https://remote.example/robots.txt": `User-agent: *\nDisallow: ${rule}`,
+      [link]: page(FACTS),
+    })
+    expect(asked).toEqual(["https://remote.example/robots.txt"])
+  })
 
   it("asks robots.txt of where a link leads, on that very host", async () => {
     const www = "https://www.remote.example/private/1"
@@ -734,7 +795,13 @@ describe("where an agent may read", () => {
     const links = ["no link", "http://remote.example/1", COPY]
     const found = await findSuggested(
       { ...JOB, links },
-      { get: fails, getPage: fails, now: NOW, refused: new Map() }
+      {
+        get: fails,
+        getPage: fails,
+        now: NOW,
+        isLate: () => false,
+        refused: new Map(),
+      }
     )
     expect(found).toMatchObject({ kind: "unreadable", why: "no-answer" })
   })
