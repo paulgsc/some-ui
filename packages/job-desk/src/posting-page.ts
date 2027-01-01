@@ -13,6 +13,7 @@ import {
   type Reading,
 } from "./boards"
 import { postingInText, saysEnded } from "./posting-text"
+import { cityOf, type Where } from "./same-job"
 
 /**
  * One posting read from its own web page, by the structured data job sites
@@ -123,7 +124,7 @@ const JobPostingSchema = z.object({
   /** Where it is, and where a remote one is open to: read by `placesIn`, whatever their shape. */
   applicantLocationRequirements: z.unknown().optional(),
   jobLocation: z.unknown().optional(),
-  jobLocationType: many(z.string()).nullish().catch(null),
+  jobLocationType: z.unknown().optional(),
   employmentType: many(z.string()).nullish().catch(null),
   baseSalary: z
     .object({
@@ -159,7 +160,10 @@ function jsonIn(script: string): unknown {
   // oxlint-disable-next-line no-control-regex -- the point is to replace control characters
   for (const text of [bare, bare.replace(/[\u0000-\u001f]/g, " ")]) {
     try {
-      return JSON.parse(text)
+      const facts: unknown = JSON.parse(text)
+      // What nests too deep to be told one from another is none either.
+      JSON.stringify(facts)
+      return facts
     } catch {
       continue
     }
@@ -195,64 +199,107 @@ function said(html: string): string {
   return textOf(html.replaceAll("\n", "<br>")).trim()
 }
 
-/** How deep a place is read: no site nests one further. */
-const MAX_DEEP = 8
-
-/** The things of a list, cut with a word that more were said. */
-const someOf = (list: ReadonlyArray<unknown>): ReadonlyArray<unknown> =>
-  list.length > MAX_MANY
-    ? [...list.slice(0, MAX_MANY), "and more places"]
-    : list
-
-/** Every word and number in `value`, but for what says only what kind of thing it is. */
-function wordsIn(value: unknown, deep = 0): ReadonlyArray<string> {
-  if (deep > MAX_DEEP) return ["and more"]
-  if (Array.isArray(value))
-    return someOf(value).flatMap((v) => wordsIn(v, deep + 1))
-  if (isRecord(value))
-    return Object.entries(value).flatMap(([key, v]) =>
-      key.startsWith("@") ? [] : wordsIn(v, deep + 1)
-    )
-  const said =
-    value == null ? "" : oneLine(textOf(String(value).slice(0, MAX_PART)))
-  return said === "" ? [] : [said]
-}
-
-const AddressSchema = z.strictObject({
-  "@type": z.unknown().optional(),
-  streetAddress: z.unknown().optional(),
-  postalCode: z.unknown().optional(),
-  addressLocality: part,
-  addressRegion: part,
-  addressCountry: z
-    .union([part, z.object({ name: part }).transform((o) => o.name)])
-    .nullish(),
-})
+/** How much of what a page says of where is kept: no posting seen says a tenth of it. */
+const MAX_WORDS = 300
+const MAX_DEEP = 20
 
 /**
- * Every place or limit `value` holds, in the page's own words: none is dropped
- * for its shape, so one that isn't understood shows as what it says. A city,
- * its state and its country are put as a person writes them, but for a
- * country's code, which would read as a state's: "Toronto, CA".
+ * What a page's facts say of where, in its own words, whatever their shape: a
+ * line for each thing in a list, and a word at the end when there was more.
+ * Only what names a thing's kind is left out (`@type`, `@context`).
  */
-function placesIn(value: unknown, deep = 0): ReadonlyArray<string> {
-  if (deep <= MAX_DEEP && Array.isArray(value))
-    return someOf(value).flatMap((v) => placesIn(v, deep + 1))
-  if (deep <= MAX_DEEP && isRecord(value) && value["address"] != null) {
-    const { address, geo: _, ...beside } = value
-    return [...placesIn(address, deep + 1), ...placesIn(beside, deep + 1)]
+function wordsOf(facts: ReadonlyArray<unknown>): ReadonlyArray<string> {
+  let left = MAX_WORDS
+  const wordsIn = (value: unknown, deep: number): ReadonlyArray<string> => {
+    if (left === 0) return []
+    if (typeof value === "object" && value !== null) {
+      if (deep > MAX_DEEP) {
+        left = 0
+        return []
+      }
+      const words: Array<string> = []
+      for (const key in value) {
+        if (left === 0) break
+        if (key !== "@type" && key !== "@context")
+          words.push(...wordsIn(Reflect.get(value, key), deep + 1))
+      }
+      return words
+    }
+    const raw = value == null ? "" : oneLine(String(value).slice(0, MAX_PART))
+    if (raw === "") return []
+    left -= 1
+    return [String(value).length > MAX_PART ? `${raw}…` : raw]
   }
-  const read = AddressSchema.safeParse(value)
-  if (!read.success) {
-    const said = wordsIn(value, deep)
-    return said.length === 0 ? [] : [said.join(" / ")]
+  const lines: Array<string> = []
+  for (const fact of facts.flatMap((f): ReadonlyArray<unknown> =>
+    Array.isArray(f) ? f : [f]
+  )) {
+    if (left === 0) break
+    const line = wordsIn(fact, 0).join(", ")
+    if (line !== "") lines.push(line)
   }
-  const { addressLocality, addressRegion, addressCountry } = read.data
-  const near = `${addressLocality}, ${addressRegion}`
-  if (addressCountry == null) return [near]
-  return /^(?:us|usa|united states)$/i.test(addressCountry)
-    ? [`${near}, United States`]
-    : [`${near}, in ${addressCountry}`]
+  return left === 0 ? [...lines, "and more"] : [...new Set(lines)]
+}
+
+const typed = { "@type": z.string().optional() }
+const Here = z.string().regex(/^(?:US|USA|United States)$/)
+const HereSchema = z.union([Here, z.strictObject({ ...typed, name: Here })])
+/** A city, its state and this country, as most sites write an address. */
+const CitySchema = z.strictObject({
+  ...typed,
+  address: z.strictObject({
+    ...typed,
+    streetAddress: z
+      .string()
+      .regex(/^[^,]*$/)
+      .nullish(),
+    postalCode: z
+      .union([z.literal(""), z.string().regex(/^\d{5}(?:-\d{4})?$/)])
+      .nullish(),
+    addressLocality: z.string().regex(/^[\p{L}\p{M}.'’ -]{1,80}$/u),
+    addressRegion: z.string(),
+    addressCountry: HereSchema,
+  }),
+})
+/** This country alone, as a place or as where a remote job is open to. */
+const CountrySchema = z.union([
+  HereSchema,
+  z.strictObject({
+    ...typed,
+    address: z.strictObject({ ...typed, addressCountry: HereSchema }),
+  }),
+])
+
+const oneOf = (value: unknown): unknown => {
+  const all: ReadonlyArray<unknown> = Array.isArray(value) ? value : [value]
+  return all.length === 1 ? all[0] : value
+}
+
+/**
+ * Where the job is, when its facts say it in one of two ways and nothing more:
+ * one city of this country; or remote, and this country alone. Anything else,
+ * a word or a field too many among them, is null.
+ */
+function whereOf(job: JobPosting): Where | null {
+  const [at, type, openTo] = [
+    job.jobLocation,
+    job.jobLocationType,
+    job.applicantLocationRequirements,
+  ].map(oneOf)
+  const isSaid = (value: unknown): boolean =>
+    value !== undefined && value !== null
+  const isHere = (value: unknown): boolean =>
+    CountrySchema.safeParse(value).success
+  if (isSaid(type)) {
+    const said = [at, openTo].filter(isSaid)
+    return type === "TELECOMMUTE" && said.length > 0 && said.every(isHere)
+      ? { is: "remote-here" }
+      : null
+  }
+  const city = CitySchema.safeParse(at)
+  if (!city.success || (isSaid(openTo) && !isHere(openTo))) return null
+  const { addressLocality, addressRegion } = city.data.address
+  return cityOf(addressLocality, addressRegion)
 }
 
 /** A day alone is that day in Pacific time, not the evening before. */
@@ -291,14 +338,14 @@ function payOf({ baseSalary }: JobPosting): string | null {
 }
 
 function postingOf(job: JobPosting, url: string): PagePosting {
-  const isRemote = (job.jobLocationType ?? []).some((t) =>
-    /^telecommute$/i.test(t)
-  )
+  const types = [job.jobLocationType].flat()
+  const isRemote = types.some((t) => /^telecommute$/i.test(String(t)))
   const places = [
-    ...new Set([
-      ...placesIn(job.jobLocation),
-      ...placesIn(job.applicantLocationRequirements),
+    ...wordsOf([
+      job.jobLocation,
+      types.filter((t) => !/^telecommute$/i.test(String(t))),
     ]),
+    ...wordsOf([job.applicantLocationRequirements]).map((l) => `open to: ${l}`),
   ]
   const description = said(job.description)
   const sections = [
@@ -318,7 +365,7 @@ function postingOf(job: JobPosting, url: string): PagePosting {
     company: companyName(job.hiringOrganization),
     description: [description, ...sections].join("\n\n"),
     places,
-    isInWords: false,
+    where: whereOf(job),
     remote: isRemote || saysRemote(null, places),
     jobType: job.employmentType?.join(", ") ?? null,
     pay: payOf(job),

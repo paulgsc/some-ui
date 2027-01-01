@@ -141,7 +141,7 @@ export type Found = { readonly id: string } & (
   | { readonly kind: "to-search"; readonly searches: ReadonlyArray<Search> }
   | {
       readonly kind: "read"
-      /** `copy` is another site's: the employer's own page wasn't found. */
+      /** `copy` is another site's: the employer's own page wasn't found, or is among those `tried`. */
       readonly from: "hiring-system" | "copy"
       readonly link: string
       /**
@@ -215,7 +215,9 @@ const sourceOf = ({ link, posting }: Match): string =>
  * What the matches of one kind of place come to. One site with two postings
  * that both fit can't say which was suggested, unless they read alike.
  */
-function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
+function pick<M extends Match>(
+  matches: ReadonlyArray<M>
+): M | "several" | null {
   const isSplit = matches.some((a) =>
     matches.some(
       (b) =>
@@ -225,6 +227,33 @@ function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
   )
   if (isSplit) return "several"
   return matches[0] ?? null
+}
+
+/**
+ * The match to read: one surely where it was suggested, before one that names
+ * that city, before any other; and of those, the employer's own before a copy.
+ * Several that are each somewhere else can't say which was suggested.
+ */
+function bestOf<M extends Match>(
+  job: Suggested,
+  all: ReadonlyArray<M>
+): M | "several" | null {
+  const [city = ""] = job.location.replace(/^.*\bin /i, "").split(",")
+  const whereOf = (m: M): string => m.posting.places?.join("; ") ?? ""
+  const there = all.filter((m) => m.place === "same")
+  const named = all.filter((m) =>
+    whereOf(m).toLowerCase().includes(city.toLowerCase())
+  )
+  const near = there.length > 0 ? there : named
+  if (
+    near.length === 0 &&
+    !/\bremote\b/i.test(job.location) &&
+    new Set(all.map(whereOf)).size > 1
+  )
+    return "several"
+  const pool = near.length > 0 ? near : all
+  const own = pool.filter((m) => m.from === "hiring-system")
+  return pick(own.length > 0 ? own : pool)
 }
 
 /** A posting put up longer before the email than this is an earlier opening's. */
@@ -359,25 +388,16 @@ async function find(
     // oxlint-disable-next-line no-await-in-loop -- in turn, as above
     outcomes.push({ ...outcomeOf(job, link, await read(link)), link })
   }
-  const tried = outcomes.flatMap((o) =>
-    o.is === "the-job"
-      ? []
-      : [
-          {
-            link: o.link,
-            why:
-              o.is === "its-end"
-                ? "the employer's own page says it ended"
-                : o.why,
-          },
-        ]
-  )
   const all = outcomes.filter((o) => o.is === "the-job")
-  // One plainly where it was suggested, before any that may be another city's.
-  const there = all.filter((m) => m.place === "same")
-  const matches = there.length > 0 ? there : all
-  const own = matches.filter((m) => m.from === "hiring-system")
-  const best = pick(own.length > 0 ? own : matches)
+  const best = bestOf(job, all)
+  const tried = outcomes.flatMap((o): ReadonlyArray<Tried> => {
+    if (o === best) return []
+    if (o.is === "its-end")
+      return [{ link: o.link, why: "the employer's own page says it ended" }]
+    if (o.is !== "the-job") return [{ link: o.link, why: o.why }]
+    const at = o.posting.places?.join("; ") ?? ""
+    return [{ link: o.link, why: `it may be the job too: ${at || "no place"}` }]
+  })
   if (best === "several") {
     return { id: job.id, kind: "unreadable", why: "several-are", tried }
   }

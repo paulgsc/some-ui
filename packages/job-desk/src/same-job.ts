@@ -7,14 +7,16 @@ import { stateName } from "./place-names"
  *
  * SJ1 (promise, Change-Kind: story):
  * - Claim: `sameJob` says `same` only when the title and the company are, and
- *   the place isn't `other`; its place is then `same` only when every place and
- *   limit the page gives is understood and is the one wanted, or a wider one
- *   that holds it. Anything else is `unsure`, for whoever reads the posting.
+ *   the place isn't `other`. The place is `same` or `other` only of a page or a
+ *   board that says where in one of the few shapes written out here and in
+ *   `whereOf` (`./posting-page`), with nothing beside it; it is `unsure` of
+ *   anything else, for whoever reads the posting.
  * - Family: each of title and company as same, other or unknown, with each
  *   place; a place or a limit in any words or shape, alone or among others.
- * - Tolerance: a limit said only in a posting's prose isn't seen here. Two
- *   openings that share a title and a company are told apart elsewhere
- *   (`./suggested`), or not at all.
+ * - Tolerance: a limit said only in a posting's prose, or in a field of a
+ *   board's answer that `./boards` doesn't read, isn't seen here. Two openings
+ *   that share a title and a company are told apart elsewhere (`./suggested`),
+ *   or not at all.
  * - Proof: `__tests__/same-job.test.ts`.
  */
 export type Is = "same" | "other" | "unknown"
@@ -84,68 +86,57 @@ function companyIs(wanted: string, said: string): Is {
 
 // --- The place ---------------------------------------------------------------
 
-const HOME = /^(?:us|usa|u s|u s a|united states(?: of america)?)$/
-/** What a place says beside itself: its post code, and how the job is worked. */
-const BESIDE = [
-  /\s\d{5}(?:-\d{4})?\b/g,
-  /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:\s+work)?(?:\s+in\s+|\s*[-–,]\s*)/i,
-  /\s*(?:[-–,]\s*(?:hybrid|on-?site|remote)|\((?:hybrid|on-?site|remote)\))\s*$/i,
-]
+/** A place said whole, and nothing else: one city of a state, or remote from anywhere in this country. */
+export type Where =
+  | { readonly is: "city"; readonly city: string; readonly state: string }
+  | { readonly is: "remote-here" }
 
-type Spot = "home" | { readonly city: string; readonly state: string }
-
-/** A place understood whole: this country, or a city and its state; null for anything else. */
-function spotIn(said: string): Spot | null {
-  let bare = said
-  for (const beside of BESIDE) bare = bare.replace(beside, "")
-  const [city = "", region, country, ...more] = bare
-    .split(",")
-    .map((name) => name.trim())
-  if (region === undefined) return HOME.test(plain(city)) ? "home" : null
-  const state = stateName(region.replaceAll(".", ""))
-  return state !== null &&
-    more.length === 0 &&
-    (country === undefined || HOME.test(plain(country))) &&
-    /^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(city) &&
-    !/\s(?:or|and)\s/i.test(city)
-    ? { city: plain(city), state }
-    : null
+/** A city by its name and its state's; null when that is no state's. */
+export function cityOf(name: string, region: string): Where | null {
+  const state = stateName(region)
+  return state === null ? null : { is: "city", city: plain(name), state }
 }
 
-/** The most places of a posting that are looked at. */
-const MAX_PLACES = 100
+/** "Oakland, CA" and no word more, but for its post code and its country. */
+function cityIn(said: string): Where | null {
+  const [, city = "", region = ""] =
+    /^([^,]+), ([^,\d]+?)(?: \d{5}(?:-\d{4})?)?(?:, (?:US|USA|United States))?$/.exec(
+      said.trim()
+    ) ?? []
+  return cityOf(city, region)
+}
+
+/** Where the email says the job is, in the ways a board writes it. */
+function wantedIn(location: string): Where | null {
+  if (/^remote(?: in (?:the )?(?:us|usa|united states))?$/i.test(location))
+    return { is: "remote-here" }
+  const place = location.replace(/^hybrid (?:work|remote) in /i, "")
+  return /\b(?:remote|hybrid)\b/i.test(place) ? null : cityIn(place)
+}
+
+/** Where a posting says it is, or null for one not said in so few words. */
+function saidBy(
+  posting: Exclude<Posting, { source: "hackerNews" }>
+): Where | null {
+  if (posting.source === "page") return posting.where
+  const [place, ...more] = posting.places
+  return place === undefined || more.length > 0 || posting.remote
+    ? null
+    : cityIn(place)
+}
 
 function placeIs(
   location: string,
   posting: Exclude<Posting, { source: "hackerNews" }>
 ): Place {
-  const isRemote =
-    /\bremote\b/i.test(location) && !/^\s*hybrid\b/i.test(location)
-  const wanted = isRemote ? "home" : spotIn(location)
-  const spots = posting.places.slice(0, MAX_PLACES).map(spotIn)
-  const isAllRead =
-    spots.length > 0 &&
-    posting.places.length <= MAX_PLACES &&
-    !spots.includes(null) &&
-    !("isInWords" in posting && posting.isInWords)
-  const cities = spots.flatMap((s) => (s === null || s === "home" ? [] : [s]))
-  if (wanted === null) return "unsure"
-  if (wanted === "home") {
-    const isHome = isAllRead && cities.length === 0
-    return isHome && (!isRemote || posting.remote) ? "same" : "unsure"
-  }
-  if (
-    isAllRead &&
-    cities.some((c) => c.city === wanted.city && c.state === wanted.state)
-  )
-    return "same"
-  // Plainly elsewhere: every place given is a city, and none is in its state.
-  return isAllRead &&
-    !posting.remote &&
-    cities.length === spots.length &&
-    cities.every((c) => c.state !== wanted.state)
-    ? "other"
-    : "unsure"
+  const [wanted, said] = [wantedIn(location), saidBy(posting)]
+  if (wanted === null || said === null) return "unsure"
+  if (wanted.is === "remote-here" || said.is === "remote-here")
+    return wanted.is === said.is ? "same" : "unsure"
+  if (wanted.state === said.state)
+    return wanted.city === said.city ? "same" : "unsure"
+  // A board's one line can hold two places, "Boston, New York".
+  return posting.source === "page" ? "other" : "unsure"
 }
 
 // --- The table ---------------------------------------------------------------

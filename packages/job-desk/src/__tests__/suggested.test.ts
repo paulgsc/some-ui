@@ -33,7 +33,11 @@ const FACTS = {
   hiringOrganization: { "@type": "Organization", name: "Quill Harbor" },
   jobLocation: {
     "@type": "Place",
-    address: { addressLocality: "Oakland", addressRegion: "California" },
+    address: {
+      addressLocality: "Oakland",
+      addressRegion: "California",
+      addressCountry: "US",
+    },
   },
   employmentType: "FULL_TIME",
 }
@@ -135,7 +139,11 @@ describe("findSuggested", () => {
     ],
     [
       "a city of that name elsewhere",
-      { jobLocation: { address: "Oakland, NJ" } },
+      {
+        jobLocation: {
+          address: { ...FACTS.jobLocation.address, addressRegion: "NJ" },
+        },
+      },
       {},
     ],
     ["another language", { title: "C# Developer" }, { title: "C++ Developer" }],
@@ -156,7 +164,7 @@ describe("findSuggested", () => {
           address: { addressLocality: "Oakland", addressCountry: "NZ" },
         },
       },
-      ["Oakland / NZ"],
+      ["Oakland, NZ"],
     ],
     [
       "a country that could be a state",
@@ -169,7 +177,7 @@ describe("findSuggested", () => {
           },
         },
       },
-      ["Oakland, CA, in CA"],
+      ["Oakland, CA, CA"],
     ],
     [
       "a code",
@@ -185,12 +193,12 @@ describe("findSuggested", () => {
           containedInPlace: { name: "EMEA" },
         },
       },
-      ["Oakland, California", "EMEA"],
+      ["Oakland, California, US, EMEA"],
     ],
     [
       "a number",
       { jobLocation: [7, FACTS.jobLocation] },
-      ["7", "Oakland, California"],
+      ["7", "Oakland, California, US"],
     ],
   ])(
     "reads one of %s as unsure, in its own words",
@@ -203,33 +211,111 @@ describe("findSuggested", () => {
     }
   )
 
-  it.each([
-    ["Germany"],
-    [["Germany"]],
-    [{ name: ["Germany"] }],
-    [{ address: { addressCountry: "Germany" } }],
-    [[[{ shape: { of: { its: "Germany" } } }]]],
-  ])("keeps the limit %j, whatever its shape", async (limit) => {
-    for (const [where, location] of [
-      [FACTS.jobLocation, "Oakland, CA"],
-      [{ address: { addressCountry: "US" } }, "Remote"],
-    ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- two small cases, in turn
-      const { found } = await find(
-        [COPY],
-        {
-          [COPY]: page({
-            ...FACTS,
-            jobLocation: where,
-            jobLocationType: "TELECOMMUTE",
-            applicantLocationRequirements: limit,
-          }),
-        },
-        { location }
-      )
-      expect(found).toMatchObject({ kind: "read", place: "unsure" })
-      expect(JSON.stringify(found)).toContain('"Germany"')
+  const ABROAD: ReadonlyArray<unknown> = [
+    "Canada",
+    ["Canada"],
+    { name: ["Canada"] },
+    { "@type": "Country", name: { "@value": "Canada" } },
+    { "@type": "Country", "@id": "Canada" },
+    { address: { addressCountry: "Canada" } },
+    { name: "US", containedIn: "Canada" },
+    [[{ shape: { of: { its: "Canada" } } }]],
+    [{ name: "US" }, { name: "Canada" }],
+    "Canada <img alt=''>",
+  ]
+  it.each(ABROAD)(
+    "is never sure of a page with %j among its places",
+    async (x) => {
+      const here = { addressCountry: "US" }
+      const city = FACTS.jobLocation
+      const remote = {
+        jobLocationType: "TELECOMMUTE",
+        jobLocation: { address: here },
+      }
+      for (const [location, facts] of [
+        ["Oakland, CA", { applicantLocationRequirements: x }],
+        ["Oakland, CA", { jobLocation: [city, x] }],
+        ["Oakland, CA", { jobLocation: { ...city, more: x } }],
+        [
+          "Oakland, CA",
+          { jobLocation: { address: { ...city.address, more: x } } },
+        ],
+        ["Oakland, CA", { jobLocationType: x }],
+        ["Remote", { ...remote, applicantLocationRequirements: x }],
+        ["Remote", { ...remote, jobLocation: x }],
+        ["Remote", { ...remote, jobLocationType: ["TELECOMMUTE", x] }],
+      ] as const)
+        for (const ended of [{}, { validThrough: "2026-12-29" }]) {
+          // oxlint-disable-next-line no-await-in-loop -- small cases, in turn
+          const { found } = await find(
+            [WORKABLE],
+            { [WORKABLE]: page({ ...FACTS, ...facts, ...ended }) },
+            { location }
+          )
+          if ("validThrough" in ended) expect(found.kind).toBe("unreadable")
+          else {
+            expect(found).toMatchObject({ kind: "read", place: "unsure" })
+            expect(
+              found.kind === "read" ? found.posting.places?.join() : ""
+            ).toContain("Canada")
+          }
+        }
     }
+  )
+
+  it("isn't held up by facts of where without end, and says there were more", async () => {
+    const keys = Object.fromEntries(
+      Array.from({ length: 200_000 }, (_, i) => [`k${String(i)}`, "x"])
+    )
+    for (const limit of [
+      keys,
+      Array.from({ length: 200_000 }, () => "x"),
+      "x".repeat(2_000_000),
+      JSON.parse(`${"[".repeat(500)}1${"]".repeat(500)}`),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- small cases, in turn
+      const { found } = await find([COPY], {
+        [COPY]: page({ ...FACTS, applicantLocationRequirements: limit }),
+      })
+      expect(found).toMatchObject({ kind: "read", place: "unsure" })
+      const said =
+        found.kind === "read" ? (found.posting.places?.join() ?? "") : ""
+      expect(said).toMatch(/and more|…/)
+      expect(said.length).toBeLessThan(4000)
+    }
+  }, 4000)
+
+  it("goes on past facts nested without end", async () => {
+    const deep = `${"[".repeat(100_000)}1${"]".repeat(100_000)}`
+    const { found } = await find([COPY, WORKABLE], {
+      [COPY]: page({ ...FACTS, jobLocation: "DEEP" }).replace('"DEEP"', deep),
+      [WORKABLE]: page(FACTS),
+    })
+    expect(found).toMatchObject({ kind: "read", link: WORKABLE })
+  })
+
+  it("names every page that may be the job, and reads the one that names its city", async () => {
+    const at = (jobLocation: unknown): string => page({ ...FACTS, jobLocation })
+    const near = await find([WORKABLE, COPY], {
+      [WORKABLE]: at("Toronto, Canada"),
+      [COPY]: at("Oakland"),
+    })
+    expect(near.found).toMatchObject({
+      kind: "read",
+      link: COPY,
+      tried: [
+        { link: WORKABLE, why: "it may be the job too: Toronto, Canada" },
+      ],
+    })
+    const far = {
+      [WORKABLE]: at("Toronto, Canada"),
+      [COPY]: at("Berlin"),
+    }
+    const none = await find([WORKABLE, COPY], far)
+    expect(none.found).toMatchObject({ why: "several-are" })
+    expect(none.found).toHaveProperty("tried.length", 2)
+    const remote = await find([COPY, WORKABLE], far, { location: "Remote" })
+    expect(remote.found).toMatchObject({ kind: "read", link: WORKABLE })
   })
 
   it("takes the one surely there before one that may be another city's", async () => {
@@ -443,7 +529,7 @@ describe("findSuggested", () => {
     expect(await placeOf("Canada", "Remote", null)).toBe("unsure")
     expect(await placeOf("US", "Remote", null)).toBe("same")
     expect(await placeOf("US", "Remote", "Berlin")).toBe("unsure")
-    expect(await placeOf("US", "Oakland, CA", FACTS.jobLocation)).toBe("same")
+    expect(await placeOf("US", "Oakland, CA", FACTS.jobLocation)).toBe("unsure")
   })
   it("isn't closed by a copy alone, whatever it says", async () => {
     const { found } = await find([COPY], {

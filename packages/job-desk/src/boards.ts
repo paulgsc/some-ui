@@ -3,6 +3,7 @@ import { convert } from "html-to-text"
 import { z } from "zod"
 
 import { RUN_HOSTS } from "./policy"
+import type { Where } from "./same-job"
 import { text } from "./shared"
 
 /**
@@ -39,8 +40,8 @@ export type PagePosting = Omit<Said, "postedAt" | "postedOn"> & {
   company: string
   /** Every place, and every limit on where from, in the page's own words. */
   places: ReadonlyArray<string>
-  /** Told by the page's words alone, so a place or a limit may be missed. */
-  isInWords: boolean
+  /** Where it is, when that is all its facts say of where; null for anything more or else. */
+  where: Where | null
   remote: boolean
   jobType: string | null
   pay: string | null

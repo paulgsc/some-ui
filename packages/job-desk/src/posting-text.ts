@@ -115,7 +115,7 @@ export function postingInText(
   // The facts are short lines, up to when it was posted or the first prose.
   const until = head.findIndex((l) => /^posted\b/i.test(l) || l.length > 60)
   const facts = until === -1 ? head : head.slice(0, until)
-  // Any of them may be a place or a limit on it, so none is left out for its words.
+  // Any of them may be a place or a limit on it: all but what is plainly neither.
   const places = facts.filter(
     (l) =>
       !/^(?:fully )?remote$/i.test(l) &&
@@ -133,7 +133,7 @@ export function postingInText(
         .replace(/\n{3,}/g, "\n\n")
         .trim(),
       places,
-      isInWords: true,
+      where: null,
       remote: [named.said.split(" | ")[0] ?? "", ...facts].some(
         (l, i) =>
           (i === 0 ? /\bremote\b/i : /^(?:fully |100% )?remote\b/i).test(l) &&
