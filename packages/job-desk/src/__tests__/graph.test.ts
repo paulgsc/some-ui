@@ -850,7 +850,59 @@ describe("what is no guess", () => {
     ).toContainEqual(["a b", "c"])
   })
 
-  it("lets the newest of my words on a pair wait its turn", () => {
+  // Apart always holds, and of the two that say same, the one I said last.
+  it.each([
+    [
+      ["a-b", "b-c", "a|c"],
+      [["a"], ["b", "c"]],
+    ],
+    [
+      ["b-c", "a-b", "a|c"],
+      [["a", "b"], ["c"]],
+    ],
+    [
+      ["a-b", "a|c", "b-c"],
+      [["a"], ["b", "c"]],
+    ],
+    [
+      ["b-c", "a|c", "a-b"],
+      [["a", "b"], ["c"]],
+    ],
+    [
+      ["a|c", "a-b", "b-c"],
+      [["a"], ["b", "c"]],
+    ],
+    [
+      ["a|c", "b-c", "a-b"],
+      [["a", "b"], ["c"]],
+    ],
+  ])(
+    "gives one answer to words that contradict: %j, oldest first",
+    (said, want) => {
+      const words = said.map(([a = "", how, b = ""], i) =>
+        word(how === "|" ? "apart" : "same", [a, b], String(i + 1))
+      )
+      const entries = ["a", "b", "c"].map((id) => entry(id, { company: id }))
+      for (const order of [words, [...words].reverse()])
+        expect(groups(entries, order)).toEqual(want)
+    }
+  )
+
+  it("keeps apart two I split though everything else ties them", () => {
+    const shared: Partial<Entry> = {
+      role: "Data Analyst",
+      sender: { site: "s", isLikeName: true },
+      keys: KeySchema.options.map((is) => ({ is, key: "one" })),
+    }
+    const entries = ["a", "b"].map((id) => entry(id, shared))
+    expect(groups(entries)).toEqual([["a", "b"]])
+    expect(groups(entries, [word("apart", ["a", "b"], "1")])).toEqual([
+      ["a"],
+      ["b"],
+    ])
+  })
+
+  it("counts a word said again by when I said it last", () => {
     expect(
       groups(
         ["a", "b", "c"].map((id) => entry(id, { company: id })),
@@ -861,7 +913,7 @@ describe("what is no guess", () => {
           word("same", ["b", "a"], "4"),
         ]
       )
-    ).toEqual([["a"], ["b", "c"]])
+    ).toEqual([["a", "b"], ["c"]])
   })
 
   it("keeps two places apart where none names a job", () => {

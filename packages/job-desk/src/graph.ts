@@ -23,7 +23,7 @@ import {
  *   whatever order the entries and my words came in; and the newest of my
  *   words on two entries stands: no rule puts together two I said are apart,
  *   and two I said are the same go together, in one application or as
- *   one of several, but where an older such word, or two I said are apart,
+ *   one of several, but where a newer such word, or two I said are apart,
  *   stands in the way. An application in the record is never unplaced. A key
  *   is given as a reason only where another entry of its application has it
  *   too. Over
@@ -279,16 +279,15 @@ function agenciesIn(
   return { sites, names }
 }
 
-/** The newest of my words on each pair, oldest first. */
+/** The newest of my words on each pair, newest first, so what I said last is what takes effect. */
 function standingWords(words: ReadonlyArray<Word>): ReadonlyArray<Word> {
   const standing = new Map<string, Word>()
   const inOrder = [...words].sort(
-    (a, b) => Date.parse(a.at) - Date.parse(b.at) || byText(a.id, b.id)
+    (a, b) => Date.parse(b.at) - Date.parse(a.at) || byText(b.id, a.id)
   )
   for (const word of inOrder) {
     const pair = JSON.stringify([...word.entries].sort(byText))
-    standing.delete(pair)
-    standing.set(pair, word)
+    if (!standing.has(pair)) standing.set(pair, word)
   }
   return [...standing.values()]
 }
