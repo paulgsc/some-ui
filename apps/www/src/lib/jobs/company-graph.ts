@@ -5,7 +5,13 @@
  */
 import { pacificDay } from "@some-ui/core-utils"
 import type { Entry, Evidence, JobBrief, Placed } from "@some-ui/job-desk"
-import { graphOf, NOT_STATED, standingBriefs } from "@some-ui/job-desk"
+import {
+  graphOf,
+  isSameJob,
+  messageOf,
+  NOT_STATED,
+  standingBriefs,
+} from "@some-ui/job-desk"
 
 import { BRIEF_WORDS } from "./brief-words"
 import { namesOf } from "./briefs"
@@ -42,11 +48,74 @@ const stated = (part: string): string | null =>
 const named = (company: string): string =>
   company === BRIEF_WORDS.noName ? "" : (stated(company) ?? "")
 
+type Ties = Pick<Entry, "role" | "sender" | "keys">
+const NO_TIES: Ties = { role: null, sender: null, keys: [] }
+
+/** A kind of tie `graphOf` reads; one a later home sends is passed over. */
+const isKey = (is: string): is is Entry["keys"][number]["is"] =>
+  is === "thread" || is === "meeting" || is === "link" || is === "posting"
+
+/**
+ * What ties each email to others, by its message's id (`mail-ties`). A code
+ * carries the way it was cleaned, so two made two ways are never the same. An
+ * email that said more than one thing gives only who sent it: which of them
+ * its job and its codes are about isn't known.
+ */
+function tiesIn(state: JobsState): (id: string) => Ties {
+  const byMessage = new Map(
+    state.log.flatMap((e): ReadonlyArray<readonly [string, Ties]> => {
+      if (e.type !== "mail-ties") return []
+      const made = (code: string): string => `${String(e.cleaned)}:${code}`
+      return [
+        [
+          e.id.replace(/^ties-/, ""),
+          {
+            role: e.role === null ? null : stated(e.role),
+            sender: e.sender && { ...e.sender, site: made(e.sender.site) },
+            keys: e.ties.flatMap(({ is, code }) =>
+              isKey(is) ? [{ is, key: made(code) }] : []
+            ),
+          },
+        ],
+      ]
+    })
+  )
+  const said = new Map<string, number>()
+  for (const e of state.log) {
+    if (
+      e.type !== "outcome" &&
+      e.type !== "mail-waiting" &&
+      e.type !== "applied"
+    )
+      continue
+    const message = messageOf(e.id)
+    if (message !== null) said.set(message, (said.get(message) ?? 0) + 1)
+  }
+  return (id) => {
+    const message = messageOf(id) ?? ""
+    const ties = byMessage.get(message) ?? NO_TIES
+    return (said.get(message) ?? 0) > 1
+      ? { ...NO_TIES, sender: ties.sender }
+      : ties
+  }
+}
+
 /** What tells companies apart in the record: applications, and what emails ask; never what one turned down. */
 function entriesOf(state: JobsState): ReadonlyArray<Entry> {
   const applications = applicationsOf(state)
   const byJob = new Map(applications.map((a) => [a.fingerprint, a]))
   const briefs = standingBriefs(state.briefs)
+  const tiesOf = tiesIn(state)
+  /** What ties the emails that confirmed an application. */
+  const confirmed = (job: string): Omit<Ties, "role"> => {
+    const all = state.log.flatMap((e) =>
+      e.type === "applied" && e.fingerprint === job ? [tiesOf(e.id)] : []
+    )
+    return {
+      sender: all.find((t) => t.sender !== null)?.sender ?? null,
+      keys: all.flatMap((t) => t.keys),
+    }
+  }
   const namesFor = (
     id: string,
     of: Application | undefined,
@@ -66,17 +135,28 @@ function entriesOf(state: JobsState): ReadonlyArray<Entry> {
       briefs.get(id)
     )
     if (names === null) return []
+    const ties = tiesOf(id)
+    const company = named(names.company)
+    // Worded another way, a job the email names would read as one more of mine.
+    const { role } = ties
+    const isMine =
+      role !== null &&
+      applications.some((a) =>
+        isSameJob({ company, role }, { company: a.company, role: a.title })
+      )
     return [
       {
         id,
         kind: "message",
         day: pacificDay(new Date(at)),
-        company: named(names.company),
-        role: names.role === null ? null : stated(names.role),
+        company,
+        role:
+          (names.role === null ? null : stated(names.role)) ??
+          (isMine ? role : null),
         place: null,
         job,
-        sender: null,
-        keys: [],
+        sender: ties.sender,
+        keys: ties.keys,
       },
     ]
   }
@@ -89,8 +169,7 @@ function entriesOf(state: JobsState): ReadonlyArray<Entry> {
       role: stated(a.title),
       place: stated(a.via === "mail" ? a.location : a.pick.posting.location),
       job: a.fingerprint,
-      sender: null,
-      keys: [],
+      ...confirmed(a.fingerprint),
     })),
     ...standingOutcomes(state.log).flatMap((e) =>
       isYours(e.event) ? asked(e.id, e.at, e.fingerprint) : []
