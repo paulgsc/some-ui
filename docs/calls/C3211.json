@@ -1,0 +1,21 @@
+{
+  "id": "C3211",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "server:crates/job_patterns/src/lib.rs"
+  ],
+  "chose": "What a pattern needs before it counts as one: twelve fixed questions; the last 26 weeks; 8 cases of the kind and 8 of the rest; a gap of 25 points that week after week agrees on, with under a 5% chance of luck over all the questions, and the same in the newest third; only cases at the same place in the day's list compared, alike in the surer patterns. It has to show both with the cases that ended early left out and with them counted as not acted on. One that holds already keeps acting at a gap of 15 points, and stops with too few cases to compare. A case counts once the week it was due in is over. The design said 12 weeks: at 4 cases a week, 26 finds a clear habit within a year in 83% of made-up histories against 39%, and claims something false in 2.1% against 2.7%; a habit that ends still acts 8 weeks later in 16% against none. Reach: analytics tools would need the owner's record sent to them, or a second copy at home, so home counts what it holds already.",
+  "options": [
+    "26 weeks and these limits (chosen)",
+    "12 weeks, as the design had it: quicker to drop a habit that ends, and seldom finds one at a few cases a week",
+    "52 weeks: finds little more, and a habit that ended still acts 8 weeks later in 67 to 81%",
+    "Count every case alone, whatever its day; rejected: good days and bad made false patterns in 13% of half-years",
+    "A routine with a model reading months of files each week, to do the same sums"
+  ],
+  "gray": "They decide how soon the app speaks of a habit and how often it is wrong, and no earlier call sets them.",
+  "undo": "Change the limits at the top of the crate; its tests say what each costs over made-up histories.",
+  "refs": [
+    "#4725"
+  ]
+}
