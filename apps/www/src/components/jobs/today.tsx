@@ -652,7 +652,10 @@ const Today = ({
   const [hasLacked, setHasLacked] = useState(!hasAll)
   if (!hasAll && !hasLacked) setHasLacked(true)
   // Held while I look, as the list is: what home says since waits for the next visit.
-  const [isLeft, setIsLeft] = useState(() => isAskLeft(state, clock))
+  // So that one is never missed, it is said over the screen meanwhile.
+  const isLeftNow = isAskLeft(state, clock)
+  const [isLeft, setIsLeft] = useState(isLeftNow)
+  const [isLeftLetGo, setIsLeftLetGo] = useState(false)
   const [isPutAside, setIsPutAside] = useState(false)
   const [onward, setOnward] = useState(false)
   const [front, setFront] = useState(() => frontOf(state, asks))
@@ -665,18 +668,28 @@ const Today = ({
     if (now.listed.length === 0) setOnward(true)
     setListing(opened(news))
     setFront(frontOf(state, asks))
-    setIsLeft(isAskLeft(state, clock))
+    setIsLeft(isLeftNow)
+    setIsLeftLetGo(false)
   }
   const show = (): void => {
     setListing(opened(news))
     setFront(frontOf(state, asks))
-    setIsLeft(isAskLeft(state, clock))
+    setIsLeft(isLeftNow)
     setOnward(false)
     onToday()
   }
   const notices = (
     <>
       <Problem />
+      {/* One notice at a time: what is asked for by the other brings this too. */}
+      {isLeftNow && !isLeft && !isLeftLetGo && fresh === 0 && (
+        <Notice
+          onDismiss={() => setIsLeftLetGo(true)}
+          action={{ label: CONCERN_WORDS.show(1), onClick: show }}
+        >
+          {CONCERN_WORDS.leftSince}
+        </Notice>
+      )}
       {isPutAside && (
         <Notice passing onDismiss={() => setIsPutAside(false)}>
           {CONCERN_WORDS.leftGone(ASIDE_DAYS)}
@@ -747,10 +760,13 @@ const Today = ({
       {isLeft && (
         <AskLeft
           onAside={() => {
-            // One that wasn't kept says so itself (`Problem`), and stays.
-            if (!phoneJobs().putAskLeftAside()) return
+            // Once home says it no more, there is nothing left to put aside.
+            if (isLeftNow) {
+              // One that wasn't kept says so itself (`Problem`), and stays.
+              if (!phoneJobs().putAskLeftAside()) return
+              setIsPutAside(true)
+            }
             setIsLeft(false)
-            setIsPutAside(true)
           }}
         />
       )}

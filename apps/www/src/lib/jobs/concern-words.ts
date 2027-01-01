@@ -113,11 +113,13 @@ export const CONCERN_WORDS = {
   /** An email the mail check couldn't keep, of which nothing more is known here (C3221). */
   left: "An email to read yourself",
   leftWhy:
-    "It asks something of you and couldn’t be kept here. It’s still in your inbox, in the Gmail your job mail goes to. Reply to it or archive it there, and the next mail check clears this.",
+    "It asks something of you and couldn’t be kept here. It’s still in your inbox, in the Gmail your job mail goes to. Reply to it or archive it there, and a later mail check clears this.",
+  /** Over Today when home says so while I look. */
+  leftSince: "An email asks something of you.",
   leftAside: "Put aside",
   /** Said once it is: how long for (`./ask-left`). */
   leftGone: (days: number): string =>
-    `Put aside. It’s back in ${counted(days, "day")} if the email is still there.`,
+    `Put aside. It’s back within ${counted(days, "day")} if the email is still there.`,
   /** Said over Today when something waits on me that wasn't when it opened (C1961). */
   fresh: (n: number): string => `${counted(n, "new request")} for you.`,
   /** At the foot of the picks, once I let that go: a tap lists them. */

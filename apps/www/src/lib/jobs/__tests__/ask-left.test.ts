@@ -54,6 +54,24 @@ describe("isAskLeft", () => {
     expect(isAskLeft(says(gone, true, later(16)), later(16))).toBe(true)
   })
 
+  it("holds neither for long when the clock was ahead and is set back", () => {
+    const ahead = aside(says(EMPTY, true, later(240)), later(240))
+    expect(isAskLeft(ahead, later(0))).toBe(false)
+    const heard = says(ahead, true)
+    expect(isAskLeft(heard, later(0))).toBe(true)
+    // The minute clock runs a little behind what was just heard.
+    expect(isAskLeft(says(EMPTY, true), later(0, -59_000))).toBe(true)
+  })
+
+  it("holds anew when put aside again after its days", () => {
+    const days = ASIDE_DAYS * 24
+    const again = aside(
+      says(aside(says(EMPTY, true)), true, later(days)),
+      later(days)
+    )
+    expect(isAskLeft(again, later(days))).toBe(false)
+  })
+
   it("has nothing to put aside while home says no such thing", () => {
     expect(aside(EMPTY)).toBe(EMPTY)
   })

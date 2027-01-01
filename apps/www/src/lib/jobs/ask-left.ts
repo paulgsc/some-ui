@@ -28,7 +28,8 @@ export function isAskLeft(
   { home }: Pick<JobsState, "home">,
   now: Date
 ): boolean {
-  const since = (at: string): number => now.getTime() - Date.parse(at)
+  // Either way from now: a clock set back since leaves neither standing for long.
+  const since = (at: string): number => Math.abs(now.getTime() - Date.parse(at))
   const { asksLeftAt, asksLeftAside } = home
   if (asksLeftAt === null || since(asksLeftAt) >= DAY_MS) return false
   return asksLeftAside === null || since(asksLeftAside) >= ASIDE_DAYS * DAY_MS

@@ -51,6 +51,28 @@ describe("createJobsRuntime", () => {
     expect(runtime.getSnapshot().state.digests).toHaveLength(1)
   })
 
+  it("says so when a full phone can't keep that I put an email left in my inbox aside (C3227)", () => {
+    const base = ports()
+    let full = false
+    const runtime = createJobsRuntime({
+      ...base,
+      storage: {
+        ...base.storage,
+        getItem: (key) => base.storage.getItem(key),
+        setItem: (key, value): void => {
+          if (full) throw new Error("full")
+          base.storage.setItem(key, value)
+        },
+      },
+    })
+    runtime.keeping.fetched([], [], true)
+    full = true
+    expect(runtime.putAskLeftAside()).toBe(false)
+    expect(runtime.getSnapshot().problem).not.toBeNull()
+    full = false
+    expect(runtime.putAskLeftAside()).toBe(true)
+  })
+
   it("says why a file isn't a digest", async () => {
     const runtime = createJobsRuntime(ports())
     runtime.open(blob("{}"))

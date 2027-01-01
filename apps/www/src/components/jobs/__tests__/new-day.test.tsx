@@ -259,6 +259,12 @@ it("Today says an email is left in my inbox as it opens, and holds still for wha
   expect(screen.queryByText(LEFT)).toBeNull()
   heard(jobs, true)
   expect(screen.queryByText(LEFT)).toBeNull()
+  // Said over the screen, so one that always comes as I look is never missed.
+  const since = "An email asks something of you."
+  expect(screen.getByText(since)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Show it" }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  expect(screen.queryByText(since)).toBeNull()
   cleanup()
   await todayWith(jobs)
   expect(screen.getByText(LEFT)).toBeTruthy()
@@ -278,7 +284,7 @@ it("one tap puts that aside, and it is back after three days if home still says 
   expect(screen.queryByText(LEFT)).toBeNull()
   expect(
     screen.getByText(
-      "Put aside. It’s back in 3 days if the email is still there."
+      "Put aside. It’s back within 3 days if the email is still there."
     )
   ).toBeTruthy()
   for (const [day, isBack] of [
@@ -322,5 +328,33 @@ it("says it too once I ask for what came since, and stays when it couldn't be pu
   vi.spyOn(jobs, "putAskLeftAside").mockReturnValue(false)
   fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
   expect(screen.getByText(LEFT)).toBeTruthy()
-  expect(screen.queryByText(/It’s back in/)).toBeNull()
+  expect(screen.queryByText(/It’s back/)).toBeNull()
+})
+
+it("the card goes by its tap though home stopped saying it while I looked", async () => {
+  const jobs = await seeded()
+  heard(jobs, true)
+  await todayWith(jobs)
+  heard(jobs, false)
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  expect(screen.queryByText(LEFT)).toBeNull()
+  expect(screen.queryByText(/It’s back/)).toBeNull()
+  // The next one is told of at once, and let go of for this visit.
+  heard(jobs, true)
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+  expect(screen.queryByText("An email asks something of you.")).toBeNull()
+})
+
+it("is on Today with no request waiting", async () => {
+  const { phoneJobs } = await import("@/lib/jobs")
+  const jobs = phoneJobs()
+  heard(jobs, true)
+  const { JobsToday } = await import("@/components/jobs/today")
+  const { KeptOnHome } = await import("@/components/jobs/parts")
+  render(
+    <KeptOnHome value={{ kind: "paired", id: "p1" }}>
+      <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+    </KeptOnHome>
+  )
+  expect(screen.getByText(LEFT)).toBeTruthy()
 })
