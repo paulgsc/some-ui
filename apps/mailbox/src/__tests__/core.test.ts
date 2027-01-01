@@ -5787,7 +5787,8 @@ describe("the deploy relay (#3677)", () => {
  * `mailbox::pass::transcript_body` and `pickup_body` build it, is taken
  * whole. `fixtures/home-mailbox-bodies.snapshot.json` holds one of each
  * shape home files: heard, garbled, silent, failed, kept before verdicts,
- * and a pickup with and without its verdict.
+ * a pickup with and without its verdict, and a note said with Speak: as it was
+ * said, said to be about the app, and taken back.
  */
 describe("what home puts (MB7)", () => {
   type Filed = {
@@ -5798,7 +5799,11 @@ describe("what home puts (MB7)", () => {
   }
   const isObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value)
-  const FOLDERS_HOME_PUTS: ReadonlyArray<Folder> = ["transcript", "pickup"]
+  const FOLDERS_HOME_PUTS: ReadonlyArray<Folder> = [
+    "transcript",
+    "pickup",
+    "spoken",
+  ]
   const read: unknown = JSON.parse(
     readFileSync(
       fileURLToPath(
@@ -5835,6 +5840,9 @@ describe("what home puts (MB7)", () => {
       "before-verdicts",
       "pickup",
       "pickup-before-verdicts",
+      "spoken",
+      "spoken-about-the-app",
+      "spoken-taken-back",
     ])
   })
 

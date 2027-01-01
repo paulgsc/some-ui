@@ -193,5 +193,123 @@
       "readyAt": "2026-11-21T21:05:00.000Z",
       "seq": 1
     }
+  },
+  {
+    "id": "spoken",
+    "folder": "spoken",
+    "name": "spoken-note-315-1.json",
+    "body": {
+      "schema": "some-ui.voice-transcript/1",
+      "of": "soundbite",
+      "ref": "jobs",
+      "at": "2026-11-21T20:24:02.000Z",
+      "model": "ggml-small.en",
+      "heardAt": "2026-11-21T20:25:10.000Z",
+      "note": "note-315",
+      "text": "Make it shorter.",
+      "language": "en",
+      "words": [
+        {
+          "text": "Make",
+          "startMs": 0,
+          "endMs": 240,
+          "p": 0.97,
+          "language": "en"
+        },
+        {
+          "text": "it",
+          "startMs": 240,
+          "endMs": 380,
+          "p": 0.95
+        }
+      ],
+      "verdict": {
+        "kind": "heard",
+        "reasons": [],
+        "rule": "heard-1",
+        "signals": {
+          "avgLogprob": -0.3,
+          "compressionRatio": 1.4,
+          "noSpeechProb": 0.01,
+          "unsureShare": 0.0,
+          "language": "en",
+          "languageP": 0.97,
+          "expectedLanguage": "en",
+          "wordsPerSecond": 2.2,
+          "speechMs": 23000,
+          "peakDbfs": -6.0,
+          "rmsDbfs": -28.0
+        }
+      }
+    }
+  },
+  {
+    "id": "spoken-about-the-app",
+    "folder": "spoken",
+    "name": "spoken-note-316-1.json",
+    "body": {
+      "schema": "some-ui.voice-transcript/1",
+      "of": "soundbite",
+      "ref": "self:history",
+      "at": "2026-11-21T20:24:02.000Z",
+      "model": "ggml-small.en",
+      "heardAt": "2026-11-21T20:25:10.000Z",
+      "note": "note-316",
+      "text": "Make it shorter.",
+      "language": "en",
+      "words": [
+        {
+          "text": "Make",
+          "startMs": 0,
+          "endMs": 240,
+          "p": 0.97,
+          "language": "en"
+        },
+        {
+          "text": "it",
+          "startMs": 240,
+          "endMs": 380,
+          "p": 0.95
+        }
+      ],
+      "verdict": {
+        "kind": "heard",
+        "reasons": [],
+        "rule": "heard-1",
+        "signals": {
+          "avgLogprob": -0.3,
+          "compressionRatio": 1.4,
+          "noSpeechProb": 0.01,
+          "unsureShare": 0.0,
+          "language": "en",
+          "languageP": 0.97,
+          "expectedLanguage": "en",
+          "wordsPerSecond": 2.2,
+          "speechMs": 23000,
+          "peakDbfs": -6.0,
+          "rmsDbfs": -28.0
+        }
+      },
+      "about": "app"
+    }
+  },
+  {
+    "id": "spoken-taken-back",
+    "folder": "spoken",
+    "name": "spoken-note-316-2.json",
+    "body": {
+      "schema": "some-ui.voice-transcript/1",
+      "of": "soundbite",
+      "ref": "self:history",
+      "at": "2026-11-21T20:24:02.000Z",
+      "model": "ggml-small.en",
+      "heardAt": "2026-11-21T20:25:10.000Z",
+      "note": "note-316",
+      "text": "",
+      "language": null,
+      "words": [],
+      "verdict": null,
+      "about": "this"
+    }
   }
 ]
