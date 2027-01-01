@@ -52,6 +52,8 @@ export type {
 export { applicationsOf, unnamedIn } from "./applications"
 export type { JobTies } from "./ties"
 export { parseJobTies, tiesFileName, tiesFindings } from "./ties"
+export { parseTieFacts, tiesOf } from "./tie-codes"
+export { putFindings } from "./put"
 export type { JobGoingOn } from "./going-on"
 export {
   goingOnFileName,
@@ -151,8 +153,6 @@ export type { MailEvent } from "./mail"
 export {
   MAIL_SCHEMAS,
   mailFileName,
-  mailFindings,
-  usedIdFindings,
   MailEventSchema,
   parseMailEvent,
 } from "./mail"

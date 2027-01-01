@@ -3,7 +3,7 @@
 // <message.txt> is the text of the email a /4 brief quotes, which it is checked
 // against (`againstMessage`). A file read from mail is checked too against the
 // `outcome` folder beside it, what the mail pass fetched as kept, and against
-// its own folder's files (`usedIdFindings`).
+// its own folder's files (`putFindings`).
 // Exits 0 only when it prints []. Reads this package's own build.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
@@ -12,7 +12,6 @@ import {
   briefFindings,
   digestFindings,
   MAIL_SCHEMAS,
-  mailFindings,
   mailRunFindings,
   parseDecisions,
   parseDigest,
@@ -22,9 +21,9 @@ import {
   parseMailRun,
   parseScouts,
   parseSeen,
+  putFindings,
   runFindings,
   seenFindings,
-  usedIdFindings,
 } from "@some-ui/job-desk"
 
 const PARSERS = new Map([
@@ -80,10 +79,7 @@ function check(raw, name, message, held) {
   if (parse === parseMailRun) return mailRunFindings(parsed.value, name)
   if (parse === parseSeen) return seenFindings(parsed.value, name)
   if (parse === parseMailEvent)
-    return [
-      ...mailFindings(parsed.value, name),
-      ...usedIdFindings(parsed.value, name, raw, held()),
-    ]
+    return putFindings(parsed.value, name, raw, held())
   if (parse === parseJobBrief)
     return [
       ...briefFindings(parsed.value, name),
