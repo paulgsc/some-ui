@@ -137,15 +137,6 @@ describe("findSuggested", () => {
       { hiringOrganization: "Quill Harbor Health" },
       {},
     ],
-    [
-      "a city of that name elsewhere",
-      {
-        jobLocation: {
-          address: { ...FACTS.jobLocation.address, addressRegion: "NJ" },
-        },
-      },
-      {},
-    ],
     ["another language", { title: "C# Developer" }, { title: "C++ Developer" }],
   ])("doesn't read %s", async (_, facts, job) => {
     const { found } = await find(
@@ -185,6 +176,50 @@ describe("findSuggested", () => {
       ["Oakland, US-NJ"],
     ],
     ["no place", { jobLocation: undefined }, []],
+    [
+      "a city of that name elsewhere",
+      {
+        jobLocation: {
+          address: { ...FACTS.jobLocation.address, addressRegion: "NJ" },
+        },
+      },
+      ["Oakland, NJ, US"],
+    ],
+    [
+      "no country",
+      {
+        jobLocation: {
+          address: { addressLocality: "Oakland", addressRegion: "CA" },
+        },
+      },
+      ["Oakland, CA"],
+    ],
+    [
+      "a limit for a street",
+      {
+        jobLocation: {
+          address: {
+            streetAddress: "Canada only",
+            ...FACTS.jobLocation.address,
+          },
+        },
+      },
+      ["Canada only, Oakland, California, US"],
+    ],
+    [
+      "a foreign post code",
+      {
+        jobLocation: {
+          address: { postalCode: "M5V 2T6", ...FACTS.jobLocation.address },
+        },
+      },
+      ["M5V 2T6, Oakland, California, US"],
+    ],
+    [
+      "a limit on who may work it",
+      { eligibilityToWorkRequirement: `${"  ".repeat(300)}Canadians` },
+      ["Oakland, California, US", "open to: Canadians"],
+    ],
     [
       "more beside its address",
       {
@@ -243,6 +278,11 @@ describe("findSuggested", () => {
         ["Oakland, CA", { jobLocationType: x }],
         ["Remote", { ...remote, applicantLocationRequirements: x }],
         ["Remote", { ...remote, jobLocation: x }],
+        ["Remote", { ...remote, jobLocation: { address: here, geo: x } }],
+        [
+          "Remote",
+          { ...remote, jobLocation: { address: { ...here, more: x } } },
+        ],
         ["Remote", { ...remote, jobLocationType: ["TELECOMMUTE", x] }],
       ] as const)
         for (const ended of [{}, { validThrough: "2026-12-29" }]) {
@@ -292,6 +332,40 @@ describe("findSuggested", () => {
       [WORKABLE]: page(FACTS),
     })
     expect(found).toMatchObject({ kind: "read", link: WORKABLE })
+  })
+
+  it("isn't sure of a remote job that says nothing of from where", async () => {
+    const { found } = await find(
+      [COPY],
+      {
+        [COPY]: page({
+          ...FACTS,
+          jobLocation: undefined,
+          jobLocationType: "TELECOMMUTE",
+        }),
+      },
+      { location: "Remote" }
+    )
+    expect(found).toMatchObject({ kind: "read", place: "unsure" })
+  })
+
+  it("reads a sure copy before a page of the employer's that only names the city", async () => {
+    const { found } = await find([WORKABLE, COPY], {
+      [WORKABLE]: page({ ...FACTS, jobLocation: "Oakland or Toronto" }),
+      [COPY]: page(FACTS),
+    })
+    expect(found).toMatchObject({ link: COPY, place: "same" })
+  })
+
+  it("takes a city for named only by its whole name, and chooses when none was suggested", async () => {
+    const two = {
+      [WORKABLE]: page({ ...FACTS, jobLocation: "Toronto, Canada" }),
+      [COPY]: page({ ...FACTS, jobLocation: "Pontotoc County" }),
+    }
+    const ada = await find([WORKABLE, COPY], two, { location: "Ada, OK" })
+    expect(ada.found).toMatchObject({ why: "several-are" })
+    const none = await find([WORKABLE, COPY], two, { location: "Not stated" })
+    expect(none.found).toMatchObject({ kind: "read", link: WORKABLE })
   })
 
   it("names every page that may be the job, and reads the one that names its city", async () => {

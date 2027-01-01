@@ -3,25 +3,25 @@ import { stateName } from "./place-names"
 
 /**
  * Whether a posting is the job a board suggested (#4721). Its title and its
- * company decide; its place only refuses one that is plainly elsewhere.
+ * company decide. Where it is never does: that is sure, or for whoever reads
+ * the posting to tell.
  *
  * SJ1 (promise, Change-Kind: story):
- * - Claim: `sameJob` says `same` only when the title and the company are, and
- *   the place isn't `other`. The place is `same` or `other` only of a page or a
- *   board that says where in one of the few shapes written out here and in
- *   `whereOf` (`./posting-page`), with nothing beside it; it is `unsure` of
- *   anything else, for whoever reads the posting.
- * - Family: each of title and company as same, other or unknown, with each
- *   place; a place or a limit in any words or shape, alone or among others.
- * - Tolerance: a limit said only in a posting's prose, or in a field of a
- *   board's answer that `./boards` doesn't read, isn't seen here. Two openings
+ * - Claim: `sameJob` says `same` only when the title and the company are. The
+ *   place is `same` only of a page or a board that says it is where it was
+ *   suggested in one of the few shapes written out here and in `whereOf`
+ *   (`./posting-page`), with nothing beside it; it is `unsure` of anything else.
+ * - Family: each of title and company as same, other or unknown; a place or a
+ *   limit in any words or shape, alone or among others.
+ * - Tolerance: a limit said only in a posting's prose, or in a field that
+ *   neither `./boards` nor `./posting-page` reads, isn't seen here. Two openings
  *   that share a title and a company are told apart elsewhere (`./suggested`),
  *   or not at all.
  * - Proof: `__tests__/same-job.test.ts`.
  */
 export type Is = "same" | "other" | "unknown"
-/** `unsure`: what the page says of where isn't surely the place wanted. */
-export type Place = "same" | "other" | "unsure"
+/** `unsure`: what the page says of where isn't surely the place suggested, and may be anywhere. */
+export type Place = "same" | "unsure"
 
 export type Wanted = {
   readonly company: string
@@ -30,7 +30,8 @@ export type Wanted = {
   readonly location: string
 }
 
-const plain = (value: string): string =>
+/** A name to compare: its letters and figures alone, in lower case. */
+export const plain = (value: string): string =>
   value
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -130,13 +131,19 @@ function placeIs(
   posting: Exclude<Posting, { source: "hackerNews" }>
 ): Place {
   const [wanted, said] = [wantedIn(location), saidBy(posting)]
-  if (wanted === null || said === null) return "unsure"
-  if (wanted.is === "remote-here" || said.is === "remote-here")
-    return wanted.is === said.is ? "same" : "unsure"
-  if (wanted.state === said.state)
-    return wanted.city === said.city ? "same" : "unsure"
-  // A board's one line can hold two places, "Boston, New York".
-  return posting.source === "page" ? "other" : "unsure"
+  const worked = `${posting.title} ${posting.jobType ?? ""}`
+  if (wanted?.is === "remote-here")
+    return said?.is === "remote-here" &&
+      !/\b(?:hybrid|on-?site)\b/i.test(worked)
+      ? "same"
+      : "unsure"
+  return wanted !== null &&
+    said?.is === "city" &&
+    wanted.state === said.state &&
+    wanted.city === said.city &&
+    !/\b(?:remote|hybrid|on-?site)\b/i.test(worked)
+    ? "same"
+    : "unsure"
 }
 
 // --- The table ---------------------------------------------------------------
@@ -155,9 +162,11 @@ export function sameness(wanted: Wanted, posting: Posting): Sameness | null {
   }
 }
 
-/** The one verdict of the three parts (SJ1): an `unsure` place says nothing against it. */
-export function sameJob({ title, company, place }: Sameness): Is {
-  const all: ReadonlyArray<Is | Place> = [title, company, place]
-  if (all.includes("other")) return "other"
+/** The one verdict of the title and the company (SJ1). */
+export function sameJob({
+  title,
+  company,
+}: Pick<Sameness, "title" | "company">): Is {
+  if (title === "other" || company === "other") return "other"
   return title === "same" && company === "same" ? "same" : "unknown"
 }

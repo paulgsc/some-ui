@@ -1,7 +1,7 @@
 import { addDays, assertNever } from "@some-ui/core-utils"
 import { z } from "zod"
 
-import { AppliedPartSchema, BOARDS } from "./application"
+import { AppliedPartSchema, BOARDS, NOT_STATED } from "./application"
 import {
   type PagePosting,
   type Posting,
@@ -19,7 +19,7 @@ import {
   siteOf,
 } from "./posting-page"
 import { type Get, readPostings } from "./read-postings"
-import { sameJob, sameness } from "./same-job"
+import { plain as nameKey, sameJob, sameness } from "./same-job"
 import { IdSchema, parseWith, type Parsed } from "./shared"
 
 /**
@@ -238,18 +238,17 @@ function bestOf<M extends Match>(
   job: Suggested,
   all: ReadonlyArray<M>
 ): M | "several" | null {
-  const [city = ""] = job.location.replace(/^.*\bin /i, "").split(",")
+  const isRemote = /\bremote\b/i.test(job.location)
+  const [said = ""] = job.location.replace(/^hybrid\b.*\bin /i, "").split(",")
+  const city =
+    isRemote || job.location === NOT_STATED ? null : ` ${nameKey(said)} `
   const whereOf = (m: M): string => m.posting.places?.join("; ") ?? ""
   const there = all.filter((m) => m.place === "same")
-  const named = all.filter((m) =>
-    whereOf(m).toLowerCase().includes(city.toLowerCase())
+  const named = all.filter(
+    (m) => city !== null && ` ${nameKey(whereOf(m))} `.includes(city)
   )
   const near = there.length > 0 ? there : named
-  if (
-    near.length === 0 &&
-    !/\bremote\b/i.test(job.location) &&
-    new Set(all.map(whereOf)).size > 1
-  )
+  if (near.length === 0 && city !== null && new Set(all.map(whereOf)).size > 1)
     return "several"
   const pool = near.length > 0 ? near : all
   const own = pool.filter((m) => m.from === "hiring-system")
@@ -338,9 +337,9 @@ function outcomeOf(
       if (parts === null)
         return { is: "unknown", why: "it names no job of its own" }
       const verdict = sameJob(parts)
-      const { place } = parts
-      if (verdict !== "same" || place === "other") {
-        const which = Object.entries(parts)
+      const { place, ...names } = parts
+      if (verdict !== "same") {
+        const which = Object.entries(names)
           .filter(([, is]) => is === verdict)
           .map(([part]) => part)
           .join(" and ")

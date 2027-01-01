@@ -1,5 +1,5 @@
 import type { PagePosting } from "@job-desk/boards"
-import type { Is, Place, Sameness, Where } from "@job-desk/same-job"
+import type { Is, Place, Where } from "@job-desk/same-job"
 import { sameJob, sameness } from "@job-desk/same-job"
 import { describe, expect, it } from "vitest"
 
@@ -27,22 +27,17 @@ const POSTING: PagePosting = {
 const IS: ReadonlyArray<Is> = ["same", "other", "unknown"]
 
 describe("the same job (SJ1)", () => {
-  it("goes by its title and company, and by its place only when that is another", () => {
-    const places: ReadonlyArray<Place> = ["same", "other", "unsure"]
-    const mixes = IS.flatMap((title) =>
-      IS.flatMap((company) =>
-        places.map((place): Sameness => ({ title, company, place }))
-      )
-    )
-    expect(mixes).toHaveLength(27)
-    for (const mix of mixes) {
-      const is = [mix.title, mix.company, mix.place].includes("other")
-        ? "other"
-        : mix.title === "same" && mix.company === "same"
-          ? "same"
-          : "unknown"
-      expect([mix, sameJob(mix)]).toEqual([mix, is])
-    }
+  it("is both its title and its company the same, and another when one is", () => {
+    for (const title of IS)
+      for (const company of IS) {
+        const both = [title, company]
+        const is = both.includes("other")
+          ? "other"
+          : both.includes("unknown")
+            ? "unknown"
+            : "same"
+        expect([both, sameJob({ title, company })]).toEqual([both, is])
+      }
   })
 
   it("is asked of no post that names no job of its own", () => {
@@ -147,7 +142,7 @@ describe("its place", () => {
   ])("is the city a page or a board names, and no other: %s", (location) => {
     expect(page(location, OAKLAND)).toBe("same")
     expect(page(location, { ...OAKLAND, city: "berkeley" })).toBe("unsure")
-    expect(page(location, { ...OAKLAND, state: "new jersey" })).toBe("other")
+    expect(page(location, { ...OAKLAND, state: "new jersey" })).toBe("unsure")
     expect(page(location, { is: "remote-here" })).toBe("unsure")
     expect(page(location, null)).toBe("unsure")
     for (const said of [
@@ -177,6 +172,21 @@ describe("its place", () => {
         expect(board(location, [said], true)).toBe("unsure")
     }
   )
+
+  it("isn't sure of a posting whose title or type says how it is worked", () => {
+    const at = (location: string, where: Where, more: object): unknown =>
+      sameness({ ...WANTED, location }, { ...POSTING, where, ...more })?.place
+    for (const more of [
+      { title: "Platform Engineer (Hybrid)" },
+      { jobType: "FULL_TIME, HYBRID" },
+    ]) {
+      expect(at("Oakland, CA", OAKLAND, more)).toBe("unsure")
+      expect(at("Remote", { is: "remote-here" }, more)).toBe("unsure")
+    }
+    const remote = { title: "Platform Engineer - Remote US" }
+    expect(at("Oakland, CA", OAKLAND, remote)).toBe("unsure")
+    expect(at("Remote", { is: "remote-here" }, remote)).toBe("same")
+  })
 
   it.each([
     "Not stated",

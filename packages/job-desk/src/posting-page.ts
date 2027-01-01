@@ -124,6 +124,7 @@ const JobPostingSchema = z.object({
   /** Where it is, and where a remote one is open to: read by `placesIn`, whatever their shape. */
   applicantLocationRequirements: z.unknown().optional(),
   jobLocation: z.unknown().optional(),
+  eligibilityToWorkRequirement: z.unknown().optional(),
   jobLocationType: z.unknown().optional(),
   employmentType: many(z.string()).nullish().catch(null),
   baseSalary: z
@@ -225,10 +226,11 @@ function wordsOf(facts: ReadonlyArray<unknown>): ReadonlyArray<string> {
       }
       return words
     }
-    const raw = value == null ? "" : oneLine(String(value).slice(0, MAX_PART))
+    const whole = value == null ? "" : oneLine(String(value))
+    const raw = whole.slice(0, MAX_PART)
     if (raw === "") return []
     left -= 1
-    return [String(value).length > MAX_PART ? `${raw}…` : raw]
+    return [whole.length > MAX_PART ? `${raw}…` : raw]
   }
   const lines: Array<string> = []
   for (const fact of facts.flatMap((f): ReadonlyArray<unknown> =>
@@ -251,7 +253,7 @@ const CitySchema = z.strictObject({
     ...typed,
     streetAddress: z
       .string()
-      .regex(/^[^,]*$/)
+      .regex(/^\d[^,]*$/)
       .nullish(),
     postalCode: z
       .union([z.literal(""), z.string().regex(/^\d{5}(?:-\d{4})?$/)])
@@ -290,6 +292,7 @@ function whereOf(job: JobPosting): Where | null {
     value !== undefined && value !== null
   const isHere = (value: unknown): boolean =>
     CountrySchema.safeParse(value).success
+  if (isSaid(job.eligibilityToWorkRequirement)) return null
   if (isSaid(type)) {
     const said = [at, openTo].filter(isSaid)
     return type === "TELECOMMUTE" && said.length > 0 && said.every(isHere)
@@ -345,7 +348,10 @@ function postingOf(job: JobPosting, url: string): PagePosting {
       job.jobLocation,
       types.filter((t) => !/^telecommute$/i.test(String(t))),
     ]),
-    ...wordsOf([job.applicantLocationRequirements]).map((l) => `open to: ${l}`),
+    ...wordsOf([
+      job.applicantLocationRequirements,
+      job.eligibilityToWorkRequirement,
+    ]).map((l) => `open to: ${l}`),
   ]
   const description = said(job.description)
   const sections = [
