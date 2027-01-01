@@ -73,6 +73,24 @@ const confirmation =
     },
     said: said(id),
   })
+/** One the daily run is done with when it came on `DONE`. */
+const DONE = "2026-12-27"
+const suggestion =
+  (on: string): Make =>
+  (id): Kept => ({
+    file: {
+      schema: "some-ui.job-suggestion/1",
+      id,
+      company: "Acme",
+      title: "Role",
+      location: "Remote",
+      pay: null,
+      board: "indeed",
+      on,
+      sent: SENT,
+    },
+    said: answered("no-go")(id),
+  })
 const passedThenTakenBack = (id: string): Partial<Recorded> => ({
   ...answered("no-go")(id),
   ...takenBack(id),
@@ -181,22 +199,8 @@ const FILES: Readonly<
       said: answered("no-go")(id),
     }),
   ],
-  "a job a board suggested": [
-    "hold",
-    (id): Kept => ({
-      file: {
-        schema: "some-ui.job-suggestion/1",
-        id,
-        company: "Acme",
-        title: "Role",
-        location: "Remote",
-        pay: null,
-        board: "indeed",
-        ...mailed,
-      },
-      said: answered("no-go")(id),
-    }),
-  ],
+  "a job a board suggested": ["hold", suggestion("2026-12-28")],
+  "one the daily run is done with": ["go", suggestion(DONE)],
 }
 
 const RECORDED: Recorded = { outcomes: [], withdrawals: [], nextSteps: [] }
@@ -206,6 +210,11 @@ const work = (
 ): { trash: ReadonlyArray<string>; finish: ReadonlyArray<string> } => {
   const mail = kept.map((k) => k.file)
   const recorded = kept.map((k) => ({ ...RECORDED, ...k.said }))
+  const settled = new Set(
+    mail.flatMap((e) =>
+      e.schema === "some-ui.job-suggestion/1" && e.on === DONE ? [e.id] : []
+    )
+  )
   return {
     trash: stepWork({
       mail,
@@ -214,9 +223,10 @@ const work = (
       held: [],
       briefs: [],
       picks: [],
+      settled,
       today: ON,
     }).trash,
-    finish: finishWork({ mail, recorded }),
+    finish: finishWork({ mail, recorded, settled }),
   }
 }
 
@@ -246,7 +256,7 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
         ? []
         : [{ mix, expected, got }]
     })
-    expect(mixes).toHaveLength(24 + 24 ** 2 + 24 ** 3)
+    expect(mixes).toHaveLength(25 + 25 ** 2 + 25 ** 3)
     expect(wrong).toEqual([])
   })
 

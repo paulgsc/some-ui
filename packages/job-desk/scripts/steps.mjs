@@ -7,7 +7,9 @@
 // trashes (MAIL.md step 9), the steps due a look in mail (MAIL.md step 9), oldest first, and
 // the steps a confirmation could be for (MAIL.md step 4). With <start>, the day
 // every message is accounted for from (MAIL-EVERY.md), <run dir> also
-// holds `run/`, and no unsettled message is in the trash.
+// holds `run/`, and no unsettled message is in the trash. `digest/`,
+// the live digests of the mailbox's `brief` folder, says which suggested jobs'
+// emails may go.
 import { parseJobBrief, parseMailEvent, stepWork } from "@some-ui/job-desk"
 
 import {
@@ -16,6 +18,7 @@ import {
   parsedIn,
   runDir,
   mayTrash,
+  suggestionsDoneIn,
 } from "./run-dir.mjs"
 
 const [dir, today, start, ...rest] = process.argv.slice(2)
@@ -31,8 +34,10 @@ if (
 const at = runDir(dir)
 const { picks, recorded, since } = applicationsIn(at)
 const held = namesIn(at, "brief")
+const mail = parsedIn(at, "outcome", parseMailEvent).map((f) => f.file)
 const result = stepWork({
-  mail: parsedIn(at, "outcome", parseMailEvent).map((f) => f.file),
+  mail,
+  settled: suggestionsDoneIn(at, mail),
   recorded,
   since,
   held,

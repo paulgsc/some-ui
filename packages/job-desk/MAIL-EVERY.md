@@ -13,7 +13,7 @@ summary. Where the two differ, this one stands.
 
 Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
 is, how and where we meet and the link that joins it, and that an application
-goes on (step 5), the ids of the messages read (step 6), and the exact words
+goes on (step 5), each job a board suggests (step 5), the ids of the messages read (step 6), and the exact words
 that ask one request, with its attachments' names (step 7).
 
 **Start day: 2026-12-31.**
@@ -32,15 +32,30 @@ Wherever this file or `MAIL.md` says that a job email is trashed, this check
 moves it there instead. Only a promotion of step 1 goes straight to Trash, and
 never one about a job: an id the commands of step 8 print, and a confirmation,
 is job mail whatever its Gmail category, and a promotion from a job board or a
-hiring system, or that suggests a job, stays in the inbox for now (#4721). So beside what `MAIL.md` says the pass may do, it
+hiring system, or that suggests a job, is never trashed (#4721). So beside what `MAIL.md` says the pass may do, it
 may list Gmail's labels, make that one, and move a message of step 8 from the
-inbox to it, and, while the switch below is on, search that label and trash from
+inbox to it, and, while **Empty the kept label** is on, search that label and trash from
 it what step 8 says. It gives and takes no other label.
 
 **Empty the kept label: off.**
 
 Unless that line reads exactly `**Empty the kept label: on.**`, nothing leaves
 `Jobs kept`, and the part of step 8 about it is skipped.
+
+**Suggested jobs: off.**
+
+Boards also email me jobs I never applied to. The line above is the switch for
+keeping them (**Suggested jobs**, #4721). Unless it reads exactly `**Suggested jobs: on.**`, an
+email that does only that is `unrelated` and stays in the inbox, and no job is
+kept from any email. One kept while it was on is still let go as step 8 says,
+but an email that no list settled and that has a `suggestion-…` file already
+is `unsure`, never `unrelated`: another of its jobs may not be kept. It is turned on by a PR that changes this line, once the
+mailbox and home take `some-ui.job-suggestion/1` and I run a phone build that
+reads it.
+
+Those that came before it was on are in the lists as `unrelated`, or in none, and
+no check opens them again: they stay in the inbox. Reading them is work of its
+own (#4747).
 
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
@@ -126,7 +141,11 @@ out for yourself, never in words you say, each separate thing it says:
   next stage. Never on a receipt, a review, being passed to someone, thanks
   alone, or a next step or an answer promised whatever they decide. "We'd like
   to move ahead with you" is that news; "your application is moving to review"
-  isn't.
+  isn't;
+- **a suggested job:** a job board's or a hiring system's email whose own purpose is to show me a job, or
+  several, that I may apply to. Each job is a separate thing. One named beside
+  other news, as a receipt's "similar jobs", isn't one, and neither is a
+  person's message about a job.
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,
@@ -137,7 +156,8 @@ phone sends me to read it in my inbox myself; it gets no deck while it can't
 be read. Any other is `unsure`: an update or a decision may be a rejection,
 which I am never sent to read (C1896). Either is `"by":"opened"`.
 
-One that says none of these about a job of mine is `unrelated`, and so is a
+One that says none of these about a job of mine, and suggests none, is
+`unrelated`, and so is a
 recruiter's first approach about a job I never applied to. A day with no year
 is the one nearest the day the message was sent. An email I am
 sure is about a job of mine, but not what it says, is `unsure`: it is left as
@@ -161,6 +181,8 @@ matched no application.
   too: the request is kept first, as one that waits, and then the application,
   under the next id. One that `MAIL.md`'s step 3 leaves, since it can't tell
   which application it confirms, is `unsure`.
+- A suggested job is matched to none, even one I applied to: the morning run
+  tells the two apart.
 - A board's message notice that `MAIL.md`'s step 5 leaves (a reminder within
   7 days of a kept one, or one more than 14 days old) is `unsure`.
 
@@ -193,7 +215,18 @@ says of the summary is not for this one.
    `done` is `true`; for a request kept earlier in this run, `due` is today.
    When it is `false`, its day hasn't come or it is settled already: put
    nothing.
-4. **News,** only when the message's every other file was kept: a rejection
+4. **Each suggested job:** `some-ui.job-suggestion/1`
+   (`src/sample.suggestion.json`; C3188), `suggestion-<id>`, its ids as a
+   request's, in the order the email lists them. `company`, `title`,
+   `location` and `pay` are on one line with plain spaces. The first three are as
+   the email names them, and a place it doesn't give is `Not stated`. `pay` is the
+   sum or the range with what it is for (`$120,000 - $150,000 a year`, `$55/hr`),
+   keeping a `From` or an `Up to` before it, with `annually` as `a year` and
+   `hourly` as `an hour`. It leaves out any other word, and is `null` when the
+   email gives none or it can't be written so. `board`
+   is who sent it. Nothing else of the email: no link, no line of its text, no
+   reason it gives for showing me the job.
+5. **News,** only when the message's every other file was kept: a rejection
    or a view as `some-ui.job-outcome/1`, a confirmation of an application the
    record lacks as `some-ui.job-application/1`, and that an application goes
    on as `some-ui.job-going-on/1` (`src/sample.going-on.json`; C3099), which
@@ -218,7 +251,7 @@ other words. When what it kept says the same thing, the first stands, and
 counts as kept; else this one takes the next id free. A booking or a step has
 no next id: on its `409` the first stands, and counts as kept.
 
-More than nine requests, an appointment that could be for
+More than nine requests or suggested jobs, an appointment that could be for
 two steps, or a file that can't be made to pass: keep what can be kept, put no
 news, and settle the message as `unsure`. A put that fails is `failed`: go on
 to the next message, and the next check reads this one again.
@@ -235,7 +268,7 @@ messages, and after the last, write a list of them as
 ```
 
 `is` is `asks` when it asks something of me or tells of an appointment;
-`nothing-to-do` when all it holds is news, or something done; `unrelated`,
+`nothing-to-do` when all it holds is news, something done, or suggested jobs; `unrelated`,
 `unsure` or `failed` as above. Never a word of the message, and never which
 news it was. Check it, put it, and copy it into `<scratch>/run/`.
 
@@ -313,7 +346,9 @@ A call that changes mail may wait for a yes nobody gives, and the run then
 hangs there. So everything else comes first, and the moves come last (MR1).
 
 Put the last of today's lists first (step 6), and copy it into
-`<scratch>/run/` and today's kept files into `<scratch>/outcome/`. Set the rest
+`<scratch>/run/` and today's kept files into `<scratch>/outcome/`. When that
+folder holds a `suggestion-…` file, whatever **Suggested jobs** says, fetch every live
+`digest-…` item of the mailbox's `brief` folder into `<scratch>/digest/`. Set the rest
 of `<scratch>` up as `MAIL.md`'s step 9 says, and run both once, `<start>` being
 the start day:
 
@@ -359,7 +394,7 @@ the label can't be found or made, no job email moves, nor goes to Trash
 instead: ask for each one's labels as below, and each that would have moved
 counts as tried and **refused**.
 
-**From `Jobs kept` to Trash** (C3219), only while its switch above reads `on`, and
+**From `Jobs kept` to Trash** (C3219), only while **Empty the kept label** reads `on`, and
 never when the label had to be made. Before the first move, search
 `label:"Jobs kept" before:<the day 179 days before today, as YYYY/MM/DD>`, 50
 threads a page, at most two pages, and write `<scratch>/kept.json` (`Kept`,
@@ -406,6 +441,12 @@ it is booked ahead its emails stay, since one may hold a file or a number to
 dial that isn't kept. Code decides that too. A request's or a booking's email
 it doesn't print stays, whatever it seems to say.
 
+A suggested job's email is in `finish`'s ids once the morning run is done with
+every job in it: picked, no fit, not readable, closed, or already mine. One that
+waits for a free place keeps its email, and so does one not answered yet, until
+30 days after it came. One settled as `unsure` stays. To read one by hand I don't need the email: the phone has
+a search for it on its board.
+
 ## 9. Say what the run did
 
 Run `unread` once more, with `<started>` as its last argument. It prints
@@ -432,7 +473,8 @@ how many wait; how many appointments and steps it wrote down, by how, and never 
 was called off; and whether a message or a file failed. Never how many
 messages it moved, trashed, found, read or left, how many
 promotions there were, or anything of news: beside the rest, each could tell
-how many were rejections (C1896). Those numbers are in the record alone, with
+how many were rejections (C1896). Nor does it speak of suggested jobs: the phone
+lists them. Those numbers are in the record alone, with
 news and unrelated mail as one.
 
 **What a notification may say.** Send none yourself. The task may push one when

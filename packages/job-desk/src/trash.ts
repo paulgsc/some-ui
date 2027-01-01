@@ -18,10 +18,11 @@ import { type Seen, verdictsOf } from "./seen"
  * - Claim: a message is given to trash only when every file kept of it lets
  *   it go. A file lets it go when it is a rejection or a viewed, a board's
  *   notice of a known application, a confirmation, or news that an
- *   application goes on; an ask I let pass; or an ask or a booking that waits
- *   on me no more, with what I still need of it kept (`isOver`, TM3 in
- *   `./over`). Any other ask or booking, an outcome I took back, and a job a
- *   board suggested, hold it.
+ *   application goes on; a job a board suggested that waits on the daily run
+ *   no more (`suggestionsDone`); an ask I let pass; or an ask or a booking
+ *   that waits on me no more, with what I still need of it kept (`isOver`, TM3
+ *   in `./over`). Any other ask, booking or suggestion, and an outcome I took
+ *   back, hold it.
  * - Family: every mix of up to three files of one message, over what each is
  *   and what I said of it, in any order, and an id that names the message in
  *   no form an ask has.
@@ -80,13 +81,20 @@ export function messageIn(e: MailEvent): From | null {
 /**
  * The `mail-<message id>` of each message that may go, by why, from the
  * outcomes taken back (`withdrawn`) and what says an ask or a booking is
- * over (`isOver`; without it, only an ask I let pass is): once any of it is
+ * over (`isOver`; without it, only an ask I let pass is), and the suggestions
+ * the daily run is done with (`settled`; without it, none is): once any is
  * over it is `over`, and `asks-nothing` otherwise, so no message is in both.
  */
 export function trashable(
   { mail, recorded }: Pick<OwedInput, "mail" | "recorded">,
   withdrawn: ReadonlySet<string>,
-  isOver: (e: MailEvent) => boolean = () => false
+  {
+    isOver = (): boolean => false,
+    settled = new Set<string>(),
+  }: {
+    readonly isOver?: (e: MailEvent) => boolean
+    readonly settled?: ReadonlySet<string>
+  } = {}
 ): Readonly<Record<Leave, ReadonlyArray<string>>> {
   const answers = standingAnswers(recorded.flatMap((d) => d.nextSteps))
   /** Why this file lets its message go, or null when it holds it. */
@@ -114,9 +122,11 @@ export function trashable(
       case "some-ui.job-booking/1": {
         return isOver(e) ? "over" : null
       }
-      case "some-ui.job-step/1":
-      case "some-ui.job-ties/1":
       case "some-ui.job-suggestion/1": {
+        return settled.has(e.id) ? "asks-nothing" : null
+      }
+      case "some-ui.job-step/1":
+      case "some-ui.job-ties/1": {
         return null
       }
       default: {
