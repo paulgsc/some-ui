@@ -33,7 +33,7 @@ export const MESSAGE_WORDS = {
   notHomeOn: (on: string): string =>
     `You pasted what they wrote ${formatDay(on)}. It’s still on this phone, and goes home when this phone can reach it. The morning run after that drafts an answer.`,
   late: (on: string, board: Board): string =>
-    `You pasted what they wrote ${formatDay(on)}, and no draft has come. Paste it again, or answer them on ${boardLabels[board]} yourself.`,
+    `You pasted what they wrote ${formatDay(on)}, and this phone has no draft of it. Paste it again, or answer them on ${boardLabels[board]} yourself.`,
   pasted: "What you pasted",
   again: "Paste it again",
   other: "Paste another message",

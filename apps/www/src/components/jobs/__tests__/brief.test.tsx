@@ -1791,6 +1791,12 @@ describe("a message on a job board, pasted here (#4715)", () => {
           },
         ])
       })
+      // It waits for the next visit, so no answer moves under my thumb (HS1).
+      expect(screen.queryByText("Hi, yes.")).toBeNull()
+      expect(button("I’ve dealt with it there")).toBeTruthy()
+      cleanup()
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
       const draft = screen.getByText("Hi, yes.")
       expect(screen.getByText("The day you could start")).toBeTruthy()
       // Read and copied before the way to send it.
@@ -1826,14 +1832,13 @@ describe("a message on a job board, pasted here (#4715)", () => {
       })
       // What I sent stays while I look, with nothing more to paste (HS1).
       expect(screen.getByText("Hi, yes.")).toBeTruthy()
-      expect(
-        screen.queryByRole("button", { name: "Paste another message" })
-      ).toBeNull()
+      expect(button("Paste another message").className).toContain("invisible")
       cleanup()
-      const { BriefScreen } = await import("@/components/jobs/brief")
       render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
       expect(screen.queryByText("Hi, yes.")).toBeNull()
       expect(screen.queryByText(/Paste the draft there/)).toBeNull()
+      expect(screen.queryByText("I’ve sent it")).toBeNull()
+      expect(screen.getByText("I’ve dealt with it there")).toBeTruthy()
     } finally {
       vi.unstubAllGlobals()
     }
@@ -1846,14 +1851,66 @@ describe("a message on a job board, pasted here (#4715)", () => {
     const file = jobs.keeping.outgoing("decisions")
     if (!isFile(file)) throw new Error("no file")
     jobs.keeping.filed("decisions", file)
-    cleanup()
+    // Left open, and come back to on another day: a new visit.
     vi.setSystemTime(new Date("2026-12-14T20:00:00Z"))
-    const { BriefScreen } = await import("@/components/jobs/brief")
-    render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
-    expect(screen.getByText(/no draft has come/)).toBeTruthy()
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(screen.getByText(/this phone has no draft of it/)).toBeTruthy()
     expect(screen.queryByText(/Wait for the draft/)).toBeNull()
     fireEvent.click(button("Paste it again"))
     expect(field().value).toBe(ASKS)
+  })
+
+  it("leaves what I typed on screen when another phone answers it, with no way on", async () => {
+    const jobs = await showMessage()
+    type(ASKS)
+    act(() => {
+      jobs.keeping.merged(
+        [
+          {
+            id: "theirs",
+            at: "2026-12-12T20:00:00Z",
+            type: "answered",
+            outcomeId: "mail-n1",
+            answer: "done",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(field().value).toBe(ASKS)
+    expect(screen.queryByRole("button", { name: "Draft an answer" })).toBeNull()
+    expect(screen.queryByText(/Home needs updating/)).toBeNull()
+  })
+
+  it("keeps the suggestion where it is while I look, and says so when a paste couldn't be kept", async () => {
+    const jobs = await showMessage()
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    const name = "job-brief-mail-n1.json"
+    const file = { ...sampleBrief(), outcomeId: "mail-n1", fingerprint: null }
+    jobs.keeping.briefsFetched([{ name, file }], name, [])
+    cleanup()
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    const open = (): void => {
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+    }
+    open()
+    type(ASKS)
+    const read = vi.spyOn(jobs, "readMessage").mockReturnValueOnce(false)
+    fireEvent.click(button("Draft an answer"))
+    expect(screen.queryByText(/^Kept\. Your draft/)).toBeNull()
+    expect(
+      screen.getByText("That wasn’t kept on this phone. Try again.")
+    ).toBeTruthy()
+    expect(field().value).toBe(ASKS)
+    read.mockRestore()
+    fireEvent.click(button("Draft an answer"))
+    expect(screen.getByText("A suggestion")).toBeTruthy()
+    cleanup()
+    open()
+    expect(screen.queryByText("A suggestion")).toBeNull()
   })
 
   it("lets go of a paste I cleared, as if none was begun", async () => {

@@ -110,22 +110,25 @@ export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
 /**
  * When home had a decisions file with the event `id` in it, which is where the
  * daily run reads it, or null while it has none. Another phone's event, or one
- * read back from home, went in a file this phone doesn't know, so it counts
- * from when it was recorded.
+ * read back from home, went in a file this phone can't match by place: it
+ * counts from the first one filed after it was recorded.
  */
 export function filedAt(state: JobsState, id: string): string | null {
   const at = state.log.findIndex((e) => e.id === id)
   if (at === -1) return null
-  if (state.home.received.includes(id)) return state.log[at]?.at ?? null
+  const isReceived = state.home.received.includes(id)
+  const recorded = Date.parse(state.log[at]?.at ?? "")
   const unvouched = new Set(state.home.unvouched)
   const arrived = new Map(
     state.log.flatMap((e) => (e.type === "arrived" ? [[e.shareId, e.at]] : []))
   )
   for (const [index, e] of state.log.entries()) {
-    if (e.type !== "shared" || e.kind !== "decisions" || unvouched.has(e.id))
-      continue
+    if (e.type !== "shared" || e.kind !== "decisions") continue
     const when = arrived.get(e.id)
-    if (when !== undefined && at < coveredBy(e, index)) return when
+    const hasIt = isReceived
+      ? Date.parse(e.at) >= recorded
+      : !unvouched.has(e.id) && at < coveredBy(e, index)
+    if (when !== undefined && hasIt) return when
   }
   return null
 }

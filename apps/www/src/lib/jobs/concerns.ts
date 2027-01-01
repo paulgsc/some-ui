@@ -166,6 +166,13 @@ const KIND_OF: Readonly<Record<Owed["event"], NextStepKind | null>> = {
   offer: "offer",
 }
 
+/** Where its message stands for its next step: one with no draft to wait for or send is mine to read there. */
+const stepMessage = (message: BoardMessage): BoardMessage["is"] =>
+  (message.is === "asked" && message.isLate) ||
+  (message.is === "drafted" && message.draft === null)
+    ? "unread"
+    : message.is
+
 export function nextStepOf(facts: Facts): NextStep {
   if (facts.message === "asked") return "draft-coming"
   if (facts.message === "drafted") return "send-draft"
@@ -315,7 +322,7 @@ export function asksOf(
         request,
         via: step?.act?.via ?? null,
         board: noticeBoard(state.log, id),
-        message: boardMessage(state, id, today).is,
+        message: stepMessage(boardMessage(state, id, today)),
       }),
     }
   }

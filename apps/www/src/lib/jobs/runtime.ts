@@ -523,6 +523,25 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     return true
   }
 
+  const answerOutcome: JobsRuntime["answerOutcome"] = (
+    outcomeId,
+    answer = { answer: "done" },
+    note
+  ) => {
+    // A paste I hadn't sent off goes with the ask's draft, so the record takes
+    // it first. Answered after, it asks for no draft.
+    const typed = draftOf(drafts, askOwner(outcomeId), "ask")?.asks?.trim()
+    if (answer.answer !== "later" && typed)
+      record({ type: "message-read", outcomeId, asks: typed })
+    return record({
+      type: "answered",
+      outcomeId,
+      ...answer,
+      ...(note?.trim() ? { note: note.trim() } : {}),
+      ...saidWhy(outcomeId, answer),
+    })
+  }
+
   const read = async (file: Blob, pick: number): Promise<void> => {
     let text: string
     try {
@@ -839,22 +858,15 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         event: { type: "outcome-withdrawn", outcomeId },
         stamp: stamp(),
       }),
-    answerOutcome: (outcomeId, answer = { answer: "done" }, note) =>
-      record({
-        type: "answered",
-        outcomeId,
-        ...answer,
-        ...(note?.trim() ? { note: note.trim() } : {}),
-        ...saidWhy(outcomeId, answer),
-      }),
+    answerOutcome,
     readMessage: (outcomeId, asks): boolean => {
       const said = asks === null ? null : asks.trim()
       if (!record({ type: "message-read", outcomeId, asks: said })) return false
-      if (said === null)
-        return record({ type: "answered", outcomeId, answer: "done" })
-      // The paste is kept: what I began of an answer stays as it was.
       const owner = askOwner(outcomeId)
       const draft = draftOf(drafts, owner, "ask")
+      if (said === null)
+        return answerOutcome(outcomeId, { answer: "done" }, draft?.note)
+      // The paste is kept: what I began of an answer stays as it was.
       if (draft !== null)
         setDraft(owner, askDraftOrNone({ ...draft, asks: null }))
       return true

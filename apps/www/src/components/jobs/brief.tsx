@@ -123,6 +123,37 @@ function useOpenedAt(initialOutcomeId: string): {
   }
 }
 
+/**
+ * Where its message on a job board stood when I opened it, and what I did with
+ * it since: a draft come meanwhile waits for the next visit, so it never moves
+ * the answers under my thumb (HS1). Only whether home has my paste is read as
+ * it is now.
+ */
+function useBoardMessage(outcomeId: string): {
+  readonly atOpen: BoardMessage
+  readonly now: BoardMessage
+  /** Takes in what I just kept of it. */
+  readonly follow: () => void
+} {
+  const { state } = useJobs()
+  const day = useOpenedDay()
+  const live = boardMessage(state, outcomeId, day)
+  const [seen, setSeen] = useState({ day, atOpen: live, now: live })
+  if (seen.day !== day) setSeen({ day, atOpen: live, now: live })
+  const { atOpen, now } = seen
+  return {
+    atOpen,
+    now:
+      now.is === "asked" && live.is === "asked" && now.asks === live.asks
+        ? { ...now, isHome: live.isHome }
+        : now,
+    follow: (): void => {
+      const { state: kept } = phoneJobs().getSnapshot()
+      setSeen({ day, atOpen, now: boardMessage(kept, outcomeId, day) })
+    },
+  }
+}
+
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
 const BackLink = (): JSX.Element | null =>
   hasAudience("apk") ? (
@@ -455,9 +486,10 @@ export const BriefScreen = ({
   const isOwed = view.step.state === "owed"
   // What I read or copied stays while I look, once I said what I did (HS1).
   const [wasOwed] = useState(isOwed)
-  const showsMessage = view.board !== null && (isOwed || wasOwed)
+  const showsMessage =
+    view.board !== null && (isOwed || wasOwed || draft.asks !== null)
   const takesMessage = useHomeMayTake(MESSAGE_EPOCH)
-  const message = boardMessage(state, outcomeId, today)
+  const message = useBoardMessage(outcomeId)
   /** Where Today has it, or nowhere once it waits on me no more. */
   const placeNow = (): Ask["at"] | undefined =>
     asksOf(state, drafts, today).find((a) => a.id === outcomeId)?.at
@@ -483,7 +515,7 @@ export const BriefScreen = ({
   const there = showsMessage
     ? toBoard(
         view.board,
-        message,
+        message.now,
         said === null ? draft.openedOn : null,
         isOwed && (takesMessage || draft.asks !== null)
       )
@@ -602,17 +634,20 @@ export const BriefScreen = ({
                     : null
               }
               toBoard={there?.line ?? null}
-              messageIs={message.is}
+              messageAtOpen={message.atOpen.is}
               message={
                 showsMessage && (
                   <BoardMessageCard
                     board={view.board}
-                    message={message}
-                    typed={isOwed ? draft.asks : null}
+                    message={message.now}
+                    typed={draft.asks}
                     takes={takesMessage && isOwed}
+                    isOver={!isOwed}
+                    isFirst={message.atOpen.is === "drafted"}
                     onType={(asks) => keepDraft(outcomeId, { ...draft, asks })}
                     onRead={(asks) => {
                       const isKept = phoneJobs().readMessage(outcomeId, asks)
+                      if (isKept) message.follow()
                       setKept(
                         !isKept ? "not-kept" : asks === null ? "kept" : "asked"
                       )
@@ -639,7 +674,11 @@ export const BriefScreen = ({
                   said={said}
                   aheadOn={view.aheadOn}
                   onBoard={view.board !== null}
-                  hasDraft={message.is === "drafted" && message.draft !== null}
+                  hasDraft={
+                    showsMessage &&
+                    message.atOpen.is === "drafted" &&
+                    message.atOpen.draft !== null
+                  }
                   mayGo={
                     view.wrote !== null &&
                     (said !== null || view.replacedBy !== null)

@@ -125,23 +125,124 @@ describe("boardMessage", () => {
     expect(p.on("2026-12-14")).toMatchObject({ isLate: true })
   })
 
-  it("takes another phone's paste as home's, from when it was pasted", () => {
+  it("takes another phone's paste as home's, late by the first file after it, whoever filed it", () => {
     const p = phone()
+    const theirs = (type: "message-read" | "shared" | "arrived"): JobEvent => {
+      if (type === "message-read")
+        return {
+          id: "m",
+          at: "2026-12-12T20:00:00Z",
+          type,
+          outcomeId: ASK,
+          asks: ASKS,
+        }
+      const at = "2026-12-17T20:00:00Z"
+      if (type === "arrived") return { id: "a", at, type, shareId: "s" }
+      return {
+        id: "s",
+        at,
+        type,
+        kind: "decisions",
+        day: "2026-12-17",
+        file: "decisions-2026-12-17.json",
+        through: 9,
+        voice: [],
+      }
+    }
+    // One filed before it says nothing of it.
+    p.clock.now = "2026-12-12T19:00:00.000Z"
+    p.jobs.addOutcome("acme|data analyst|remote", "viewed")
+    p.file()
+    p.jobs.keeping.merged([theirs("message-read")], false, 0)
+    expect(p.on("2026-12-20")).toMatchObject({ isHome: true, isLate: false })
+    p.jobs.keeping.merged([theirs("shared"), theirs("arrived")], false, 0)
+    expect(p.on("2026-12-18")).toMatchObject({ isLate: false })
+    expect(p.on("2026-12-19")).toMatchObject({ isLate: true })
+  })
+
+  it("isn't in a file that was on its way when I pasted it", () => {
+    const p = phone()
+    p.jobs.addOutcome("acme|data analyst|remote", "viewed")
+    const going = p.jobs.keeping.outgoing("decisions")
+    if (!isFile(going)) throw new Error("nothing to file")
+    p.jobs.readMessage(ASK, ASKS)
+    p.jobs.keeping.filed("decisions", going)
+    expect(p.on("2026-12-20")).toMatchObject({ isHome: false })
+    p.file()
+    expect(p.on("2026-12-13")).toMatchObject({ isHome: true })
+  })
+
+  it("goes by when each was recorded, not by the log's order, and by the Pacific day", () => {
+    const p = phone()
+    // 21:00 in Los Angeles on the 12th, and in UTC the 13th.
+    p.clock.now = "2026-12-13T05:00:00.000Z"
+    p.jobs.readMessage(ASK, "Newest")
+    p.file()
+    expect(p.on("2026-12-13")).toMatchObject({ isLate: false })
+    expect(p.on("2026-12-14")).toMatchObject({ isLate: true })
     p.jobs.keeping.merged(
       [
         {
-          id: "theirs",
-          at: "2026-12-12T20:00:00Z",
+          id: "m",
+          at: "2026-12-12T19:00:00Z",
           type: "message-read",
           outcomeId: ASK,
-          asks: ASKS,
+          asks: "Older",
         },
       ],
       false,
       0
     )
-    expect(p.on("2026-12-13")).toMatchObject({ isHome: true, isLate: false })
-    expect(p.on("2026-12-14")).toMatchObject({ isHome: true, isLate: true })
+    expect(p.on("2026-12-13")).toMatchObject({ asks: "Newest" })
+    const q = phone()
+    q.jobs.readMessage(ASK, "Newest")
+    q.jobs.keeping.merged(
+      [
+        {
+          id: "m",
+          at: "2026-12-12T19:00:00Z",
+          type: "message-read",
+          outcomeId: ASK,
+          asks: "Older",
+        },
+      ],
+      false,
+      0
+    )
+    const file = q.jobs.keeping.outgoing("decisions")
+    if (!isFile(file)) throw new Error("no file")
+    expect(JSON.parse(file.json)).toMatchObject({
+      messages: [{ asks: "Newest" }],
+    })
+  })
+
+  it("keeps the digest with its draft till I answer, however many come after", () => {
+    const p = phone()
+    p.jobs.readMessage(ASK, ASKS)
+    const from = lastOf(p.jobs).id
+    p.jobs.keeping.fetched([
+      {
+        ...digest("2026-12-13"),
+        picks: [],
+        replies: [{ outcomeId: ASK, from, draft: "Hi", lacks: [] }],
+      },
+    ])
+    const more = (month: string): void => {
+      for (let d = 1; d <= 28; d += 1)
+        p.jobs.keeping.fetched([
+          {
+            ...digest(`2027-${month}-${String(d).padStart(2, "0")}`),
+            picks: [],
+          },
+        ])
+    }
+    more("01")
+    more("02")
+    expect(p.on("2027-02-28")).toMatchObject({ is: "drafted", draft: "Hi" })
+    p.jobs.answerOutcome(ASK)
+    more("03")
+    const days = p.jobs.getSnapshot().state.digests.map((d) => d.day)
+    expect(days).not.toContain("2026-12-13")
   })
 
   it("counts no file filed before home's whole copy was read, which goes again (JR1)", () => {
@@ -181,6 +282,34 @@ describe("boardMessage", () => {
       },
     ])
     expect(ask()).toEqual(["started", "send-draft"])
+    p.jobs.answerOutcome(ASK, { answer: "later" })
+    expect(ask()).toEqual(["later", "send-draft"])
+  })
+
+  it("says to read it there again when no draft came, or none could be written", () => {
+    const p = phone()
+    p.jobs.readMessage(ASK, ASKS)
+    p.file()
+    const stepOn = (today: string): unknown => {
+      const { state, drafts } = p.jobs.getSnapshot()
+      return asksOf(state, drafts, today)[0].step
+    }
+    expect(stepOn("2026-12-13")).toBe("draft-coming")
+    expect(stepOn("2026-12-14")).toBe("read-on-board")
+    p.jobs.keeping.fetched([
+      {
+        ...digest("2026-12-13"),
+        replies: [
+          {
+            outcomeId: ASK,
+            from: p.jobs.getSnapshot().state.log[1].id,
+            draft: null,
+            lacks: ["A"],
+          },
+        ],
+      },
+    ])
+    expect(stepOn("2026-12-13")).toBe("read-on-board")
   })
 
   it("has the draft of the very paste it answers, and waits again for a newer one", () => {
@@ -221,18 +350,55 @@ describe("boardMessage", () => {
 })
 
 describe("readMessage", () => {
-  it("settles one that asked for nothing as done, and drops what I began of an answer", () => {
+  it("settles one that asked for nothing as done, with my words", () => {
     const p = phone()
     p.jobs.draft(askOwner(ASK), { ...DRAFT, note: "Hm", asks: "" })
     expect(p.jobs.readMessage(ASK, null)).toBe(true)
     expect(p.jobs.getSnapshot().state.log.slice(-2)).toMatchObject([
       { type: "message-read", outcomeId: ASK, asks: null },
-      { type: "answered", outcomeId: ASK, answer: "done" },
+      { type: "answered", outcomeId: ASK, answer: "done", note: "Hm" },
     ])
     expect(p.on("2026-12-12")).toEqual({ is: "unread" })
     expect(
       draftOf(p.jobs.getSnapshot().drafts, askOwner(ASK), "ask")
     ).toBeNull()
+  })
+
+  it("puts a paste I hadn't sent off in the record when I answer, and asks for no draft of it", () => {
+    for (const [answer, isOver] of [
+      [{ answer: "done" }, true],
+      [{ answer: "scheduled" }, true],
+      [{ answer: "later" }, false],
+    ] as const) {
+      const p = phone()
+      p.jobs.draft(askOwner(ASK), { ...DRAFT, asks: ASKS })
+      p.jobs.answerOutcome(ASK, answer)
+      const { state, drafts } = p.jobs.getSnapshot()
+      expect(state.log.slice(1).map((e) => e.type)).toEqual(
+        isOver ? ["message-read", "answered"] : ["answered"]
+      )
+      const typed = draftOf(drafts, askOwner(ASK), "ask")?.asks ?? null
+      expect(typed).toBe(isOver ? null : ASKS)
+    }
+  })
+
+  it("opens a form's draft from before there was a field", () => {
+    const storage = inMemoryStorage()
+    phone(storage).jobs.draft(askOwner(ASK), { ...DRAFT, note: "Hm" })
+    let changed = 0
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i) ?? ""
+      const raw = storage.getItem(key) ?? ""
+      if (!raw.includes('"asks":null')) continue
+      changed += 1
+      storage.setItem(key, raw.replace(/,?"asks":null/, ""))
+    }
+    expect(changed).toBe(1)
+    const { drafts } = phone(storage).jobs.getSnapshot()
+    expect(draftOf(drafts, askOwner(ASK), "ask")).toEqual({
+      ...DRAFT,
+      note: "Hm",
+    })
   })
 
   it("shuts the field once a paste is kept, and keeps the rest of what I began", () => {
@@ -276,6 +442,16 @@ describe("readMessage", () => {
     expect(boardMessage(state, ASK, "2026-12-12")).toMatchObject({ asks: ASKS })
     expect(draftOf(drafts, askOwner(ASK), "ask")?.asks).toBe("And")
   })
+})
+
+it("asks the phone's own home whether it takes one, and sends none where none can say", async () => {
+  for (const says of [true, false]) {
+    const jobs = createJobsRuntime(
+      ports({ homeTakesMessages: () => Promise.resolve(says) })
+    )
+    expect(await jobs.keeping.takesMessages()).toBe(says)
+  }
+  expect(await createJobsRuntime(ports()).keeping.takesMessages()).toBe(false)
 })
 
 describe("askDraftOrNone", () => {

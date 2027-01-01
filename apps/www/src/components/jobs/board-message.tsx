@@ -34,6 +34,7 @@ const Paste = ({
   board,
   typed,
   takes,
+  isOver,
   isAgain,
   onType,
   onRead,
@@ -41,6 +42,7 @@ const Paste = ({
   board: Board
   typed: string
   takes: boolean
+  isOver: boolean
   /** Whether one was pasted before, which shutting the field goes back to. */
   isAgain: boolean
   onType: (asks: string | null) => void
@@ -96,7 +98,7 @@ const Paste = ({
           )}
         </div>
       ) : (
-        <p className="text-sm font-medium">{W.notYet}</p>
+        !isOver && <p className="text-sm font-medium">{W.notYet}</p>
       )}
     </div>
   )
@@ -107,6 +109,8 @@ export const BoardMessageCard = ({
   message,
   typed,
   takes,
+  isOver,
+  isFirst,
   onType,
   onRead,
 }: {
@@ -116,6 +120,10 @@ export const BoardMessageCard = ({
   typed: string | null
   /** Whether home takes what I paste. */
   takes: boolean
+  /** Whether its request waits on me no more: what I typed stays, with no way on from it. */
+  isOver: boolean
+  /** Whether it stands before the way to the board. */
+  isFirst: boolean
   onType: (asks: string | null) => void
   /** Keeps what it asks, or null when it asks for nothing. */
   onRead: (asks: string | null) => void
@@ -128,18 +136,20 @@ export const BoardMessageCard = ({
       board={board}
       typed={typed ?? ""}
       takes={takes}
+      isOver={isOver}
       isAgain={!isUnread}
       onType={onType}
       onRead={onRead}
     />
   )
   const reopen = (words: string, asks: string): JSX.Element | null =>
-    typed === null && takes ? (
+    typed === null && (takes || isOver) ? (
       <Button
         type="button"
         size="sm"
         variant="ghost"
-        className="self-start"
+        // Its room stays when I answer, so nothing moves under the tap.
+        className={cn("self-start", isOver && "invisible")}
         onClick={() => onType(asks)}
       >
         {words}
@@ -149,7 +159,7 @@ export const BoardMessageCard = ({
     <section
       className={cn(
         "flex flex-col gap-2 border-b pb-4",
-        message.is !== "drafted" && "border-t pt-4"
+        !isFirst && "border-t pt-4"
       )}
     >
       <h3 className={sectionHeading}>{heading}</h3>
@@ -166,13 +176,21 @@ export const BoardMessageCard = ({
       return card(
         isHome ? W.asked : W.notHome,
         <>
-          <p className="text-sm">
-            {isLate
-              ? W.late(on, board)
-              : isHome
-                ? W.askedOn(on)
-                : W.notHomeOn(on)}
-          </p>
+          {isLate ? (
+            <p className="text-sm">{W.late(on, board)}</p>
+          ) : (
+            // It goes home while I look: in the room of the longer of the two.
+            <p className="grid text-sm">
+              <span
+                aria-hidden="true"
+                data-fits={W.notHomeOn(on)}
+                className="invisible col-start-1 row-start-1 after:content-[attr(data-fits)]"
+              />
+              <span className="col-start-1 row-start-1">
+                {isHome ? W.askedOn(on) : W.notHomeOn(on)}
+              </span>
+            </p>
+          )}
           <Pasted asks={asks} />
           {reopen(W.again, asks)}
         </>

@@ -14,7 +14,9 @@ import { byRecorded } from "./standing"
 /**
  * The contract epoch from which home keeps a message I read on a job board
  * (paulgsc/server#1887): till this build's own home and the paired one are at
- * least that, nothing offers to paste one and none is sent.
+ * least that, nothing offers to paste one and no such event is sent. What I
+ * pasted still goes in the decisions file, which an older home keeps whole and
+ * the run reads, so its draft comes all the same.
  */
 export const MESSAGE_EPOCH = 67
 
@@ -26,8 +28,8 @@ export type BoardMessage =
   | { readonly is: "unread" }
   /**
    * Pasted `on` a day, and the run hasn't answered. `isHome` is whether home
-   * has the file the run reads it from: till then it is on this phone alone,
-   * and no wait for a draft has begun.
+   * has it: till then it is on this phone alone. It is late by when home had
+   * the file the run reads it from (`filedAt`), never by the paste.
    */
   | {
       readonly is: "asked"
@@ -74,7 +76,7 @@ export function boardMessage(
     is: "asked",
     asks,
     on: pacificDay(new Date(read.at)),
-    isHome: filed !== null,
+    isHome: filed !== null || state.home.received.includes(id),
     isLate:
       filed !== null &&
       today >= addDays(pacificDay(new Date(filed)), LATE_AFTER_DAYS),

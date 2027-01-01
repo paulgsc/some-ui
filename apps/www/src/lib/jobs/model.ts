@@ -61,7 +61,14 @@ import {
 } from "./course"
 import type { NoticeAction, NoticeState } from "./notice"
 import { NO_NOTICE, stepNotice } from "./notice"
-import { DECIDED, decisionOf, isPickStep, openOf, progressOf } from "./standing"
+import {
+  byRecorded,
+  DECIDED,
+  decisionOf,
+  isPickStep,
+  openOf,
+  progressOf,
+} from "./standing"
 import { daysAnswering } from "./suggested-answers"
 import {
   abandonedVoice,
@@ -906,11 +913,27 @@ function fits(state: JobsState, event: Draft, at: string): boolean {
   return taken
 }
 
+/** The messages I read on a board (#4715), by event id, whose request I have given no answer since. */
+function draftsToSend(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
+  const waits = new Map<string, Array<string>>()
+  for (const e of byRecorded(log)) {
+    if (e.type === "message-read")
+      waits.set(e.outcomeId, [...(waits.get(e.outcomeId) ?? []), e.id])
+    else if (
+      e.type === "answered" &&
+      (e.answer === "done" || e.answer === "no-go")
+    )
+      waits.delete(e.outcomeId)
+  }
+  return new Set([...waits.values()].flat())
+}
+
 /**
  * `state`'s digests with `incoming` among them (a day `incoming` repeats is
  * replaced), the ones kept once `DIGESTS_KEPT` has let go of the rest, and
  * when each came to this phone: a day already held keeps its first time.
- * So is one that answers a suggested job still listed (`daysAnswering`).
+ * So is one that answers a suggested job still listed (`daysAnswering`), or
+ * that has the draft of a board's message I haven't answered (`draftsToSend`).
  * The digest Today shows (`shown`) is kept too: an old file opened by hand,
  * whose picks all lapsed, holds no place but is the one being read.
  */
@@ -939,9 +962,11 @@ function takeDigests(
   // A redraft of an open pick stands in for its drafts (`kitOf`).
   const redrafting = (d: Digest): boolean =>
     d.redrafts.some((r) => openKeys.has(`${r.day}/${r.pickId}`))
+  const drafting = draftsToSend(state.log)
   const digests = all.filter(
     (d) =>
       d.day === shown ||
+      (d.replies ?? []).some((r) => drafting.has(r.from)) ||
       recent.has(d.day) ||
       referenced.has(d.day) ||
       holding.has(d.day) ||

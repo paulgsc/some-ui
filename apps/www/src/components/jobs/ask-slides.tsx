@@ -543,7 +543,7 @@ export const ActionSlide = ({
   toBoard = null,
   onOpen,
   message = null,
-  messageIs = "unread",
+  messageAtOpen = "unread",
   children,
 }: {
   view: BriefView
@@ -554,8 +554,8 @@ export const ActionSlide = ({
   onOpen: () => void
   /** What a message on a job board asks, and the draft of an answer (#4715). */
   message?: ReactNode
-  /** Where that stands: a draft comes before the way to send it. */
-  messageIs?: BoardMessage["is"]
+  /** Where that stood as I opened it, so nothing trades places while I look: a draft comes before the way to send it. */
+  messageAtOpen?: BoardMessage["is"]
   /** Where I say what I did. */
   children: ReactNode
 }): JSX.Element => {
@@ -567,25 +567,27 @@ export const ActionSlide = ({
   return (
     <SlideCard slide="action">
       {/* Once I pasted what they ask, whether to go on is settled. */}
-      {brief !== null && suggestion !== undefined && messageIs === "unread" && (
-        <section className="flex flex-col gap-1.5 border-b pb-1">
-          <h3 className={sectionHeading}>{W.suggestion}</h3>
-          <p className="text-sm font-semibold">
-            {BRIEF_WORDS.suggests[suggestion.call]}
-          </p>
-          <ul className="flex flex-col gap-1.5">
-            {suggestion.points.map((point) => (
-              <li key={point.text} className="text-sm leading-snug">
-                {point.text}
-              </li>
-            ))}
-          </ul>
-          <Sources points={suggestion.points} sources={brief.sources} />
-        </section>
-      )}
-      {messageIs === "drafted" && message}
+      {brief !== null &&
+        suggestion !== undefined &&
+        messageAtOpen === "unread" && (
+          <section className="flex flex-col gap-1.5 border-b pb-1">
+            <h3 className={sectionHeading}>{W.suggestion}</h3>
+            <p className="text-sm font-semibold">
+              {BRIEF_WORDS.suggests[suggestion.call]}
+            </p>
+            <ul className="flex flex-col gap-1.5">
+              {suggestion.points.map((point) => (
+                <li key={point.text} className="text-sm leading-snug">
+                  {point.text}
+                </li>
+              ))}
+            </ul>
+            <Sources points={suggestion.points} sources={brief.sources} />
+          </section>
+        )}
+      {messageAtOpen === "drafted" && message}
       <DoIt view={view} opened={opened} toBoard={toBoard} onOpen={onOpen} />
-      {messageIs !== "drafted" && message}
+      {messageAtOpen !== "drafted" && message}
       {children}
     </SlideCard>
   )
