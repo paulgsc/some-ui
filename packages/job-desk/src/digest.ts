@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { ReplySchema } from "./message-read"
 import { ADJACENT_FAMILIES, MAX_SET_ASIDE, TRACKS } from "./policy"
 import {
   CommitSchema,
@@ -262,6 +263,11 @@ const DigestFields = z.object({
       })
     )
     .default([]),
+  /**
+   * The answers drafted to messages I pasted (ROUTINE.md §2; `./message-read`),
+   * each shown on its request's card. Absent when there is none.
+   */
+  replies: z.array(ReplySchema).optional(),
   /** The Drive files this run read: decisions and scouts, by name. */
   read: z.array(text),
   /** The voice notes this run is done with, by file name (ROUTINE.md §2, "Home's transcripts"). */

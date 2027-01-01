@@ -8,6 +8,7 @@ import {
   FORBIDDEN_TERMS,
   MAX_ANSWER_WORDS,
   MAX_COVER_LETTER_WORDS,
+  MAX_REPLY_WORDS,
   MAX_OPEN_PICKS,
   MAX_POSTING_AGE_DAYS,
   PATCH_PRS_PER_RUN,
@@ -78,6 +79,23 @@ function wordCount(draft: string): number {
   return draft.split(/\s+/).filter(Boolean).length
 }
 
+/** One draft: within its cap, claiming nothing ruled out, with no contact detail. */
+function textFindings(
+  path: string,
+  draft: string,
+  cap: number,
+  dontClaim: ReadonlyArray<string>
+): ReadonlyArray<Finding> {
+  const words = wordCount(draft)
+  return [
+    words > cap
+      ? { path, message: `${words} words; the most is ${cap}` }
+      : null,
+    claimFinding(path, draft, dontClaim),
+    contactFinding(path, draft),
+  ].filter((found) => found !== null)
+}
+
 /** What a run drafts for a form: a pick's kit, or an earlier pick's redraft. */
 type Drafts = {
   coverLetter: string | null
@@ -119,18 +137,8 @@ function draftFindings(
   if (drafts.compensation)
     texts.push(["compensation.why", drafts.compensation.why, MAX_ANSWER_WORDS])
 
-  for (const [path, draft, cap] of texts) {
-    const words = wordCount(draft)
-    if (words > cap)
-      found.push({
-        path: `${at}.${path}`,
-        message: `${words} words; the most is ${cap}`,
-      })
-    const claim = claimFinding(`${at}.${path}`, draft, dontClaim)
-    if (claim) found.push(claim)
-    const contact = contactFinding(`${at}.${path}`, draft)
-    if (contact) found.push(contact)
-  }
+  for (const [path, draft, cap] of texts)
+    found.push(...textFindings(`${at}.${path}`, draft, cap, dontClaim))
   if (drafts.compensation) {
     const contact = contactFinding(
       `${at}.compensation.ask`,
@@ -198,10 +206,67 @@ function redraftFindings(digest: Digest): ReadonlyArray<Finding> {
 }
 
 /**
+ * What a pasted message may have put in an answer to it: a link, an email, a
+ * postbox, or a number long enough to be a phone's or an account's, however
+ * it is written.
+ */
+const ECHOED =
+  /https?:|www\.|\S@\S|\bp\.?\s*o\.?\s*box\b|\+?\d(?:[ \t().-]*\d){8,}/i
+
+/** A year or a day, which an answer may list: no part of a phone number. */
+const YEAR_OR_DAY = /\b(?:19|20)\d{2}(?:-\d{2}){0,2}\b/g
+
+const echoFindings = (path: string, text: string): ReadonlyArray<Finding> =>
+  ECHOED.test(text.replace(YEAR_OR_DAY, "day"))
+    ? [
+        {
+          path,
+          message:
+            "a link, an email or a run of nine digits or more is mine to add",
+        },
+      ]
+    : []
+
+/**
+ * Each drafted answer to a message I pasted: one a request, a draft or what
+ * it lacks, short, and held to a kit's rules on claims and contact details.
+ */
+function replyFindings(digest: Digest): ReadonlyArray<Finding> {
+  const seen = new Set<string>()
+  return (digest.replies ?? []).flatMap((reply, i): ReadonlyArray<Finding> => {
+    const at = `replies.${i}`
+    const isAgain = seen.has(reply.outcomeId)
+    seen.add(reply.outcomeId)
+    const again = { path: at, message: `${reply.outcomeId} is answered twice` }
+    const empty = {
+      path: at,
+      message: "with no draft it says what it lacks",
+    }
+    return [
+      ...(isAgain ? [again] : []),
+      ...(reply.draft === null
+        ? reply.lacks.length === 0
+          ? [empty]
+          : []
+        : [
+            ...textFindings(`${at}.draft`, reply.draft, MAX_REPLY_WORDS, []),
+            ...echoFindings(`${at}.draft`, reply.draft),
+          ]),
+      ...reply.lacks.flatMap((line, n) =>
+        [contactFinding(`${at}.lacks.${n}`, line)]
+          .filter((found) => found !== null)
+          .concat(echoFindings(`${at}.lacks.${n}`, line))
+      ),
+    ]
+  })
+}
+
+/**
  * What the schema cannot say about a digest: the policy's limits, the
  * queue's room, one fingerprint per posting, an undated pick only from a
  * scout, no fit that claims what the evidence or the same pick rules out,
- * each kit's drafts (`kitFindings`) and each redraft (`redraftFindings`). An
+ * each kit's drafts (`kitFindings`), each redraft (`redraftFindings`) and each
+ * answer to a message (`replyFindings`). An
  * empty list is what a run uploads.
  */
 export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
@@ -495,6 +560,6 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
     }
   })
 
-  found.push(...redraftFindings(digest))
+  found.push(...redraftFindings(digest), ...replyFindings(digest))
   return found
 }
