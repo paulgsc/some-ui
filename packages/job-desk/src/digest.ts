@@ -133,6 +133,28 @@ const KitSchema = z
 
 export type Kit = z.infer<typeof KitSchema>
 
+/**
+ * What became of a job a board suggested by email (#4721), whose answer is
+ * under its own id, `mail-…`:
+ *
+ * - `picked`: it is one of this digest's picks;
+ * - `waits`: good, with no free place, so the next run tries it again;
+ * - `poor`: read whole, and scored under the cutoff or set aside by a rule;
+ * - `unread`: no page an agent may read was surely it, which says nothing of
+ *   the job;
+ * - `closed`: its employer's page says it has ended;
+ * - `had`: I had picked or applied to it already, or another of the day's was
+ *   read on the same posting.
+ */
+export const SUGGESTION_ENDS = [
+  "picked",
+  "waits",
+  "poor",
+  "unread",
+  "closed",
+  "had",
+] as const
+
 const PickSchema = z
   .object({
     id: IdSchema,
@@ -206,6 +228,26 @@ const DigestFields = z.object({
             variant: BuiltVariantSchema,
             template: z.enum(SUBMISSION_TEMPLATES),
           }),
+        })
+        .nullable()
+        .default(null),
+      /** Only of a job a board suggested. Digests before them had none. */
+      suggested: z
+        .object({
+          end: z.enum(SUGGESTION_ENDS),
+          /**
+           * The page it was read on, and whether that is another site's copy,
+           * the employer's own page not found. `isPlaceUnsure` when the run
+           * read it whole and it doesn't say that it is where the email said,
+           * or may be worked from the US. Null when none was read.
+           */
+          read: z
+            .object({
+              link: HttpsUrlSchema,
+              isCopy: z.boolean(),
+              isPlaceUnsure: z.boolean(),
+            })
+            .nullable(),
         })
         .nullable()
         .default(null),

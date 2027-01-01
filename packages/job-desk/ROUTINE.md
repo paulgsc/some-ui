@@ -259,6 +259,9 @@ and nothing below is downloaded or compared to work it out:
   `fingerprint`, `title`, `company` and `applyUrl`), `lapsed` and `free`.
   Files that don't read as their schema are in `skipped`: name them in the
   summary.
+- **The jobs boards suggested** to me by email (#4721) are its `suggestions`:
+  each one no digest has settled, for 30 days from its email. §3 says how to
+  work through them. An index without the key has none.
 - **Never picked again** is its `picked`: every posting a digest picked or a
   decisions file names, by fingerprint.
 
@@ -268,7 +271,8 @@ one, as below; while it is on its way back, Drive's copy in `Brief/` stands
 in, if this session has Drive).
 
 **Otherwise**, work it out as follows, from the mailbox, and from Drive only
-for what the mailbox's live files don't give it.
+for what the mailbox's live files don't give it. The jobs boards suggested wait
+for a day it stands: answer none, and say so in the summary.
 
 Every digest lists in `read` the Decisions and Scout files it took in. Read
 every digest and collect those names; the decisions and scouts files that no
@@ -530,11 +534,12 @@ lapses and frees its slot, so the queue never turns into a backlog to clear.
    than `PICKS_PER_DAY`. The checker holds the digest to this, and to
    recording its queue at all.
 5. When a track has no free slot, run none of its queries in §3. When
-   neither has one, or §2 says the run picks nothing, search nothing: the
-   digest has no picks and an empty `setAside`, and `seen` counts only the
-   scouts it read. Either way, still take in what step 2 found, still answer
-   every new scout (§3 to §5; with no slot a scout becomes no pick, so it is
-   scored and gets a `review`), and still write the digest, so the phone
+   neither has one, or §2 says the run picks nothing, search for nothing but
+   the jobs boards suggested (§3): the digest has no picks and an empty
+   `setAside`, and `seen` counts only the scouts and suggested jobs it read.
+   Either way, still take in what step 2 found, still answer
+   every new scout, and each suggested job §3 gives an `end` (§3 to §5; with no
+   slot neither becomes a pick, so one scored gets a `review`), and still write the digest, so the phone
    shows the queue is full.
 
 ## 3. Search
@@ -653,6 +658,86 @@ scout's pick may be undated; every source above dates its postings, and the
 checker holds that. With neither a match nor the text, its verdict is
 `not-found` and it goes no further.
 
+**Jobs a board suggested.** Boards email me jobs, each only a title, a company
+and a place. The ones to work through come from home's index (§2); the emails
+are the mail check's, never this run's. Each is a candidate like a scout, on the
+track and family its posting fits.
+
+1. In a scratch folder put the index as `index.json`, and in `outcome/` each
+   live `applied-…` item of the mailbox's `outcome` folder, listed and fetched
+   as §2 does a decisions file (an empty folder when there is none). Then, from
+   the repo root:
+
+   ```sh
+   pnpm --silent --filter @some-ui/job-desk suggestions --day <today> <scratch>
+   ```
+
+   `had` are those I had picked or applied to already: answer each `had`.
+   `later` wait for another day: answer none, and say how many in the summary.
+
+2. Save `read` as `<scratch>/suggested.json`, and run
+
+   ```sh
+   pnpm --silent --filter @some-ui/job-desk suggested <scratch>/suggested.json
+   ```
+
+   It prints a line for each, with the web searches to do. Run each once: one
+   with `hosts` limited to those, the other to none. Add to that job in the file,
+   as `links`, every result that may be its posting, at most 8, the likeliest
+   first. Judge by the address and the result's words alone, and open none
+   yourself. Never add a link to Indeed or LinkedIn. One whose searches ran and
+   gave no such result gets `[]`. One with a search that failed is taken out of
+   the file and left unanswered, so the next run tries it again: count it in the
+   summary.
+
+3. Run the same command again. Each line's `kind` is what came of it; never
+   overrule one, or look for a job in another way:
+
+   - **`read`:** when `place` is `unsure`, settle that first (below). Then score
+     `posting` by §4 and §5 as a scout's. `link` and whether
+     `from` is `copy` are its answer's `read`. One whose posting is in no place
+     of `LOCATIONS` is set aside by that rule (`outside LOCATIONS`), and one on
+     neither track by `no track of mine`. One §4 finds already decided, or that an `outcome` file
+     says I applied to (its company and title), is answered `had`, with `read`
+     `null`. So is one read on the posting of another suggested job of today's
+     that became a pick; when that one didn't, leave this one unanswered. When
+     an `outcome` file is to its company with the title
+     `Not stated`, its `note` says I may have applied already.
+   - **`closed`:** answer it `closed`.
+   - **`unreadable`:** with `why` `no-answer`, a site was down: leave it
+     unanswered, so the next run tries it again, and count it in the summary.
+     With any other, answer it `unread`. That says nothing of the job: never
+     call it poor. Its `note` starts with why, from its `tried`, in one of these:
+     `No link found`, `Another title or company`, `Company written another way` (when its
+     `tried` says so of the company and nothing of the title), `A site refused`, `Only a part of it`, `Elsewhere`, `No place given`, `Several fit`, `Ended`, `Other`. These are counted later, to
+     tell what to build next. A link taken out (below) counts as `Elsewhere` or `No
+     place given`, by why it was.
+
+**An `unsure` place** is settled from the posting itself, before anything is
+scored or written. Read `posting.places`, every place and limit its page gives in
+its own words, and its title and description, for one question: may I work it
+from California, remotely or at one of `LOCATIONS`? Its `note` says in a few
+words what the page says of where.
+
+- **Yes:** go on with the place its page gives, though the email named another.
+- **No,** it is elsewhere, or only for people elsewhere, other states among them:
+  - when the email named that same place, it is the job, and §4 sets it aside as
+    `outside LOCATIONS`;
+  - otherwise it may be another opening. Take its link out of that job's `links`,
+    run the command again for that job, and go by the new answer, whatever it is.
+    With no link left it comes to `unread`.
+- **It doesn't say:** it gives no place and no limit at all. One that gives any,
+  whatever it is, has said, and never falls back on the email. When the email's
+  place is one of `LOCATIONS`, go on, with that as the posting's `location`, and
+  put `isPlaceUnsure` `true` in its answer's `read`, so my card says so. Its
+  `note` says that the page doesn't say where. That place goes nowhere else: no
+  letter, answer or other draft names it, says that the job is remote or near me,
+  or says that I would move. When the email's place is none of them, or
+  `Not stated`, take its link out and run the command again, as above.
+
+Nothing here is ever sent to an employer. A good one becomes a pick, ready for
+me to send.
+
 ## 4. Set aside
 
 Set a posting aside, with a one-line `why`, when:
@@ -662,7 +747,8 @@ Set a posting aside, with a one-line `why`, when:
   take customer-facing or phone roles. Solutions work qualifies only when it
   is integration or internal-tools building with no quota and no calls;
 - it was posted more than `MAX_POSTING_AGE_DAYS` days ago. An undated scout
-  (§3) can't be aged, so this rule passes it by;
+  (§3) can't be aged, so this rule passes it by, and so it does a job a board
+  suggested, whose age counts from its email;
 - it is part-time, an internship, fixed-term, temporary, a contract
   (Lever's "Full Time Contractor" too), gig work, or a staffing program with
   relocation or repayment terms. The posting's `jobType` says which, and
@@ -676,8 +762,8 @@ Set a posting aside, with a one-line `why`, when:
 A scout a rule sets aside isn't listed in `setAside`: its verdict is
 `disagree`, its `rule` names the rule in a few words, its note says how the
 posting met it, and it has no `review`. For a posting already decided, the
-`rule` is "already decided" and the note names the digest day and pick id
-(or the decisions file) that decided it.
+`rule` is "already decided" ("already yours" for a suggested job, §8) and the
+note names the digest day and pick id (or the decisions file) that decided it.
 
 List at most `MAX_SET_ASIDE` (40) set-aside postings, those closest to being picked first.
 
@@ -710,6 +796,8 @@ included, to `<scratch>/facts.json`:
 - `requiredYears` is the least years the posting requires (3 for "3–5
   years"), or `null` when it names none;
 - `postedOn` is its posted day, or `null` for an undated scout (§3);
+- `suggestedOn`, only for a job a board suggested, is the day of its email
+  (`on`): its age counts from there;
 - `location` is the `LOCATIONS` entry it matched (§3, step 4), or `null` for a
   scout with no place;
 - `csDegreeRequired` is `true` only when a computer-science degree is required
@@ -730,6 +818,10 @@ Rank each track's candidates by fit × odds and take up to the track's free
 slots (§2, "The queue"), never more than `PICKS_PER_DAY`. On
 the adjacent track, when two scores are within 0.05, prefer a family not yet
 picked today. Fewer picks than the limit is fine; a weak pick is not.
+
+Jobs boards suggested come first: one whose fit is `SCOUT_AGREE_FIT` or more
+takes a free slot of its track before any other candidate, the best fit × odds
+first. One that finds none waits for the next run.
 
 A scout that makes the cut becomes a pick, and its verdict is `agree`; its
 `pickId` is the id that pick gets (§8, step 1). Any other scout still scored is answered in full, since I chose
@@ -859,9 +951,14 @@ the posting:
   for prose (not a preferred name or a pronunciation). Read the questions there only, not
   their labels in the page as well.
 - **A Hacker News post** has no form: leave the questions, the cover letter
-  and the pay expectation out.
+  and the pay expectation out. So has, for you, a suggested job's page on any
+  other host (§3): open nothing there to look for its form.
 
-A form that can't be read leaves them out too; say so in the summary. Then:
+A form that can't be read leaves them out too; say so in the summary. But a
+pick from a job a board suggested always gets a cover letter, its form read or
+not. When its posting asks me to apply by email, that letter is the email's
+text, and `answers` has a row `Apply by email to` with the address the posting
+gives. Then:
 
 - **Fields:** email, GitHub and portfolio from the identity block of
   `packages/ui/resume/src/data/resume.typ`, and location from `personal.typ`.
@@ -900,7 +997,23 @@ shorter limit, first person, the gaps) is yours to hold.
    digest. Never change one a PR already names.
 2. Answer every scout read in step 2 in `scouts`, with the verdict, note, `rule`
    and `review` §3 to §5 gave it, and a scout that became a pick its
-   `pickId` from step 1.
+   `pickId` from step 1. Answer there too, under its own id, each suggested job
+   §3 gave an `end`, and none it left unanswered, with `suggested`, its `end` and the page it was `read` on
+   (`{"link","isCopy","isPlaceUnsure"}`, both `false` unless §3 says so, else `null`):
+
+   | `end`    | verdict     | and                                           |
+   | -------- | ----------- | --------------------------------------------- |
+   | `picked` | `agree`     | its `pickId`                                  |
+   | `waits`  | `agree`     | its `review`, no `pickId`                     |
+   | `poor`   | `disagree`  | its `review`, or the `rule` that set it aside |
+   | `unread` | `not-found` | `read` `null`                                 |
+   | `closed` | `disagree`  | `rule` "no longer open", `read` `null`        |
+   | `had`    | `disagree`  | `rule` "already yours", `read` `null`         |
+
+   Its pick's `postedOn` is the posting's own day, however old, or `null` when
+   the page doesn't say one. When `isCopy`, its `note` says that it was read on
+   another site and the company's own page wasn't found.
+
 3. `read` names every Decisions and Scout file this run took in, from the
    mailbox or Drive, and `notesDone` every voice note §2 ("Home's transcripts")
    counts done, by its file name. `redrafts` holds each redraft §2 wrote.
@@ -1003,7 +1116,7 @@ so it is written even when nothing else was. The shape is `JobsRunSchema` in
   it failed at.
 - `found` is what the run read: `postings` is the digest's `seen` (0 when it
   searched nothing), `scouts` and `decisions` the new Scout and Decisions
-  files it took in (§2).
+  files it took in (§2). A suggested job counts in `seen` once it was read.
 - `added` is today's digest once the mailbox took it, with a `title` saying in a
   few words what it holds ("2 picks from 7 postings", "No picks: your places
   were full"); empty when the run stopped or the mailbox didn't take it.
@@ -1048,7 +1161,9 @@ closed, each pick that lapsed, and each track's free slots); each pick with its 
 résumé; the PR this run opened, or why it opened none; how many postings
 were set aside, by reason; what each new decisions file and voice note said (no rejection: §2);
 each redraft, by its pick, or why a fit note got none; each
-scout's verdict; the calibration note, once there are enough outcomes; the
+scout's verdict; of the jobs boards suggested, how many came to each `end`, always
+with how many couldn't be read and why, so none good never looks like none
+suggested, how many wait for a site to answer and how many for a later day; the calibration note, once there are enough outcomes; the
 mailbox (whether the digest was added, was already there or was refused, and
 why; the files taken in from it; or that it was skipped, and why); Drive
 (whether this session had it, whether the digest's copy went up, each file

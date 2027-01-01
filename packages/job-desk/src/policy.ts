@@ -92,6 +92,12 @@ export const FORBIDDEN_TERMS: ReadonlyArray<string> = [
 export const MAX_POSTING_AGE_DAYS = 30
 
 /**
+ * The most jobs boards suggested that one run looks for, each in its turn: one
+ * takes two web searches, and the rest wait for the next day (#4721).
+ */
+export const MAX_SUGGESTIONS_PER_RUN = 10
+
+/**
  * The chance of a reply before any outcome says otherwise (ROUTINE.md §5):
  * where it starts, what moves it and by how much, and its bounds. `oddsOf`
  * works it out.

@@ -1,0 +1,22 @@
+{
+  "id": "C3189",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/ROUTINE.md",
+    "some-ui:packages/job-desk/src/odds.ts",
+    "some-ui:packages/job-desk/src/findings.ts",
+    "server:apps/servers/file_host/src/mailbox/index/suggestions.rs"
+  ],
+  "chose": "A job a board suggested ages from the day of its email, not from the day its posting went up: it is tried for 30 days from then, and its odds count that age. The pick shows the posting's own day, however old.",
+  "options": [
+    "age from the email's day, with the posting's day shown",
+    "age from the posting's day, as any other posting",
+    "no age at all"
+  ],
+  "gray": "Every other posting older than 30 days is set aside as stale. But the board suggests one that is still open, and of the real ones tried, one was first posted some six months before its email and another about fifty days before: by the posting's day both good finds would be dropped. An old posting still open may also be a standing advert nobody answers, which is why its day is shown.",
+  "undo": "Drop suggestedOn from the facts in ROUTINE.md section 5 and the exemption in digestFindings; home's list can stay as it is.",
+  "refs": [
+    "#4721"
+  ]
+}

@@ -413,6 +413,7 @@ describe("digestFindings", () => {
       pickId: "nor-0b77",
       rule: null,
       review: null,
+      suggested: null,
     })
     expect(messages(digest)).toEqual([
       "scouts.2.pickId: a scout the run did not agree with became no pick",
@@ -467,11 +468,13 @@ describe("digestFindings", () => {
       gaps: [{ kind: "learnable" as const, text: "Go" }],
       sends: { variant: "qa" as const, template: "classic" as const },
     })
+    let n = 0
     const scout = (
       verdict: "agree" | "disagree" | "not-found",
       more: { pickId?: string; rule?: string; fit?: number }
     ): Digest["scouts"][number] => ({
-      scoutId: `sc-${digest.scouts.length}`,
+      scoutId: `sc-${String((n += 1))}`,
+      suggested: null,
       verdict,
       note: "Why.",
       pickId: more.pickId ?? null,
@@ -526,6 +529,7 @@ describe("digestFindings", () => {
       pickId: "nope-123",
       rule: null,
       review: null,
+      suggested: null,
     })
     expect(messages(digest)).toEqual(["scouts.2.pickId: no pick nope-123"])
   })
