@@ -295,7 +295,7 @@
             },
             {
               "class": "structural",
-              "says": "Every folder says when its files leave, or the mailbox does not compile (STAYS); spoken's go once every run they are for has read them, which home doesn't ask for yet.",
+              "says": "Every folder says when its files leave, or the mailbox does not compile (STAYS); spoken's go once every run they are for has read them, and home takes each within a pass of the mailbox's ring, or a day.",
               "ref": "some-ui:apps/mailbox/src/stays.ts"
             },
             {
@@ -7239,6 +7239,18 @@
       "store": "server:voice_note_about",
       "class": "record",
       "growth": "Per time the owner says what a note said with Speak is about, the screen or the app (#4724; paulgsc/server invariant 23): one tiny row (the note's id, this or app, when they said so, when home recorded it), append-only, the one said last standing; a tap each, so a few per note at most.",
+      "family": "voice-heard"
+    },
+    {
+      "store": "server:mailbox_spoken",
+      "class": "derived",
+      "growth": "Per file home makes of a note said with Speak for the mailbox (#4724): (note, the file's number, the owner's word it tells, whether it holds the note's words, when); tiny rows: one per transcript filed, one per word said of it since, and one each time its words are taken back; append-only.",
+      "family": "voice-heard"
+    },
+    {
+      "store": "server:spoken_sent_from",
+      "class": "record",
+      "growth": "bounded: one row for good, when home began to send notes said with Speak to the routines (#4724), written by its migration.",
       "family": "voice-heard"
     },
     {
