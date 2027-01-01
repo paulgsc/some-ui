@@ -152,7 +152,7 @@ const Reconcile = ({
 }): JSX.Element => {
   const { sheet, deleting } = useDeleting()
   // A soundbite deleted here lets its copy go through their store, which
-  // the soundbites' own page may not have handed in yet (HEARD4).
+  // the app's start hands in (`_apk/-phone-stores.ts`), and this does too (HEARD4).
   useEffect(() => {
     keepSoundbites(phoneSoundbiteKeeping())
   }, [])

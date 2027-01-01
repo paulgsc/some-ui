@@ -11,9 +11,8 @@
          dependency's merged manifest. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- The soundbites page (www routes/_dashboard/_apk/soundbites.tsx,
-         @some-ui/soundbites): saying out loud why a session did not happen.
-         The page asks the WebView for the microphone (getUserMedia), and
+    <!-- Speak (www src/lib/speak), the last tab of the bottom menu: a note
+         said about what is on the screen. The page asks the WebView for the microphone (getUserMedia), and
          Capacitor's BridgeWebChromeClient turns that into a request for both
          of these, which Android grants only if the manifest declares them.
          RECORD_AUDIO is the runtime prompt the person sees, the first time

@@ -9,8 +9,8 @@ import { cn } from "../../../lib/utils"
 import { TalkGlyph } from "../../icons/tool-glyphs"
 
 /**
- * The take button's sizes: `large` is the page's one control (Soundbites'
- * round button), `compact` sits in a card or a line among others.
+ * The take button's sizes: `large` is the page's one control, a
+ * round button, `compact` sits in a card or a line among others.
  */
 const takeButtonVariants = cva(
   [
@@ -78,9 +78,8 @@ function toneOf(view: TakeButtonView): "rest" | "live" | "quiet" {
 
 /**
  * The take pattern's button: tap to start, tap to stop (D1).
- * While it records it shows the time against the cap (or the time left,
- * under the options' `clock: "left"`), breathes with the input's level, and
- * warns when the time is nearly up; while the microphone
+ * While it records it shows the time against the cap, breathes with the
+ * input's level, and warns when the time is nearly up; while the microphone
  * opens it can still be tapped, which lets the take go. Its words are the
  * pattern's (`TAKE_WORDS`) unless a page gives its own; it renders `view`
  * and forwards taps, nothing else.
@@ -163,15 +162,12 @@ export const TakeButton = ({
             aria-hidden="true"
           />
           <span className="text-sm font-semibold tabular-nums">
-            {recording.clock === "left"
-              ? words.left(recording.capMs - recording.elapsedMs)
-              : words.elapsed(recording.elapsedMs, recording.capMs)}
+            {words.elapsed(recording.elapsedMs, recording.capMs)}
           </span>
           {own !== undefined && (
             <span className="text-sm font-bold">{own.button.recording}</span>
           )}
-          {/* A countdown already says how little is left. */}
-          {recording.nearlyUp && recording.clock === "elapsed" && (
+          {recording.nearlyUp && (
             <span className="text-xs font-medium">
               {words.nearlyUp(recording.capMs - recording.elapsedMs)}
             </span>

@@ -23,7 +23,6 @@ import type {
   Soundbite,
   TimeEvent,
 } from "@some-ui/soundbites"
-import type { HomeHolds } from "@some-ui/voice-capture"
 import { act, renderHook } from "@testing-library/react"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
@@ -72,8 +71,6 @@ const fakes = vi.hoisted(
     lens: Array<unknown>
     lensHeard: Set<() => void>
     readAloudHeard: Set<() => void>
-    /** Each reading of what home holds the soundbites' page was handed. */
-    bitesHeld: Array<() => (id: string) => HomeHolds>
     /** The voice notes home holds, as the voice lane last heard. */
     voiceHeld: Array<string>
     /** Read aloud's record, and how often it was read. */
@@ -97,7 +94,6 @@ const fakes = vi.hoisted(
     korean: [],
     koreanReads: 0,
     shelf: {},
-    bitesHeld: [],
     voiceHeld: [],
     finished: [],
     logOpened: 0,
@@ -353,10 +349,6 @@ beforeAll(async () => {
         return Promise.resolve()
       },
     },
-    atHome: (next): void => {
-      fakes.bitesHeld.push(next)
-    },
-    keptWhere: (): void => undefined,
     audioFrom: () => undefined,
   })
   homeLink()
@@ -558,7 +550,6 @@ describe("Practice's lane, for HF5's records", () => {
       useSyncExternalStore(port.subscribe, port.getSnapshot)
     )
     expect(shown.result.current.noNoteRoom).toBe("untilHome")
-    const toldBefore = fakes.bitesHeld.length
 
     const puts: Array<string> = []
     const send: HomeCall = (method, path, body) => {
@@ -593,13 +584,7 @@ describe("Practice's lane, for HF5's records", () => {
       noted = note()
     })
     expect(noted).toBe(true)
-
-    // The soundbites' page was told again: home holds b1's audio and record.
-    expect(fakes.bitesHeld.length).toBe(toldBefore + 1)
-    const held = fakes.bitesHeld.at(-1)
-    expect(held?.()("b1")).toBe("held")
     fakes.voiceHeld = []
-    expect(held?.()("b1")).toBe("notHeld")
     shown.unmount()
   })
 

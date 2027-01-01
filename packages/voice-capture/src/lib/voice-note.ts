@@ -8,7 +8,7 @@
  * - **One take at a time.** A second "start" while one is under way changes
  *   nothing.
  * - **What was said is kept.** Closing the sheet or leaving the session
- *   mid-take finishes it and keeps it, as the soundbites page does.
+ *   mid-take finishes it and keeps it.
  * - **A microphone that opens too late is let go.** If the person left while
  *   it was opening, its arrival is discarded, never recorded.
  *

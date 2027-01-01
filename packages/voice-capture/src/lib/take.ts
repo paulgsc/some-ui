@@ -1,6 +1,6 @@
 /**
  * One take, opening the microphone to a kept recording, as pure rules any
- * machine embeds (the soundbites page's, a voice reflection's): which phase
+ * machine embeds (the take kit's, a voice reflection's): which phase
  * it is in, what each signal from the microphone and the clock does to it,
  * and when it ends and how. The embedding machine keeps everything else (what
  * a take is for, where it is kept, whether the page is on screen) and runs

@@ -116,7 +116,8 @@ const REFLECTION_IMPORTERS = [
   // route draws them on the desktop, and its reflections read here; it sends
   // nothing.
   "src/components/sessions/phone-study-list.tsx",
-  "src/routes/_dashboard/_apk/soundbites.tsx",
+  // The study export's button (LA24): it opens `lib/agent-export`'s share.
+  "src/components/settings/device-share-with-agent.tsx",
 ]
 const TESTS = ["src/**/__tests__/**", "src/**/*.test.{ts,tsx}"]
 

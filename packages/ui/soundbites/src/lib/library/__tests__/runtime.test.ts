@@ -363,6 +363,8 @@ describe("the phone's takes of every kind reaching home", () => {
           }
         },
         getSnapshot: () => snapshot,
+        couldNotRead: () => false,
+        readAgain: () => undefined,
         placeOf: () => ({ at: "home", since: null }),
       },
     })

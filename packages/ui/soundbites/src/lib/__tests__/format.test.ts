@@ -1,22 +1,5 @@
-import { describeContext, formatWhen } from "@soundbites/lib/format"
+import { describeContext } from "@soundbites/lib/format"
 import { describe, expect, it } from "vitest"
-
-describe("formatWhen", () => {
-  const now = new Date(2026, 9, 1, 21, 30)
-
-  it("names today and yesterday, then the weekday, then the date", () => {
-    expect(formatWhen(new Date(2026, 9, 1, 9, 5).toISOString(), now)).toMatch(
-      /^Today /
-    )
-    expect(formatWhen(new Date(2026, 8, 30, 23).toISOString(), now)).toMatch(
-      /^Yesterday /
-    )
-    expect(formatWhen(new Date(2026, 8, 27, 8).toISOString(), now)).not.toMatch(
-      /^(Today|Yesterday) /
-    )
-    expect(formatWhen(new Date(2026, 8, 1, 8).toISOString(), now)).toMatch(/,/)
-  })
-})
 
 describe("describeContext", () => {
   const recordedAt = "2026-10-04T12:00:00.000Z"

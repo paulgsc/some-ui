@@ -70,12 +70,12 @@ describe("reportNotKept (#2122)", () => {
     onNotKept(told)
     addFailureSink(({ error }) => causes.push(error.cause))
     reportNotKept("choice")
-    reportNotKept("take:soundbites", "full")
-    reportNotKept("take:soundbites", "failed")
+    reportNotKept("take:speak", "full")
+    reportNotKept("take:speak", "failed")
     expect(told.mock.calls).toEqual([
       ["choice", "refused"],
-      ["take:soundbites", "full"],
-      ["take:soundbites", "failed"],
+      ["take:speak", "full"],
+      ["take:speak", "failed"],
     ])
     expect(causes.map(String)).toEqual([
       "Error: storage refused the write",

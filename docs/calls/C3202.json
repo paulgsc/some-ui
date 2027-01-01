@@ -1,0 +1,21 @@
+{
+  "id": "C3202",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/soundbites/src/lib/store.ts",
+    "some-ui:apps/www/src/lib/soundbite-keeping/index.ts"
+  ],
+  "chose": "The recordings the Bites page left on a phone, six at most, stay in the store they are in until home has each, with what was noted beside it. Takes lists and plays them. That store takes no new one, and goes in a change of its own once home holds them all.",
+  "options": [
+    "leave them where they are (chosen)",
+    "copy them into the new notes' store, read each back, then delete the old; not chosen: it is the one step that could lose a recording, and what was noted beside each would need moving too"
+  ],
+  "gray": "The page goes, and nothing said what becomes of what it had kept.",
+  "undo": "Record a call that moves this one, and move them as the app starts.",
+  "refs": [
+    "#4724",
+    "#4548",
+    "#4750"
+  ]
+}

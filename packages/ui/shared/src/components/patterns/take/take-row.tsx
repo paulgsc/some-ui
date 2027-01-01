@@ -27,8 +27,8 @@ export type TakeRowProps = {
   children?: ReactNode
   /**
    * The screen's own action on this take, beside Redo and Let it go: the
-   * pattern's named slot for an extra a screen keeps (Soundbites' "Replace
-   * this one next", Studio's word fixing, ST24 #2322).
+   * pattern's named slot for an extra a screen keeps (Studio's word
+   * fixing, ST24 #2322).
    */
   extra?: ReactNode
   className?: string

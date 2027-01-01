@@ -164,7 +164,6 @@ describe("recordTake", () => {
       capMs: 60_000,
       level: 0.4,
       nearlyUp: true,
-      clock: "elapsed",
     })
   })
 })

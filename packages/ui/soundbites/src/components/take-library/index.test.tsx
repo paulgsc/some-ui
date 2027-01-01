@@ -32,7 +32,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 const W = LIBRARY_WORDS
@@ -395,7 +395,7 @@ describe("Takes on home (ST32)", () => {
       )
       const { unmount } = render(library("soundbite"))
       await settle()
-      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(2)
+      expect(screen.getAllByText(/^Said on its own · /)).toHaveLength(2)
       act(() => {
         notes = new Map([
           [
@@ -417,7 +417,7 @@ describe("Takes on home (ST32)", () => {
           /^From a reminder · 3 days since a session · 2 open · /
         )
       ).toBeInTheDocument()
-      expect(screen.getAllByText(/^Recorded on Soundbites · /)).toHaveLength(1)
+      expect(screen.getAllByText(/^Said on its own · /)).toHaveLength(1)
       unmount()
       // Asked for only where soundbites are listed.
       render(library("scene"))
@@ -880,6 +880,8 @@ describe("one home for every take", () => {
   const onPhone = (takes: ReadonlyArray<PhoneTake>): LibraryOnPhone => ({
     subscribe: () => () => undefined,
     getSnapshot: () => takes,
+    couldNotRead: () => false,
+    readAgain: () => undefined,
     placeOf: ({ storedAt }) => ({ at: "home", since: storedAt }),
   })
   const OWN: PhoneTake = {
@@ -897,6 +899,55 @@ describe("one home for every take", () => {
     player: quietPlayer,
     names,
     ...more,
+  })
+
+  it("says when some of the phone's own couldn't be read, lists the rest, and reads them again", async () => {
+    const readAgain = vi.fn()
+    const some = {
+      ...onPhone([OWN]),
+      couldNotRead: (): boolean => true,
+      readAgain,
+    }
+    for (const compartment of [null, "all"] as const) {
+      render(
+        <TakeLibrary
+          ports={ports({ onPhone: some })}
+          pair={null}
+          compartment={compartment}
+          tile={(each, body) => <a href={`#${each}`}>{body}</a>}
+        />
+      )
+      await settle()
+      expect(
+        screen.getByText(/Some takes on this phone couldn't be read/)
+      ).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: "Read them again" }))
+      cleanup()
+    }
+    expect(readAgain).toHaveBeenCalledTimes(2)
+  })
+
+  it("says how an old soundbite came to be recorded by what this phone kept, before home has it", async () => {
+    const old: PhoneTake = {
+      ...OWN,
+      id: "s1",
+      of: "soundbite",
+      ref: "reminder",
+      noted: {
+        recordedAt: OWN.recordedAt,
+        context: { source: "reminder", lastSessionAt: null, openSessions: 2 },
+      },
+    }
+    render(
+      <TakeLibrary
+        ports={ports({ onPhone: onPhone([old]) })}
+        pair={null}
+        compartment="soundbite"
+      />
+    )
+    await settle()
+    expect(screen.getByText(/From a reminder · .*2 open/)).toBeTruthy()
+    expect(screen.queryByText(/from a lesson/)).toBeNull()
   })
 
   it("gives every kind its tile, counting the phone's own takes with home's", async () => {

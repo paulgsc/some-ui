@@ -45,7 +45,7 @@ import type { KeepResult } from "./take-kit"
  * - `rust-rounds.note`, `leetype.spoken-answer`, `topik.shop`,
  *   `topik.grammar-lens`, `studio.video-notes`: what was being answered
  *   takes its take as it is kept, and may have gone on without one;
- * - `soundbites`, `game-week`: stores of their own, which offer no write to
+ * - `game-week`: a store of its own, which offers no write to
  *   make again.
  */
 const HOLDS: Readonly<Record<TakeScreen, boolean>> = {
@@ -58,7 +58,6 @@ const HOLDS: Readonly<Record<TakeScreen, boolean>> = {
   "reflection.voice": true,
   "rust-rounds.note": false,
   "rust-rounds.week": true,
-  soundbites: false,
   speak: true,
   "studio.idea-answers": false,
   "studio.idea-say-again": true,

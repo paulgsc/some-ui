@@ -11,6 +11,8 @@
  *
  * Phone-only (`build.paths.ts`).
  */
+import { createListeners } from "@some-ui/core-utils"
+import { engage } from "@some-ui/engagement"
 import { phoneMicrophone, stopPlaying } from "@some-ui/voice-capture"
 
 import { patternDesk, patternPort } from "@/lib/takes-desk"
@@ -26,6 +28,8 @@ const MAX_MS = 180_000
 const LATE_STOP_MS = 2_000
 /** And one this soon after the tap that ended it was the same tap, twice. */
 const TWICE_MS = 700
+/** As long as a reload waits for a note to be stored. */
+const FINISH_MS = 5_000
 /** How far short of its time the page's clock may read as a note ends at it. */
 const SHORT_OF_IT_MS = 300
 /** As Takes keeps: forty full ones are about 29 MB, and each leaves once home holds it. */
@@ -76,8 +80,19 @@ type SpeakPort = ReturnType<typeof patternPort> & {
   readonly isTimeUp: () => boolean
   /** Whether a tap now would be one meant to end it, which starts nothing. */
   readonly isLateStop: () => boolean
+  /**
+   * Whether a note was asked for while there is no room: nothing is recorded
+   * then, and it is said only once asked. One object while it is so.
+   */
+  readonly refused: () => object | null
   /** Whether a note is under way: the menu then stays in reach. */
   readonly isUnderWay: () => boolean
+  /**
+   * Ends a note under way and settles once it is kept: before the page
+   * reloads, which would lose it. At once while none is; a phone that takes
+   * too long to store it holds nothing up for good.
+   */
+  readonly finish: () => Promise<void>
 }
 
 /** Videos on the page stop too: the kit plays none of those. */
@@ -91,7 +106,11 @@ function quiet(): void {
 export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
   const port = patternPort(desk)
   const { pattern } = port
-  let closed: object | null = null
+  const closed = new WeakSet()
+  let asked: object | null = null
+  const listeners = createListeners()
+  // One the microphone refused was never begun, so it isn't counted.
+  let isNew = false
   // When the note under way reaches its time, and when the last one did, if
   // nothing ended it first: by the page's own clock, which no setting moves.
   let upAt: number | null = null
@@ -107,7 +126,17 @@ export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
       if (now >= upAt - SHORT_OF_IT_MS) timeUpAt = now
       upAt = null
     }
+    if (!isNew || take.kind !== "recording") return
+    isNew = false
+    engage({
+      pipeline: "bites",
+      affordance: "note",
+      surface: "apk",
+      at: new Date().toISOString(),
+      kind: "taken",
+    })
   })
+  const isUnderWay = (): boolean => pattern.getSnapshot().take.kind !== "idle"
   const isLateStop = (): boolean => {
     const now = performance.now()
     return (
@@ -120,22 +149,50 @@ export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
     isTimeUp: () => timeUpAt !== null,
     isLateStop,
     close: (saying): void => {
-      closed = saying
+      closed.add(saying)
     },
-    isClosed: (saying) => saying === closed,
+    isClosed: (saying) => closed.has(saying),
     tap: (subject, instead): void => {
       const { take, answers } = pattern.getSnapshot()
       if (take.kind === "recording") {
         upAt = null
         stoppedAt = performance.now()
       } else if (instead === undefined && isLateStop()) return
+      const isFull = take.kind === "idle" && port.getSnapshot().noRoom !== null
+      asked = isFull ? {} : null
+      listeners.notify()
+      if (isFull) return
+      isNew = take.kind === "idle"
       // Another screen recording keeps the microphone, and this is refused.
       if (take.kind === "idle")
         over = showing !== null && staysHome(showing) ? showing : null
       if (take.kind === "idle" && phoneMicrophone.holder() === null) quiet()
       pattern.tap(answers ?? subject, instead ?? null)
     },
-    isUnderWay: () => pattern.getSnapshot().take.kind !== "idle",
+    subscribe(listener): () => void {
+      const stops = [port.subscribe(listener), listeners.add(listener)]
+      return (): void => {
+        for (const stop of stops) stop()
+      }
+    },
+    refused: () => (port.getSnapshot().noRoom === null ? null : asked),
+    isUnderWay,
+    finish: () =>
+      new Promise((resolve) => {
+        pattern.leave()
+        const check = (): void => {
+          if (isUnderWay()) return
+          clearTimeout(enough)
+          stop()
+          resolve()
+        }
+        const stop = pattern.subscribe(check)
+        const enough = setTimeout(() => {
+          stop()
+          resolve()
+        }, FINISH_MS)
+        check()
+      }),
   }
 }
 

@@ -16,7 +16,7 @@ import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { reportFailure } from "@some-ui/intent-kit"
 import type { IdeaForHome, Soundbite, VideoForHome } from "@some-ui/soundbites"
 import { memoryStorage } from "@some-ui/vite-config/vitest/memory-storage"
-import type { BlobShelf, HomeHolds, TakeKept } from "@some-ui/voice-capture"
+import type { BlobShelf } from "@some-ui/voice-capture"
 import { ON_PHONE, placeOfTake, ShelfFullError } from "@some-ui/voice-capture"
 import { renderHook } from "@testing-library/react"
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
@@ -1465,15 +1465,11 @@ describe("the drama's scene notes (HF2)", () => {
   })
 })
 
-describe("the soundbites, once their page hands them in (HF5)", () => {
+describe("the soundbites, once the app's start hands them in (HF5)", () => {
   /** What the soundbites' store answers its next list with. */
   let listed: () => Promise<Array<Soundbite>> = () => Promise.resolve([])
-  /** Whether home held b1, read as each reading is handed to their page. */
-  const told: Array<HomeHolds> = []
-  /** How their page asks whether home has no sound for one (OHS1). */
+  /** How they ask whether home has no sound for one (OHS1). */
   let lacksSound: ((id: string) => boolean) | undefined
-  /** Where their page's rows say each is (SBP1). */
-  let biteKept: (id: string) => TakeKept = () => ({ place: "unknown" })
   /** The bites whose audio their store was asked to let go. */
   const left: Array<string> = []
   const bite: Soundbite = {
@@ -1503,12 +1499,6 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
           return Promise.resolve()
         },
       },
-      atHome: (next): void => {
-        told.push(next()("b1"))
-      },
-      keptWhere: (next): void => {
-        biteKept = next
-      },
       audioFrom: (_next, _none, lacks): void => {
         lacksSound = lacks
       },
@@ -1532,34 +1522,16 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(sent.some((path) => path.includes("of=soundbite"))).toBe(true)
   })
 
-  it("OHS1: have their page told, of each, when home answers it has no sound for it", async () => {
+  it("OHS1: have each told of when home answers it has no sound for it", async () => {
     setUp(5, {})
     listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
     expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
     tellWhereKept()
     expect(lacksSound?.("b1")).toBe(false)
-    expect(biteKept("b1")).toMatchObject({ place: "home" })
     heardOfSound(pairedAs(), "b1", false)
     expect(lacksSound?.("b1")).toBe(true)
-    expect(biteKept("b1")).toEqual({ place: "phone", soundless: true })
     heardOfSound(pairedAs(), "b1", true)
     expect(lacksSound?.("b1")).toBe(false)
-  })
-
-  it("HLS1: are held no more, for their cap too, once home answers it has no sound", async () => {
-    setUp(5, {})
-    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
-    rememberSent(localStorage, readSent(localStorage, PAIRING), {
-      notes: { "soundbite:b1": "sha" },
-    })
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
-    told.length = 0
-    tellWhereKept()
-    heardOfSound(pairedAs(), "b1", false)
-    tellWhereKept()
-    expect(told).toEqual(["held", "notHeld"])
-    told.length = 0
-    localStorage.removeItem(SENT_KEY)
   })
 
   it("that can't be listed are reported, fail the run as the phone's fault, and hold back none of the others", async () => {
@@ -1586,27 +1558,6 @@ describe("the soundbites, once their page hands them in (HF5)", () => {
     expect(vi.mocked(reportFailure)).toHaveBeenCalledWith(
       expect.objectContaining({ port: "voice notes (list soundbites)" })
     )
-  })
-
-  it("OS1: once Practice's run has their record home, the voice lane holding a bite's audio tells their page again", async () => {
-    setUp(5, {})
-    listed = (): Promise<Array<Soundbite>> => Promise.resolve([bite])
-    // Practice's run left b1's record on home; its audio is not there yet.
-    rememberSent(localStorage, readSent(localStorage, PAIRING), {
-      notes: { "soundbite:b1": "sha" },
-    })
-    const stop = watchVoiceNotes()
-    const before = told.length
-    expect(before).toBeGreaterThan(0)
-
-    expect(await sendVoice(send, AT_PAIRING)).toEqual({ kind: "synced" })
-    expect(fakes.home?.getSnapshot().held).toContain("b1")
-    stop()
-    // Every reading handed before home held the audio said not held; the
-    // one handed once it did says held.
-    expect(told.length).toBeGreaterThan(before)
-    expect(told.slice(0, -1).every((held) => held === "notHeld")).toBe(true)
-    expect(told.at(-1)).toBe("held")
   })
 
   it("stay until home holds their record too, not their audio alone (LG1)", async () => {

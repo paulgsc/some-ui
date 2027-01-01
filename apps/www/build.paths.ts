@@ -130,6 +130,7 @@ const DEVICE_MODULES = [
   "apps/www/src/components/quickfire/**",
   "apps/www/src/lib/day-takes/**",
   "apps/www/src/lib/speak/**",
+  "apps/www/src/lib/voice-marks/**",
   "apps/www/src/components/speak/**",
   "apps/www/src/lib/moves/**",
   "apps/www/src/lib/my-data/**",

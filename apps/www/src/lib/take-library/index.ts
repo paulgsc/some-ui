@@ -67,6 +67,7 @@ const NONE: ReadonlyArray<PhoneTake> = []
 /** The port, made once its first reader subscribes. */
 export function phoneOnlyTakes(): LibraryOnPhone {
   let takes = NONE
+  let isMissing = false
   let seq = 0
   const listeners = new Set<() => void>()
   let stops: ReadonlyArray<() => void> = []
@@ -83,11 +84,13 @@ export function phoneOnlyTakes(): LibraryOnPhone {
     const mine = seq
     // Before the copies are read, as My data's read does.
     const keptBy = keptHereBy()
-    // A store that can't be read lists none of its takes, as My data's does.
+    // A store that can't be read lists none of its takes, as My data's does,
+    // and is said to (`couldNotRead`).
     void recordingsOnPhone()
-      .catch(() => ({ notes: [], unread: null }))
-      .then(({ notes, unread }) => {
+      .catch(() => ({ notes: [], unread: null, failed: ["all"] }))
+      .then(({ notes, unread, failed }) => {
         if (mine !== seq) return
+        isMissing = failed.length > 0
         takes = phoneTakesOf(
           notes,
           phoneGameBites().getSnapshot(),
@@ -109,6 +112,8 @@ export function phoneOnlyTakes(): LibraryOnPhone {
 
   return {
     getSnapshot: () => takes,
+    couldNotRead: () => isMissing,
+    readAgain: read,
     placeOf({ id, of, storedAt }): RecordPlace {
       const own = mineRead?.byId.get(id)
       const here =

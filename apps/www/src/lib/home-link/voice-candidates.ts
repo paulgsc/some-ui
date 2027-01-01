@@ -8,6 +8,7 @@
 import type { Keeps } from "@some-ui/core-utils"
 import { createListeners } from "@some-ui/core-utils"
 import { reportFailure, toIntentError } from "@some-ui/intent-kit"
+import type { SoundbiteNoted } from "@some-ui/soundbites"
 
 import { dayTakesDesk } from "@/lib/day-takes"
 import { phoneGameBites } from "@/lib/game-bites"
@@ -71,6 +72,8 @@ export type Candidate = StraightNote & {
    * to send, whatever this phone is paired with now, and nothing was lost.
    */
   readonly away?: boolean
+  /** What was noted beside an old soundbite, as its store keeps it. */
+  readonly noted?: SoundbiteNoted
 }
 
 /**
@@ -388,6 +391,8 @@ export type OnPhone = {
   readonly away?: boolean
   /** The rule that keeps its copy here once home has it, where it isn't LG1's (#4348). */
   readonly keeps?: Keeps
+  /** What was noted beside an old soundbite, as its store keeps it. */
+  readonly noted?: SoundbiteNoted
   /** It names nothing home could hold it for, so no run sends it. */
   readonly staysHere?: true
 }
@@ -398,21 +403,42 @@ export type OnPhone = {
  * rather than as the last copy pass read them (none runs while unpaired),
  * and the Rust Rounds notes that wait on the phone because their line names
  * no card home could hold. Reads only: the copy pass's own lists and marks
- * are left as they are. `unread` names the stores not handed in yet in this
- * run of the app (Studio's and the soundbites', handed in as it starts), whose
- * recordings are then not listed.
+ * are left as they are. `unread` names the stores whose recordings are then
+ * not listed: those not handed in yet in this run of the app (Studio's and the
+ * soundbites', handed in as it starts), and `failed`, those that couldn't be
+ * read just now. One that can't holds back no other's.
  */
 export async function recordingsOnPhone(): Promise<{
   readonly notes: ReadonlyArray<OnPhone>
   readonly unread: ReadonlyArray<"studio" | "soundbite">
+  readonly failed: ReadonlyArray<"studio" | "soundbite">
 }> {
   const unread: Array<"studio" | "soundbite"> = []
+  const failed: Array<"studio" | "soundbite"> = []
+  /** What `store` lists, or none, said as failed. */
+  const listedBy = async <T>(
+    store: "studio" | "soundbite",
+    list: () => Promise<ReadonlyArray<T>>
+  ): Promise<ReadonlyArray<T>> => {
+    try {
+      return await list()
+    } catch (error) {
+      reportFailure({
+        port: `this phone's recordings (${store})`,
+        error: toIntentError(error),
+      })
+      failed.push(store)
+      return []
+    }
+  }
   const studio = studioKeeping()
   const takes: ReadonlyArray<Candidate> =
     studio === null
       ? []
       : studio
-          .notesForHome(await studio.store.list())
+          .notesForHome([
+            ...(await listedBy("studio", () => studio.store.list())),
+          ])
           .map(({ project, ...note }) => ({
             note: { ...note, of: "studio" },
             audio: (): Promise<Blob | null> =>
@@ -428,14 +454,16 @@ export async function recordingsOnPhone(): Promise<{
   const bites: ReadonlyArray<Candidate> =
     kept === null
       ? []
-      : (await kept.store.list())
+      : (await listedBy("soundbite", () => kept.store.list()))
           .filter((bite) => bite.deletedAt === undefined)
           .map((bite) => ({
             note: soundbiteNote(bite),
             audio: (): Promise<Blob | null> => kept.store.audio(bite.id),
             away: bite.onHome === true,
+            noted: bite,
           }))
   if (kept === null) unread.push("soundbite")
+  unread.push(...failed)
   const ref = rustRoundRef()
   const unnamed: ReadonlyArray<OnPhone> = rustRoundsDesk
     .kept()
@@ -450,7 +478,7 @@ export async function recordingsOnPhone(): Promise<{
       staysHere: true,
     }))
   const notes: ReadonlyArray<OnPhone> = [
-    ...listed(takes, bites).map(({ note, audio, away }) => ({
+    ...listed(takes, bites).map(({ note, audio, away, noted }) => ({
       id: note.id,
       of: note.of,
       ref: note.ref,
@@ -458,11 +486,12 @@ export async function recordingsOnPhone(): Promise<{
       at: note.at,
       audio,
       ...(away === true ? { away } : {}),
+      ...(noted === undefined ? {} : { noted }),
       ...(stays !== undefined && byChoice.has(note.id) ? { keeps: stays } : {}),
     })),
     ...unnamed,
   ]
-  return { notes, unread }
+  return { notes, unread, failed }
 }
 
 /** A store whose notes are listed only asynchronously, and what it is called. */

@@ -5,7 +5,7 @@
  *
  * One share, `shareAgentExport`: everything, as one `context.json` (this
  * phone's sessions, those that left it for home among them, each with its
- * reflections and path counts, stops, soundbites and the read-aloud practice
+ * reflections and path counts, stops and the read-aloud practice
  * record) and every recording beside it. The
  * reflections that went out read as shared once the person says they arrived
  * (`handOff`). On a paired phone, what home holds of these sessions' notes is
@@ -49,7 +49,6 @@ import {
   handOffTitle,
 } from "@some-ui/core-utils"
 import type { SessionSummary } from "@some-ui/leetype"
-import type { Soundbite, SoundbiteStore } from "@some-ui/soundbites"
 import type {
   LensRecordExport,
   PracticeRecord,
@@ -94,8 +93,6 @@ import { ofSession } from "./of-session"
 
 type Gathered = ReturnType<typeof gathered>
 
-type SoundbiteReader = Pick<SoundbiteStore, "list" | "audio">
-
 const READ_ALOUD_PRACTICE =
   "`readAloudPractice` is the read-aloud drill's practice record: for each of the 60 most recent days that had any (a day without practice has no entry, and an old day stays until 60 newer ones replace it), and in `totals` for all time, the reps read to the end, the sets finished and the practice they are credited with (a nominal time per rep, not the clock). All zeros means nothing was recorded or the stored record could not be read, which the app cannot tell apart; null means the app could not load the drill at all."
 
@@ -137,8 +134,8 @@ const ABOUT = [
   "Exported from the some-ui study app on the learner's phone, for an agent helping them.",
   "Use it to answer two questions:",
   "1. How should the next lesson be shaped, given the sessions, how they went (each session's reflections) and why they stopped early (stops)?",
-  "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing? Soundbites are the learner speaking, often about exactly that.",
-  "Each soundbite's and voice reflection's audio is a separate file, named in its `file`; a soundbite's `context.source` says what the learner tapped to record it.",
+  "2. Where does the app get in the way on the phone: friction, blockers, anything that kept a session from happening or finishing?",
+  "Each voice reflection's audio is a separate file, named in its `file`.",
   "A recording with no file isn't in this export: neither this phone nor the learner's home server gave its audio just then. With `onHome: true` it had left the phone for that server, which keeps it unless it was deleted (`deletedAt`) or that server has lost its audio.",
   STOPS,
   PATHS,
@@ -156,10 +153,6 @@ const ABOUT = [
 /** Said only where some are left out. */
 const SESSIONS_LACKING =
   "`sessionsLacking` is how many finished sessions had left the phone for the learner's home server and are not in `sessions`, since that server didn't give them just then, or the phone is no longer paired with it; one deleted there since may be counted. What the phone still keeps about them is in `reflectionsWithoutSession`, `pathsWithoutSession` and `stops`."
-
-function soundbiteFile(bite: Soundbite): string {
-  return `soundbite-${bite.id}.${extensionOf(bite.mimeType)}`
-}
 
 /**
  * The take's file, named for its line, cut short: a line id has no length
@@ -396,13 +389,11 @@ type ShareResult = {
 }
 
 /**
- * What the whole export put in front of the share sheet: `soundbites` are
- * those that went out, `lens` the grammar-lens entries, `takes` the
+ * What the whole export put in front of the share sheet: `lens` the grammar-lens entries, `takes` the
  * grammar-lens takes and `leetype` LeetType's answer notes and takes, so
  * the question after it can say what went.
  */
 export type AgentExportResult = ShareResult & {
-  soundbites: ReadonlyArray<string>
   lens: LensRecordExport["entries"]
   takes: ReadonlyArray<string>
   leetype: {
@@ -552,23 +543,12 @@ function countsOf(
 
 /** Opens the share sheet with everything, reflections nested per session. */
 export async function shareAgentExport(
-  soundbites: SoundbiteReader,
   now: () => Date = () => new Date(),
   wait?: ShareWait,
   /** Told what it goes without as its sheet opens, however that then ends (SHL1). */
   opening?: (missing: Missing, lacksNotes: boolean) => void
 ): Promise<AgentExportResult> {
-  const audio = new Map<string, Blob>()
   const home = gathered(askAudio, homeHasNoSound)
-  // One let go (D3) is kept, but out of what an agent reads.
-  const bites = (await soundbites.list()).filter(
-    (bite) => bite.standing !== "set-aside"
-  )
-  for (const bite of bites) {
-    if (bite.deletedAt !== undefined) continue
-    const blob = await home.audio(bite.id, soundbites.audio(bite.id))
-    if (blob) audio.set(bite.id, blob)
-  }
   const before = reflections.getSnapshot().kept
   const notes = await readNotesForExport()
   const { sessions, lacking } = await ownStudySessions()
@@ -654,11 +634,6 @@ export async function shareAgentExport(
         })) ?? null,
       leetypeSessions: await leetypeSessions(),
       leetypeRoundLedger: leetypeRoundLedger(),
-      // `file: null`: neither this phone nor home gave its audio (SHL1).
-      soundbites: bites.map((bite) => ({
-        ...bite,
-        file: audio.has(bite.id) ? soundbiteFile(bite) : null,
-      })),
     },
     null,
     2
@@ -669,10 +644,6 @@ export async function shareAgentExport(
       handOffTitle({ purpose: "agent" }),
       [
         { name: "context.json", data: context },
-        ...bites.flatMap((bite) => {
-          const blob = audio.get(bite.id)
-          return blob ? [{ name: soundbiteFile(bite), data: blob }] : []
-        }),
         ...(takes ?? []).flatMap(({ take, audio: blob }) =>
           blob ? [{ name: lensTakeFile(take), data: blob }] : []
         ),
@@ -693,7 +664,6 @@ export async function shareAgentExport(
   return {
     outcome,
     sent,
-    soundbites: bites.flatMap(({ id }) => (audio.has(id) ? [id] : [])),
     lens: lens?.entries ?? [],
     takes: (takes ?? []).flatMap(({ take, audio: blob }) =>
       blob ? [take.id] : []

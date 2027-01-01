@@ -1,0 +1,22 @@
+{
+  "id": "C3203",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/routes/_dashboard/_apk/practice/index.tsx",
+    "some-ui:apps/www/src/lib/study-nudge/native.ts",
+    "some-ui:apps/www/src/components/settings/device-share-with-agent.tsx"
+  ],
+  "chose": "With the Bites page gone: the study reminder's \"Not today: say why\" opens Practice already recording a note about that, \"Not today? Say why\" on Practice's study card goes since Speak is on the same screen, and \"Share with an agent\" moves to Settings, This phone, without the recordings Bites kept: home has those it was sent, and one it hasn't got stays on the phone and plays in Takes.",
+  "options": [
+    "as above (chosen)",
+    "delete the study export with the page; not chosen: nothing said it is no longer wanted",
+    "keep the link on the study card; not chosen: two ways to the same microphone on one screen"
+  ],
+  "gray": "The owner said the page goes, and it held three things that are not notes.",
+  "undo": "Record a call that moves this one, and put each back where it was.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

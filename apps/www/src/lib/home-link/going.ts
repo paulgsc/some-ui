@@ -203,7 +203,8 @@ export async function notesGoing(
   const notes = notesOf(bites ?? [], leetypeNotes())
   const sent = readSent(storage, pairing)
   const isHeld = (note: StudyNote): boolean => studyNoteKey(note) in sent.notes
-  // Of six soundbites, whichever the person picks may be the next to go.
+  // No soundbite makes room now (C3202), but their store goes once home holds
+  // each record, so each is asked about until then.
   const leaving = [
     ...notesOf(bites ?? [], []).filter(isHeld),
     ...notesOf(

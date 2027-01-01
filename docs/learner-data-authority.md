@@ -613,8 +613,8 @@ only from the lane's hook and the scene notes read for home only there
   home holds its note or listed it (VO5), or its audio has left this phone
   (`marksDue`). So no exit that lets a held note go needs a check of
   its own. The stores with Let go are spoken reflections, Jobs notes, scene
-  notes, soundbites (through `soundbitesOweMarks`), and lens, LeetType
-  and Rust Rounds takes (Rust Rounds' since its notes go home, RR6, `from`
+  notes, notes said on a screen (`lib/speak`, `from` `speak`), and lens,
+  LeetType and Rust Rounds takes (Rust Rounds' since its notes go home, RR6, `from`
   `rust-round`); game bites, Studio takes and the answers to Claude's questions
   about an idea have no Let go. A new idea's takes (ST26) have no Let go
   either: before Send, its Delete, a Redo and the clean-up of a kept
@@ -650,7 +650,7 @@ only from the lane's hook and the scene notes read for home only there
   (`owedHere`) and holds its note back, and asks for a run once it lands
   (`landed`, #4437): it is taken back only by that write failing. One owed
   by a launch before, whose write never landed (the app closed between the
-  owe and the soundbites' write), is taken back by the next copy pass
+  two), is taken back by the next copy pass
   (`settleMarks`). A pass also forgets a mark whose note
   its store, read, no longer lists and whose copy neither waits nor is
   held, and past `ASIDE_OWED_MAX` (500) owed marks drops the oldest whose
@@ -719,11 +719,8 @@ only from the lane's hook and the scene notes read for home only there
   write (the `setAside` ports of `lib/takes-desk/pattern.ts`,
   `lib/scene-voice/runtime.ts` and `lib/jobs/runtime.ts`, the takes
   desk's `setAsideSent` in `lib/takes-desk/index.ts`, and
-  `lib/reflection-voice/index.ts`' `setAside`) or soundbites' `setAside`
-  port after `asideMarks().owe` (`packages/ui/soundbites/src/lib/runtime.ts`),
-  that writes it when the mark was not owed or keeps it when the mark was
-  taken back, or that drops `wireVoiceMarks` from `watchVoiceNotes` or
-  `soundbitesOweMarks` from the soundbites route, or calls it later than
+  `lib/reflection-voice/index.ts`' `setAside`), that writes it when the mark was not owed or keeps it when the mark was
+  taken back, or that drops `wireVoiceMarks` from `watchVoiceNotes`, or calls it later than
   first in `watchVoiceNotes`; one that has a pass take back a mark owed in
   this launch, or the lane's `revision` count one its store has yet to
   keep; one that lets `sendVoice` hand `markSetAside`
@@ -764,7 +761,6 @@ only from the lane's hook and the scene notes read for home only there
   `on-home.ts` and `on-home-runtime.ts`,
   `packages/voice-capture/src/lib/bundle-runtime.ts` and `bundle.ts`,
   `apps/www/src/lib/jobs/runtime.ts`, `apps/www/src/lib/reflection-voice/index.ts`,
-  `packages/ui/soundbites/src/lib/runtime.ts` and `aside-marks.ts`,
   `apps/www/src/lib/scene-voice/index.ts`, `runtime.ts`,
   `apps/www/src/lib/soundbite-keeping/index.ts`,
   `apps/www/src/lib/library-takes/index.ts`.
@@ -804,14 +800,14 @@ only from the lane's hook and the scene notes read for home only there
   `HomeLanes`, which `_dashboard.tsx` mounts under `VITE_DEVICE_BACKEND`;
   `shelf.remove` in the runtime only on `held` and in `sweep`, which keeps
   waiting and refused copies. For MIC2, by reading every write of a
-  `set-aside` standing (`grep -rn '"set-aside"'`: the five `setAside`
-  ports, each inside `setAsideOwing` or after `owe`, and the stores' own
+  `set-aside` standing (`grep -rn '"set-aside"'`: the four `setAside`
+  ports, each inside `setAsideOwing`, and the stores' own
   writes, which only those ports call), `oweMarks`' two calls (in `copyAll`
   after the sources are read, and first in `letGoHeld`) and `asideAt`,
   which answers only for `set-aside`; that each store owes before it
   writes, and writes nothing without, is held by its own test (the desk's
   `pattern.test.ts`, `scene-voice/runtime.test.ts`, `jobs/__tests__/runtime.test.ts`,
-  soundbites' `components/soundbites/index.test.tsx`, `voice-marks/index.test.ts`),
+  `voice-marks/index.test.ts`),
   and the marks' path end to end, `marksSendable` and `settleMarks`
   included, by `voice-aside.test.ts`, `set-aside.test.ts`, what asks for its
   run by `voice-lane-aside.test.ts`,
@@ -1467,9 +1463,10 @@ says it holds, and LA13 how a voice note gets home.
   Rust Rounds' cards, by what home answers in the very run they leave in (LOA1,
   `leaveOnAnswer`; SS3, LG2), never by what it said in an earlier one, since it
   may have been put back from an older copy; what a list at its cap lets go to make
-  room (a soundbite's record, a LeetType answer's note, a grammar-lens entry) by
-  what home last answered, asked of it again once a launch for the next in line
-  (AHD1, `lib/home-link/ask-ahead.ts`); a Studio sitting's answer once home gives it back
+  room (a LeetType answer's note, a grammar-lens entry) by what home last
+  answered, asked of it again once a launch for the next in line (AHD1,
+  `lib/home-link/ask-ahead.ts`); a soundbite's record never, its store taking
+  no new one (C3202); a Studio sitting's answer once home gives it back
   (SFL1); a kept lesson once home had answered for that very keep of it before
   its list was asked for (`heldAsIs`) and the list has its very bytes, and then only from
   the phone's own list into its cache (`lib/shelf-home/settle.ts`); and a
@@ -1622,7 +1619,7 @@ says it holds, and LA13 how a voice note gets home.
   to `file_host`; a browser voice its maker runs online receives the text it
   speaks; the phone's "Share with an agent" (`lib/agent-export`) hands
   Android's share sheet a file of the device's sessions, reflections, stops,
-  soundbites, grammar-lens record and takes, and LeetType answers and takes,
+  grammar-lens record and takes, and LeetType answers and takes,
   and the owner picks where it goes. The share is a copy that releases nothing
   (LG1), and its "arrived" is the receiver's copy, not home's.
 - **What a socket says.** Game day, Clock and the study screens hold a socket

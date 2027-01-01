@@ -139,8 +139,8 @@ function missedOf(
 const KindPage = (): JSX.Element => {
   const { kind }: { kind: Compartment } = Route.useParams()
   const { about, name }: { about?: string; name?: string } = Route.useSearch()
-  // Soundbites not on home yet are among the takes: their store, which the
-  // soundbites' own page may not have handed in yet in this run.
+  // Soundbites not on home yet are among the takes, from their store, which the
+  // app's start hands in (`_apk/-phone-stores.ts`), and a page does too.
   useEffect(() => {
     if (PORTS !== null) keepSoundbites(phoneSoundbiteKeeping())
   }, [])

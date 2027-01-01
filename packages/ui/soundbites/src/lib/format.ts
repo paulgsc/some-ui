@@ -2,25 +2,6 @@ import type { SoundbiteNoted } from "./types"
 
 const DAY_MS = 86_400_000
 
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-}
-
-/** `Today 21:04`, `Yesterday 08:10`, `Mon 21:04`, then `Sep 3, 21:04`. */
-export function formatWhen(iso: string, now: Date): string {
-  const at = new Date(iso)
-  const time = at.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-  const days = Math.round((startOfDay(now) - startOfDay(at)) / DAY_MS)
-  if (days <= 0) return `Today ${time}`
-  if (days === 1) return `Yesterday ${time}`
-  if (days < 7)
-    return `${at.toLocaleDateString(undefined, { weekday: "short" })} ${time}`
-  return `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`
-}
-
 /**
  * The context line under a soundbite: what the app noted, in the words the
  * person would use. "From a reminder · 3 days since a session · 2 open".

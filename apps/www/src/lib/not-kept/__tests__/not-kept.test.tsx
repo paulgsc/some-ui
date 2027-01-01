@@ -279,7 +279,7 @@ describe("the shell's notice", () => {
     const thing = "take:interview-week"
     act(() => reportNotKept(thing, "full"))
     const key = { name: ROOM_PAGE_WORDS.phoneStorage.label }
-    act(() => reportNotKept("take:soundbites", "full"))
+    act(() => reportNotKept("take:speak", "full"))
     // Six soundbites are the most the phone holds: home makes room, not storage.
     act(() =>
       screen

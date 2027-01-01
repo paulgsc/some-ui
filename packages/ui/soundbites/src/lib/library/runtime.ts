@@ -84,6 +84,8 @@ export type PhoneTake = {
   readonly of: TakeOf
   readonly ref: string
   readonly fields?: Readonly<Record<string, string>> | undefined
+  /** What was noted beside an old soundbite, kept with it here. */
+  readonly noted?: SoundbiteNoted | undefined
   /** When it was recorded, ISO 8601. */
   readonly recordedAt: string
   /**
@@ -101,6 +103,9 @@ export type LibraryOnPhone = {
   readonly subscribe: (listener: () => void) => () => void
   /** The same array while nothing changed. */
   readonly getSnapshot: () => ReadonlyArray<PhoneTake>
+  /** Whether some of this phone's takes couldn't be read, so aren't listed. */
+  readonly couldNotRead: () => boolean
+  readonly readAgain: () => void
   /**
    * Where a take home lists is, by what this phone last read of its own: a
    * copy may be here too, or home may have answered it has no sound for it.

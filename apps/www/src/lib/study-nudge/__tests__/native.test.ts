@@ -141,7 +141,7 @@ describe('the nudge\'s "Not today" button', () => {
     })
   })
 
-  it("is left off where there is no soundbites page", async () => {
+  it("is left off where there is no Speak", async () => {
     await scheduleNativeNudge(NUDGE)
     expect(plugin.registerActionTypes).not.toHaveBeenCalled()
     expect(plugin.schedule).toHaveBeenCalledWith({
@@ -158,10 +158,10 @@ describe('the nudge\'s "Not today" button', () => {
     })
   })
 
-  it("opens the soundbites page, listening; a plain tap opens the session", () => {
+  it("opens Practice already recording; a plain tap opens the session", () => {
     build.apk = true
     const extra = { url: "/sessions/s1" }
-    expect(nudgeTarget("not-today", extra)).toBe("/soundbites?say=reminder")
+    expect(nudgeTarget("not-today", extra)).toBe("/practice?say=not-today")
     expect(nudgeTarget("tap", extra)).toBe("/sessions/s1")
     expect(nudgeTarget("tap", undefined)).toBeNull()
     build.apk = false

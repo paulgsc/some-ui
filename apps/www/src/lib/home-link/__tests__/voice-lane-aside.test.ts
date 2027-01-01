@@ -103,8 +103,6 @@ describe("the voice lane, for a note let go before home had it (LA13)", () => {
         letGoDeleted: () => Promise.resolve(),
         letGoOnHome: () => Promise.resolve(),
       },
-      atHome: () => undefined,
-      keptWhere: () => undefined,
       audioFrom: () => undefined,
     })
     const home = phoneVoiceHome()

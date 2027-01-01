@@ -1,8 +1,11 @@
 /**
- * What a list with a cap lets go to make room for a new one (the soundbites'
- * records, LeetType's answer notes, the grammar-lens entries) leaves as the
+ * What a list with a cap lets go to make room for a new one (LeetType's
+ * answer notes, the grammar-lens entries) leaves as the
  * person makes that new one, maybe away from home, so nobody can ask home as
  * it goes. The Practice lane's run (`./going`, `./drain`) asks ahead instead.
+ * The soundbites' records are asked about with them: none makes room since
+ * their page went, but their store goes once home holds them all (C3202), and
+ * only if home still does.
  *
  * **AHD1 (promise, Change-Kind: defect, #4399): what is next in line to leave
  * at a cap is asked of home again before it does.**
@@ -24,9 +27,7 @@
  *   more than `ASKED_AHEAD` leaving, or refused, between two runs; of a
  *   soundbite's record home refuses as another's bytes while its own can't be
  *   read (SNH1), which waits to go again though home may have it; and of a
- *   phone too full to write down what home said. A
- *   soundbite whose audio left for home makes room whatever home says of its
- *   record (soundbites' `mayLeave`, C2921). Not asked: a take's row, which
+ *   phone too full to write down what home said. Not asked: a take's row, which
  *   goes by what home said of its recording (C2921), and a word set, which is
  *   content (C2415).
  */

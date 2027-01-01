@@ -285,6 +285,7 @@ export function phoneTakesOf(
     of: note.of,
     ref: note.ref,
     fields: note.fields,
+    noted: note.noted,
     recordedAt: note.at,
     home: onHome(note),
     place: place(note, note.away !== true),

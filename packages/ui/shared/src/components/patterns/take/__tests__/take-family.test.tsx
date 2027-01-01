@@ -123,13 +123,12 @@ function renderedScreens(
       redo: "supersede",
       letGo: "set-aside",
       play: "each",
-      clock: "elapsed",
     }
     const screens = Array.from({ length: count }, (_, at) => {
       const store = memoryTakes({ now: phone.now })
       const pattern = takePattern(
         {
-          screen: "soundbites",
+          screen: "topik.shop",
           startRecording: phone.startRecording,
           now: phone.now,
           owner: phone.owner,

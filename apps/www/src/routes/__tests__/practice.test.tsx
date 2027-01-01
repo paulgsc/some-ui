@@ -18,7 +18,7 @@ import { keptRounds, keptWeeks, QUILLMOSS_WEEK } from "@some-ui/rust-rounds"
 import { RUST_ESSAY_LINK, RUST_ROUNDS_TITLE } from "@some-ui/rust-rounds/entry"
 import type * as ReactRouterModule from "@tanstack/react-router"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as HomeLink from "@/lib/home-link"
 import type { Pairing } from "@/lib/home-link/model"
@@ -55,9 +55,28 @@ vi.mock(
   "@tanstack/react-router",
   async (importOriginal): Promise<typeof ReactRouterModule> => {
     const { withPlainLink } = await import("@/test-support/router-stubs")
-    return withPlainLink(await importOriginal<typeof ReactRouterModule>())
+    return {
+      ...withPlainLink(await importOriginal<typeof ReactRouterModule>()),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- the router's own types are generic over the whole route tree
+      useSearch: (() => asked.search) as never,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- as for useSearch
+      useNavigate: (() => asked.navigate) as never,
+    }
   }
 )
+
+const asked = vi.hoisted(
+  (): {
+    search: { say?: string }
+    navigate: ReturnType<typeof vi.fn>
+    tap: ReturnType<typeof vi.fn>
+  } => ({ search: {}, navigate: vi.fn(), tap: vi.fn() })
+)
+vi.mock("@/lib/speak", () => ({
+  phoneSpeak: (): unknown => ({
+    tap: asked.tap,
+  }),
+}))
 
 vi.mock("@/lib/home-link", async (original): Promise<typeof HomeLink> => {
   const { withPairing } = await import("@/test-support/pairing")
@@ -96,6 +115,35 @@ function unfinished(id: string): SessionRecord {
   const { completedAt: _never, ...session } = finished(id, 0)
   return { ...session, status: "active" }
 }
+
+describe("the reminder's Not today: say why", () => {
+  beforeEach(() => {
+    vi.stubEnv("VITE_PHONE_BUILD", "true")
+  })
+  afterEach(() => {
+    vi.stubEnv("VITE_PHONE_BUILD", "")
+    asked.search = {}
+    asked.tap.mockClear()
+    asked.navigate.mockClear()
+  })
+
+  it("starts a note about that as Practice opens, once, and forgets it was asked", () => {
+    asked.search = { say: "not-today" }
+    renderWith({ data: [], isError: false })
+    expect(asked.tap.mock.calls).toEqual([["practice:not-today"]])
+    expect(asked.navigate).toHaveBeenCalledWith({
+      to: "/practice",
+      search: {},
+      replace: true,
+    })
+  })
+
+  it("starts none unasked", () => {
+    renderWith({ data: [], isError: false })
+    expect(asked.tap).not.toHaveBeenCalled()
+    expect(asked.navigate).not.toHaveBeenCalled()
+  })
+})
 
 describe("Practice's study card", () => {
   it("says the sessions could not be read, and retries, rather than offering Start", () => {
@@ -445,13 +493,11 @@ describe("what Practice Home offers and what was taken (ENGAGE)", () => {
       "offered start",
       "offered next-lesson",
       "offered hungry",
-      "offered say-why",
       "offered home-card",
       "taken home-card",
       "passed-over start took-another",
       "passed-over next-lesson took-another",
       "passed-over hungry took-another",
-      "passed-over say-why took-another",
     ])
   })
 
@@ -472,12 +518,10 @@ describe("what Practice Home offers and what was taken (ENGAGE)", () => {
       "offered start",
       "offered next-lesson",
       "offered hungry",
-      "offered say-why",
       "offered home-card",
       "taken next-lesson",
       "taken hungry",
       "passed-over start",
-      "passed-over say-why",
       "passed-over home-card",
     ])
   })

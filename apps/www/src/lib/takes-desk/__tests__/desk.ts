@@ -95,7 +95,7 @@ export function testDesk(
   let next = 0
   const phone = createPatternTakes(
     {
-      screen: refusing ?? "soundbites",
+      screen: refusing ?? "speak",
       startRecording: mic.startRecording,
       owner,
       audio: shelf,

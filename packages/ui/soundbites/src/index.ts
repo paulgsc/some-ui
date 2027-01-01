@@ -73,13 +73,9 @@ export { sittingKey } from "./lib/studio/time-log"
 export type { TimeEvent } from "./lib/studio/time-log"
 export { keptTimeLog } from "./lib/studio/time-store"
 export { keptLetGo } from "./lib/studio/let-go-store"
-export { Soundbites } from "./components/soundbites"
-export type { SoundbitesProps } from "./components/soundbites"
-export type { SoundbiteSituation } from "./lib/machine"
 export {
   phoneProjectStore,
   phoneSoundbiteKeeping,
-  phoneSoundbiteStore,
   phoneStudioKeeping,
 } from "./lib/phone"
 export type { StudioKeeping } from "./lib/phone"
@@ -115,9 +111,6 @@ export { ProjectFullError, ProjectRewriteError } from "./lib/project/store"
 export type { Friction, ProjectStore } from "./lib/project/store"
 export type { LetGoChoice } from "./lib/project/let-go"
 export type { SoundbiteStore } from "./lib/store"
-export type { MarkOwing } from "./lib/aside-marks"
-export { soundbitesOweMarks } from "./lib/aside-marks"
-export { soundbitesAtHome, soundbitesKeptWhere } from "./lib/home-held"
 export type {
   Soundbite,
   SoundbiteContext,

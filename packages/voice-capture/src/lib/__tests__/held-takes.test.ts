@@ -83,13 +83,13 @@ describe("what is held", () => {
   it("is the last three over every screen, and says what went for them", () => {
     hold(SCREEN)
     hold(SCREEN)
-    hold("soundbites")
+    hold("speak")
     expect(HELD_TAKES_MAX).toBe(3)
     hold("topik.shop")
     expect(held()).toMatchObject({ held: 1, dropped: 1 })
     hold("topik.shop")
     expect(held()).toMatchObject({ held: 0, dropped: 2 })
-    expect(held("soundbites")).toMatchObject({ held: 1, dropped: 0 })
+    expect(held("speak")).toMatchObject({ held: 1, dropped: 0 })
     expect(held("topik.shop")).toMatchObject({ held: 2, dropped: 0 })
   })
 
@@ -107,7 +107,7 @@ describe("what is held", () => {
       () => new Promise((done) => (land = (): void => done("kept")))
     )
     const trying = tryHeldAgain(SCREEN)
-    for (let n = 0; n < HELD_TAKES_MAX; n += 1) hold("soundbites")
+    for (let n = 0; n < HELD_TAKES_MAX; n += 1) hold("speak")
     expect(held()).toMatchObject({ held: 0, dropped: 1 })
     land()
     await trying

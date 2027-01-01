@@ -140,7 +140,7 @@ describe("a take whose audio is not on this phone plays from home (RR6)", () => 
     const player = simulatedPlayer()
     const phone = createPatternTakes(
       {
-        screen: "soundbites",
+        screen: "speak",
         startRecording: simulatedMicrophone({ now: Date.now }).startRecording,
         owner: microphoneOwner(),
         audio: shelf,

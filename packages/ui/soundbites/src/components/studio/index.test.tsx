@@ -1,14 +1,14 @@
 import { inMemoryStorage, PLACE_WORDS } from "@some-ui/core-utils"
 import { REVIEW_SCHEMA } from "@some-ui/video-render"
 import { parseEpisode } from "@some-ui/video-render/testing"
-import type { HomeHolds, Playback } from "@some-ui/voice-capture"
+import type { Playback } from "@some-ui/voice-capture"
 import { TAKE_WORDS } from "@some-ui/voice-capture"
 import { simulatedMicrophone, SPEAKING } from "@some-ui/voice-capture/testing"
 import type { StudioProps } from "@soundbites/components/studio"
 import { Studio } from "@soundbites/components/studio"
 import { SpokenNote } from "@soundbites/components/studio/spoken-note"
 import { episodeProjectOf } from "@soundbites/fixtures"
-import { soundbiteAudioFrom, soundbitesAtHome } from "@soundbites/lib/home-held"
+import { soundbiteAudioFrom } from "@soundbites/lib/home-held"
 import { takesAtHome } from "@soundbites/lib/project/at-home"
 import { memoryProjectStore } from "@soundbites/lib/project/memory-store"
 import type { Project } from "@soundbites/lib/project/model"
@@ -486,7 +486,13 @@ describe("Studio", () => {
     expect(play).toBeEnabled()
     // As the home link says it: what home holds is told again.
     lacks = true
-    act(() => soundbitesAtHome(() => (): HomeHolds => "held"))
+    act(() =>
+      soundbiteAudioFrom(
+        () => Promise.resolve(null),
+        undefined,
+        () => lacks
+      )
+    )
     expect(play).toBeDisabled()
     expect(play.closest("li")).toHaveTextContent(PLACE_WORDS.gone)
     soundbiteAudioFrom(() => Promise.resolve(null))

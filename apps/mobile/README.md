@@ -33,9 +33,9 @@ own rooms and settings, and nothing of another wing's on the screen.
 
 The wings:
 
-- **Practice** (`/practice`): what is open or was finished today, and "Not
-  today? Say why". Its bar holds **Home**, **Study** (sessions: the list, the
-  composer and the player) and **Bites** (the soundbites, below). Its gear
+- **Practice** (`/practice`): what is open or was finished
+  today. Its bar holds **Home** and **Study** (sessions: the list, the
+  composer and the player). Its gear
   opens its own settings (`/practice/settings`): the voice and the study
   reminders.
 - **Self** (`/aph`): logging aph and reconciling it (below). One room, so no
@@ -60,7 +60,7 @@ How that is enforced (www `src/lib/app-surface`, `src/lib/wings`):
 - `build:web` selects the `mobile` profile (`apps/www/build.profiles.ts`),
   which sets `MOBILE_APP` in the bundle.
 - `MOBILE_SURFACE` is an **allowlist**: `/foyer`, `/practice`, `/sessions`,
-  `/soundbites`, `/aph`, `/journal`, `/game-week`, `/jobs` and `/settings`, typed against the route
+  `/aph`, `/journal`, `/game-week`, `/jobs` and `/settings`, typed against the route
   tree. (Also `/auth`, which the phone never shows since it is always signed
   in: should a device route ever answer 401, the account banner links there,
   and in this build it offers a reload, not a sign-in.) The root route
@@ -258,9 +258,9 @@ pnpm --filter @some-ui/mobile apk
   localStorage-only paths.
 - `VITE_BASE_PATH=/`: an inherited Pages prefix gives a blank app.
 - `SOME_UI_PROFILE=mobile`: sessions only (above), plus the `apk`-audience
-  workspaces no other build carries (the soundbites); like `pages`, it also
+  workspaces no other build carries (Studio); like `pages`, it also
   leaves out the LAN-only operator CRMs. Inherit `pages` or `lan` instead and
-  the phone gets the whole web app, without the soundbites.
+  the phone gets the whole web app, without Studio.
 
 turbo passes each one through: it infers `VITE_*` for this workspace, and
 `SOME_UI_PROFILE` is declared in `turbo.json`.
@@ -633,10 +633,10 @@ In the `CLAUDE.md` "Gray-area invariants" shape.
 >   `androidx.profileinstaller`, which arrives through `androidx.appcompat`
 >   (`androidxAppCompatVersion`), both in `android/variables.gradle`. A
 >   replacement can supply the same entry for another reason. The app
->   features, and their code: soundbites and voice reflections
+>   features, and their code: Speak and voice reflections
 >   (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`), the recorder they share in
->   `packages/voice-capture/src/lib/recorder.ts`, the soundbites page
->   `apps/www/src/routes/_dashboard/_apk/soundbites.tsx`, the Build Journal
+>   `packages/voice-capture/src/lib/recorder.ts`, Speak
+>   `apps/www/src/lib/speak/`, the Build Journal
 >   `apps/www/src/routes/_dashboard/_apk/journal.tsx` and
 >   `apps/www/src/lib/reflection-voice/`; the
 >   sync from home, the home-server pairing and the send to home
@@ -903,8 +903,7 @@ announced, not sprung:
   **Done**, back to Practice's Home. Wrapping up inside the last minutes counts as
   complete, not "stopped early".
 - **Practice's Home** then says **Studied today** ("15 min · Korean", or "2 sessions ·
-  33 min") in the success colour and offers **Another round**; "Not today?
-  Say why" steps aside. A session still open keeps **Resume** first.
+  33 min") in the success colour and offers **Another round**. A session still open keeps **Resume** first.
 
 Not yet: LeetType runs its own session clock from its mount, which +5 min
 does not reach, so a LeetType session extended past its planned end shows
@@ -942,11 +941,11 @@ list says how many are kept and how long the oldest has waited, and each
 session's card says how many it has and how old; **Let go** removes them from
 the phone (a written one home holds stays on home). A voice reflection's audio
 is on a shelf of its own (`lib/reflection-voice`), whose size is 20 takes, and
-never counts toward the soundbites' six. Each one's audio leaves that shelf once
+never counts toward Speak's forty. Each one's audio leaves that shelf once
 home holds it, and the reflection plays from home after: when the shelf is full
 of ones home doesn't hold, a new spoken one is refused until home has one or one
 is let go, and a typed one still has room. The whole
-study-context export (Soundbites) still carries reflections as a copy, and
+study-context export (Settings, This phone) still carries reflections as a copy, and
 "They arrived" there only marks their sessions as shared: it takes nothing off
 the phone (`docs/learner-data-authority.md`, LA23).
 
@@ -1067,84 +1066,50 @@ draw it), routed under `_dashboard/_apk/aph`.
   "not logged" rows open it on that day. A figure off the checkpoints on a
   past day keeps no clock time, since the time was never written down.
 
-## Soundbites: saying why a session did not happen
+## Speak: a note about what is on the screen
 
-The phone's answer to "why didn't I study?", asked in the one way that costs
-nothing: out loud, with no form. Each soundbite is a data point in a
-longitudinal record of what gets in the way, for an agent (or a person) to
-make sense of later. Engagement should never be the reason a lesson did not
-happen; these recordings are how the app finds out when it was.
+The last tab of the bottom menu, on every page but a lesson and a new session,
+and at the foot of a sheet (#4724). A tap starts listening and a second keeps
+it: nothing to type, choose or confirm. It took the place of the Soundbites
+page.
 
-**Getting there is one tap, and the tap starts listening.**
+- **What it is about** goes with it, by the page's path and what is open on it
+  (`apps/www/src/lib/speak/subjects.ts`): `jobs:brief:<id>`, say.
+- A study reminder's **Not today: say why** opens Practice already recording,
+  about that. A reminder that is not going to be followed is when the reason
+  is freshest.
+- It goes home as a soundbite, its sound then leaves the phone (LG1), and what
+  home heard shows at the end of the page it was said on, and in Takes.
+- A note stops itself, and is kept, at **three minutes**; the phone keeps
+  **forty**, and a new one makes room with the oldest home holds. While home
+  holds none of them, none is started, and the phone says why.
+- One cut short from outside (the screen off, the app in the background, a
+  lesson opened) is kept up to that point, not lost.
 
-- **Practice → Not today? Say why** (Practice's Home).
-- A study reminder's **Not today: say why** button. A reminder that is not
-  going to be followed is when the reason is freshest, so the answer is one
-  tap from the notification instead of a dismissal.
-
-Both land on `/soundbites?say=…`, which opens the microphone on arrival,
-or says there is no place for another while six wait for home.
-Tap again to keep it. There is nothing to type, choose or confirm, and a
-row of sentence starters ("Too tired", "No time today", "The app got in the
-way" …) is there for the moment the mind goes blank.
-
-**Bites** in Practice's bar opens the same
-page without listening: the way to play back or delete what is kept, with
-no live microphone.
-
-**What the app notes by itself**, beside each recording: when it was made
-(with the phone's time zone), how it was reached (the list, a reminder, or
-the page), when a session was last touched, and how many are open. The
-person only ever supplies the why.
-
-**Bounded, never blocking** (`packages/ui/soundbites/src/lib/policy.ts`):
-
-- A take stops itself, and is kept, at **one minute**. The ring around the
-  button shows the minute running out, amber for the last ten seconds.
-  Under a second is a stray tap, and not kept.
-- The phone keeps **six**. A seventh replaces one home already has in full,
-  its sound and what's noted with it, or one deleted: the one the person
-  marked, or else a deleted one, one set aside, an earlier take, then the
-  oldest. While none may go, none is started, and
-  the page says why (SBF1). The cap is enforced in the same IndexedDB transaction
-  as the write.
-- A take cut short from outside (the screen off, the app backgrounded, the
-  page left) is kept up to that point, not lost.
-
-**Where they live:** the WebView's IndexedDB (`some-ui.soundbites`), as
-Opus in WebM at 32 kbps (at most 4 KB a second, about a quarter of a megabyte
-for a full minute), each one's sound only until home holds it and its record
-(LG1). Not the device backend's SQLite.
-
-**Only the APK carries it.** `@some-ui/soundbites` is the first workspace of
-the `apk` build audience (`packages/some-vite-config/AUDIENCES.md`): only the
-`mobile` profile bundles it, every other build stubs it, and its page sits
-under `_dashboard/_apk/`, whose layout answers not-found anywhere else. To
-try it in a desktop browser, run `SOME_UI_PROFILE=mobile pnpm dev` in
-`apps/www`.
+**The soundbites kept before** (`some-ui.soundbites`, six at most) stay in
+their store until home has each, its sound and what was noted with it, and
+Takes lists and plays them.
 
 **Microphone permission:** the first tap to talk shows Android's prompt
 (`RECORD_AUDIO`, requested by Capacitor's `BridgeWebChromeClient` for the
-WebView). Refused, the page says where in Android Settings to turn it back
+WebView). Refused, the phone says where in Android Settings to turn it back
 on.
 
-**Getting them off the phone: "Share with an agent".** Below the list, one
-button writes a `context.json` (sessions, each with its reflections, stop
-reasons, each soundbite's metadata, the read-aloud practice record, and a
-note saying what an agent should
-use them for: shaping the next lesson, and finding where the app gets in the
-way) plus each soundbite's and voice reflection's audio to the app's cache,
-then opens Android's share sheet, where the person picks where they go
-(Drive, say). On a paired phone it reads what home holds of these
-sessions' reflections, stops, answers and counts first, and says in the file, and on the page, where home
-didn't give them. The export is a copy: nothing it carried leaves the phone
-for it (LG1, HF1 #2176).
+**Getting studying off the phone: "Share with an agent"**, on Settings › This
+phone. One button writes a `context.json` (sessions, each with its
+reflections, stop reasons, the read-aloud practice record, and a note saying
+what an agent should use them for: shaping the next lesson, and finding where
+the app gets in the way) plus each voice reflection's audio to the app's
+cache, then opens Android's share sheet, where the person picks where they go
+(Drive, say). On a paired phone it reads what home holds of these sessions'
+reflections, stops, answers and counts first, and says in the file, and on the
+page, where home didn't give them. The export is a copy: nothing it carried
+leaves the phone for it (LG1, HF1 #2176).
 `apps/www/src/lib/agent-export`. A WebView cannot download a blob, so this
 goes through `@capacitor/filesystem` and `@capacitor/share`: neither adds a
 permission or an exported component (their manifests are empty, checked
 2026-10-07 at 8.1.4 and 8.0.3), and the share plugin hands files out through
-the template's `FileProvider`, already in `AndroidManifest.xml`. A
-paired phone's soundbites go home on their own, without this (HF5).
+the template's `FileProvider`, already in `AndroidManifest.xml`.
 
 ## Speech
 
@@ -1197,7 +1162,7 @@ Studio's **New idea** (`/journal/idea`, STUDIO ST18) asks what a video is,
 one question at a time.
 
 On a phone paired with home (MIC10, #2428), each answer is said as a take,
-recorded through the shared take kit as the Soundbites page records, kept on
+recorded through the shared take kit as Speak records, kept on
 the phone and sent home as a Studio voice note; home hears it and the screen
 asks for its words every few seconds while it shows, for up to three minutes
 (www's `src/lib/idea-hearing`, IH1). Words that don't come by then leave the

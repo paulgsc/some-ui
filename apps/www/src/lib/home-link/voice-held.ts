@@ -6,7 +6,7 @@
  */
 import type { HomeWord } from "@some-ui/core-utils"
 import { assertNever } from "@some-ui/core-utils"
-import type { HomeHolds, TakeKept } from "@some-ui/voice-capture"
+import type { TakeKept } from "@some-ui/voice-capture"
 import { ON_PHONE } from "@some-ui/voice-capture"
 
 import { dayTakesDesk } from "@/lib/day-takes"
@@ -28,7 +28,6 @@ import { soundbiteKeeping } from "@/lib/soundbite-keeping"
 import { speakDesk } from "@/lib/speak"
 import { studioKeeping } from "@/lib/studio-keeping"
 import type { PatternDesk } from "@/lib/takes-desk"
-import { takeAtHome } from "@/lib/takes-desk"
 import { phoneVoiceHome } from "@/lib/voice-home"
 import type { VoiceHomeState } from "@/lib/voice-home/model"
 import { keptIn, retryable } from "@/lib/voice-home/model"
@@ -188,9 +187,7 @@ const GOING_UNDER: Readonly<Record<Pairing["kind"], TakeKept>> = {
 /**
  * Hands the stores whose records go as study notes (`./notes`) what
  * home holds of them, read back: LeetType's answer notes by their study
- * notes, and a soundbite once home holds both its audio and its record, which
- * is what lets it leave, never what its row says of where it is (SBP1). Each
- * store tells its screen, so a "full" line drawn before home held any clears
+ * notes. The store tells its screen, so a "full" line drawn before home held any clears
  * (OS1, #2408). Practice's drain calls it once its notes part ends, since
  * that run is what moves what home holds of their records.
  */
@@ -199,13 +196,6 @@ export function holdNotes(): void {
     () => notesAtHome("leetype"),
     () => notesSaidAtHome("leetype")
   )
-  soundbiteKeeping()?.atHome((): ((id: string) => HomeHolds) => {
-    const records = notesAtHome("soundbite")
-    return (id) => {
-      const audio = takeAtHome(voiceKept(id))
-      return audio === "held" ? records(id) : audio
-    }
-  })
 }
 
 /**
@@ -226,9 +216,7 @@ export function tellWhereKept(): void {
   sceneNotesFrom(askAudio)
   reflectionNotesKept(voiceKept)
   reflectionAudioFrom(askAudio)
-  const bites = soundbiteKeeping()
-  bites?.keptWhere(voiceKept)
-  bites?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
+  soundbiteKeeping()?.audioFrom(askAudio, homeHasNoSound, homeLacksSound)
   studioKeeping()?.atHome((id) => voiceKept(id).place === "home")
   holdNotes()
 }

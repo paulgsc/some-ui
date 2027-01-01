@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { CarBluetooth } from "@/components/settings/car-bluetooth"
 import { DeviceLimits } from "@/components/settings/device-limits"
+import { ShareWithAgent } from "@/components/settings/device-share-with-agent"
 import { SettingsPage } from "@/components/settings/settings-page"
 import { WakeAlarm } from "@/components/settings/wake-alarm"
 
@@ -12,6 +13,7 @@ const PhonePage = (): JSX.Element => (
       <>
         <CarBluetooth />
         <WakeAlarm />
+        <ShareWithAgent />
         <DeviceLimits concern="phone" />
       </>
     ) : null}

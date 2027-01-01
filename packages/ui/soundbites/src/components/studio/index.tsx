@@ -52,7 +52,7 @@ export const Studio = ({
   initialProject,
   initialScene,
 }: StudioProps): JSX.Element => {
-  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount, as the soundbites page's is */
+  /* oxlint-disable owner-guard/no-mount-snapshot -- the runtime is created once per mount */
   const [runtime] = useState(() =>
     createStudio(
       { ...phoneStudioPorts(), ...ports },

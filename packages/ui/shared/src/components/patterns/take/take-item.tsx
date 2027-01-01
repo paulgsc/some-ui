@@ -116,6 +116,8 @@ export const TakeNotices = ({
     return (
       <RefusalNotice
         refusal={typeof full === "string" ? toPage(full, fullPage) : full}
+        dismissible
+        onDismiss={onDismiss}
       />
     )
   const { said } = view
@@ -224,8 +226,8 @@ export type TakeRowsProps = Pick<
 /**
  * An item's takes as rows: its current takes, then the earlier ones a Redo
  * superseded, collapsed (D2). `TakeItem` draws them under its button; a
- * screen whose button sits apart from its list (the Soundbites page, its
- * button in the header) draws `TakeButton` and these where each goes.
+ * screen whose button sits apart from its list draws `TakeButton` and these
+ * where each goes.
  */
 export const TakeRows = ({
   view,
