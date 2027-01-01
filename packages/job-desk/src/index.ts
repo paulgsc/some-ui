@@ -59,6 +59,13 @@ export {
   JobGoingOnSchema,
   parseJobGoingOn,
 } from "./going-on"
+export type { JobSuggestion } from "./suggestion"
+export {
+  JobSuggestionSchema,
+  parseJobSuggestion,
+  suggestionFileName,
+  suggestionFindings,
+} from "./suggestion"
 export type { Owed, OwedInput } from "./brief-owed"
 export { MAX_OWED_PER_RUN, owed } from "./brief-owed"
 export type { Appointment, JobBooking } from "./booking"

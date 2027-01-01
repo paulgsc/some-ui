@@ -9,6 +9,7 @@ import {
   postingRef,
   type Reading,
 } from "./boards"
+import { isSameName, nameForms } from "./company-name"
 import { folded } from "./fingerprint"
 import { RUN_HOSTS } from "./policy"
 import {
@@ -344,9 +345,17 @@ function outcomeOf(
           .filter(([, is]) => is === verdict)
           .map(([part]) => part)
           .join(" and ")
+        const isNamedAlike =
+          names.company !== "same" &&
+          posting.company !== null &&
+          isSameName(nameForms(job.company), nameForms(posting.company))
+        const but = isNamedAlike ? "; its company is written another way" : ""
         return verdict === "other"
-          ? { is: "another", why: `its ${which} is another` }
-          : { is: "unknown", why: `its ${which} can't be told to be the same` }
+          ? { is: "another", why: `its ${which} is another${but}` }
+          : {
+              is: "unknown",
+              why: `its ${which} can't be told to be the same${but}`,
+            }
       }
       const from =
         posting.source !== "page" || isPageOfHiringSystem(link)

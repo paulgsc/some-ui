@@ -18,7 +18,9 @@
  * - `some-ui.job-going-on/1`, `going-on-<id>.json`: news that an application
  *   goes on, asking nothing (#4607; `also`);
  * - `some-ui.job-ties/1`, `ties-<message id>.json`: what ties a message to
- *   others, as codes (#4720; `also`).
+ *   others, as codes (#4720; `also`);
+ * - `some-ui.job-suggestion/1`, `suggestion-<id>.json`: a job a board
+ *   suggested, which the owner didn't apply to (#4721; `also`).
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -412,6 +414,79 @@ export function tiesRefusal(
     return "ties must each be a kind and its code"
   }
   return stampRefusal(body, name, "", "email")
+}
+
+/** `suggestion-<id>.json`, the id the body carries. */
+export const SUGGESTION_NAME = /^suggestion-[A-Za-z0-9_-]{1,64}\.json$/
+
+const SUGGESTION_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "company",
+  "title",
+  "location",
+  "pay",
+  "board",
+  "on",
+  "sent",
+])
+
+const SUM = String.raw`\$\d{1,3}(?:,?\d{3})*(?:\.\d{1,2})?[KkMm]?`
+const UNIT = String.raw`(?:\/(?:hr|hour|day|wk|week|mo|month|yr|year)| (?:an?|per) (?:hour|day|week|month|year))`
+/** `SUGGESTED_PAY` in job-desk's `suggestion.ts`: sums and their units, never words. */
+const SUGGESTED_PAY = new RegExp(
+  String.raw`^(?:(?:From|Up to) )?${SUM}${UNIT}?(?:(?: ?[-–—] ?| to )${SUM}${UNIT}?)?$`
+)
+const MAX_PAY = 60
+
+/** `SUGGESTION_ID` in job-desk: `mail-` and the Gmail message's id, so no word fits in one. */
+const SUGGESTION_ID = /^mail-[0-9a-f]{1,32}(?:-a[2-9])?$/
+
+/** What a suggested job says of itself, in its file and in home's index alike. */
+export const SUGGESTED: Readonly<Record<string, (value: unknown) => boolean>> =
+  {
+    id: (value) => typeof value === "string" && SUGGESTION_ID.test(value),
+    company: (value) => isLine(value, MAX_PART),
+    title: (value) => isLine(value, MAX_PART),
+    location: (value) => isLine(value, MAX_PART),
+    pay: (value) =>
+      value === null ||
+      (typeof value === "string" &&
+        value.length <= MAX_PAY &&
+        SUGGESTED_PAY.test(value)),
+    board: (value) => BOARDS.has(value),
+  }
+
+/**
+ * README, "What a put must satisfy": a job a board suggested is its id, the
+ * job's company, title and place as the email names them, its pay as sums
+ * alone or null, the board, and the day and instant it was sent, and nothing
+ * else: no link and no other word of the email.
+ */
+export function suggestionRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    SUGGESTION_KEYS,
+    "a suggested job carries no audio",
+    "a suggested job names no Drive file",
+    "suggested job"
+  )
+  if (shape !== null) return shape
+  // A key given twice would keep, in the bytes, a value nothing here read.
+  if (!isPlainlyWritten(text, body) && text !== `${JSON.stringify(body)}\n`) {
+    return "a suggested job is written as JSON.stringify writes it"
+  }
+  const stamp = stampRefusal(body, name, "suggestion-", "suggested job")
+  if (stamp !== null) return stamp
+  const wrong = Object.entries(SUGGESTED).find(
+    ([key, holds]) => !holds(body[key])
+  )
+  return wrong === undefined ? null : `a suggested job's ${wrong[0]} is wrong`
 }
 
 /** `step-<outcomeId>.json`: the id the body carries is `step-<outcomeId>`. */
