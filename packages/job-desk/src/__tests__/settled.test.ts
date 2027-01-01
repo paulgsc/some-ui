@@ -3,6 +3,7 @@
  * nothing no check has settled for good is trashed, by the rule and by the
  * commands that print what goes.
  */
+import * as fs from "node:fs"
 import {
   mkdirSync,
   mkdtempSync,
@@ -256,6 +257,81 @@ describe.each([
           goes ? ["mail-1", "mail-3"] : ["mail-1"]
         )
       }
+    }
+  )
+
+  it.runIf(command === "steps")(
+    "`flush` reads the label's listing beside the same folder",
+    async () => {
+      const kept = (id: string): unknown => ({
+        id,
+        day: "2026-07-01",
+        kept: true,
+        inbox: false,
+        starred: false,
+      })
+      const flush = (...args: ReadonlyArray<string>): Promise<unknown> =>
+        run("flush", at, ...args)
+      await expect(flush("2027-01-06")).rejects.toThrow("kept.json")
+      put("kept.json", JSON.stringify({ messages: [kept("f1")] }))
+      const none = { flush: [], later: 0 }
+      // Switched off, as MAIL-EVERY.md has it.
+      expect(await flush("2027-01-06")).toEqual(none)
+      vi.doMock("node:fs", () => ({
+        ...fs,
+        readFileSync: (path: string, as: "utf8"): string =>
+          path.endsWith("MAIL-EVERY.md")
+            ? "**Empty the kept label: on.**"
+            : readFileSync(path, as),
+      }))
+      try {
+        const gone = { flush: ["mail-f1"], later: 0 }
+        expect(await flush("2027-01-06")).toEqual(gone)
+        expect(await flush("2026-12-27")).toEqual(none)
+        // Each thing it reads beside the listing can hold it.
+        const booked = "outcome/booking-mail-f1-f2.json"
+        put(
+          booked,
+          JSON.stringify({
+            schema: "some-ui.job-booking/1",
+            id: "booking-mail-f1-f2",
+            outcomeId: "mail-f1",
+            sent: "2027-01-02T18:00:00Z",
+            says: "cancelled",
+          })
+        )
+        expect(await flush("2027-01-06")).toEqual(none)
+        rmSync(join(at, booked))
+        put(
+          "brief/job-brief-mail-f1.json",
+          JSON.stringify({
+            ...FileSchema.parse(
+              JSON.parse(
+                readFileSync(
+                  new URL("../sample.brief.json", import.meta.url),
+                  "utf8"
+                )
+              )
+            ),
+            outcomeId: "mail-f1",
+          })
+        )
+        put("kept.json", JSON.stringify({ messages: [kept("f1"), kept("1")] }))
+        rmSync(join(at, "outcome/waiting-mail-1.json"))
+        // The deck's day is Dec 12, and the index has my answer of Dec 2.
+        expect(await flush("2026-12-30")).toEqual(none)
+        expect(await flush("2027-01-06")).toEqual({
+          flush: ["mail-1"],
+          later: 0,
+        })
+        expect(await flush("2027-02-01")).toEqual({
+          flush: ["mail-1", "mail-f1"],
+          later: 0,
+        })
+      } finally {
+        vi.doUnmock("node:fs")
+      }
+      await expect(flush("2027-01-06", START)).rejects.toThrow("usage:")
     }
   )
 
