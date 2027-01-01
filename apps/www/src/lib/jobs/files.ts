@@ -55,6 +55,7 @@ import {
   untouchedReported,
 } from "./sent"
 import {
+  byRecorded,
   debriefOf,
   decisionOf,
   fitNotesOf,
@@ -131,7 +132,7 @@ function since(state: JobsState, kind: ShareKind): ReadonlyArray<JobEvent> {
  * `decisions-<day>.json`: each pick decided or debriefed since the last
  * decisions share that arrived, as it stands now; the picks of an earlier
  * day's digest nobody touched; disagreements, outcomes and outcomes taken
- * back since. Null when there is nothing new to say.
+ * back since; my answers to next steps, and the board messages I read. Null when there is nothing new to say.
  */
 export function decisionsFile(
   state: JobsState,
@@ -242,12 +243,23 @@ export function decisionsFile(
     const on = e.answer === "scheduled" ? e.on : undefined
     return [{ id, at, outcomeId, answer, ...(on === undefined ? {} : { on }) }]
   })
+  // What a board's message asks, for the run to draft an answer to (#4715):
+  // the newest I read of each request.
+  const messages = [
+    ...new Map(
+      byRecorded(fresh.filter((e) => e.type === "message-read")).map((e) => [
+        e.outcomeId,
+        { id: e.id, at: e.at, outcomeId: e.outcomeId, asks: e.asks },
+      ])
+    ).values(),
+  ]
   if (
     picks.length +
       disagreements.length +
       outcomes.length +
       withdrawals.length +
-      nextSteps.length ===
+      nextSteps.length +
+      messages.length ===
     0
   )
     return null
@@ -263,6 +275,7 @@ export function decisionsFile(
     outcomes,
     withdrawals,
     nextSteps,
+    ...(messages.length === 0 ? {} : { messages }),
   })
   if (!parsed.success) return unshareable("decisions", parsed.error.issues)
   const file: Decisions = parsed.data

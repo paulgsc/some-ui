@@ -189,6 +189,8 @@ export const BRIEF_WORDS = {
   done: "I’ve done it",
   /** The same, of a message on a job board, whether or not it asked for anything (C3170). */
   dealtThere: "I’ve dealt with it there",
+  /** In its place, and first, once there is a draft to send there (#4715). */
+  sentIt: "I’ve sent it",
   /** In its place while the day it is set for is to come (JT9). */
   inDiary: "It’s in my diary",
   noGo: "Not interested",

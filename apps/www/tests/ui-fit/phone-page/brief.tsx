@@ -7,7 +7,7 @@
  * job asks for three things: two that wait and one I scheduled (C3078).
  */
 import type { JSX } from "react"
-import { sampleBrief } from "@some-ui/job-desk/sample"
+import { sampleBrief, sampleDigest } from "@some-ui/job-desk/sample"
 
 import {
   REPLACED,
@@ -19,6 +19,7 @@ import { COMPANY_ASKS, seedCompany } from "@/test-support/jobs-company"
 import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
+import { isFile } from "@/lib/jobs/files"
 import { askOwner } from "@/lib/jobs/voice-forms"
 import { BriefScreen } from "@/components/jobs/brief"
 import { ComingUp } from "@/components/jobs/brief-links"
@@ -189,6 +190,7 @@ const Work = (): JSX.Element => {
     note: "",
     wholeJob: false,
     openedOn: "2026-12-29",
+    asks: null,
   })
   jobs.answerOutcome("mail-18f0000000000008", { answer: "later" })
   jobs.answerOutcome("mail-18f0000000000005", { answer: "scheduled" })
@@ -271,8 +273,82 @@ const Pass = (): JSX.Element => {
     note: "",
     wholeJob: true,
     openedOn: "2026-12-29",
+    asks: null,
   })
   return <PassSlide />
+}
+
+const BoardSlide = slide("13", 3)
+const BOARD_ASK = "mail-18f0000000000013"
+
+/** A message on a job board: what I typed of it, kept on this phone (#4715). */
+const BoardPaste = (): JSX.Element => {
+  seedInbox()
+  phoneJobs().draft(askOwner(BOARD_ASK), {
+    form: "ask",
+    open: null,
+    day: "",
+    note: "",
+    wholeJob: false,
+    openedOn: "2026-12-29",
+    asks: BOARD_ASKS,
+  })
+  return <BoardSlide />
+}
+
+const BOARD_ASKS =
+  "Thanks for applying! Before we go on, could you tell us:\n\n1. When could you start?\n2. Have you run a weekly report end to end?\n3. What pay are you looking for?"
+
+let read = false
+const seedRead = (): void => {
+  seedInbox()
+  if (read) return
+  read = true
+  phoneJobs().readMessage(BOARD_ASK, BOARD_ASKS)
+}
+
+/** The same once I pasted it, before home has it. */
+const BoardUnsent = (): JSX.Element => {
+  seedRead()
+  return <BoardSlide />
+}
+
+/** And once home does, its draft on its way. */
+const BoardAsked = (): JSX.Element => {
+  seedRead()
+  const { keeping } = phoneJobs()
+  const file = keeping.outgoing("decisions")
+  if (isFile(file)) keeping.filed("decisions", file)
+  return <BoardSlide />
+}
+
+/** And once the morning run drafted an answer, with what it lacks. */
+const BoardDrafted = (): JSX.Element => {
+  seedRead()
+  const jobs = phoneJobs()
+  const from = jobs
+    .getSnapshot()
+    .state.log.find((e) => e.type === "message-read")?.id
+  if (from === undefined) throw new Error("no message kept")
+  jobs.keeping.fetched(
+    [
+      {
+        ...sampleDigest(),
+        day: "2026-12-29",
+        replies: [
+          {
+            outcomeId: BOARD_ASK,
+            from,
+            draft:
+              "Hi, and thanks for getting back to me.\n\nYes: at my last job I owned a weekly sales report end to end, from the SQL that gathered it to the summary the team read on Mondays.\n\nI’d be glad to walk you through how it was built.",
+            lacks: ["The day you could start", "The pay you’re looking for"],
+          },
+        ],
+      },
+    ],
+    undefined
+  )
+  return <BoardSlide />
 }
 
 /** An ask no brief has come for, where I answer it. */
@@ -318,6 +394,10 @@ export const BRIEF_FIXTURES = {
   "ask-moved": routed(Moved, "/jobs/brief/x"),
   "ask-notice": routed(slide("13", 0), "/jobs/brief/x"),
   "ask-board": routed(slide("13", 3), "/jobs/brief/x"),
+  "ask-board-paste": routed(BoardPaste, "/jobs/brief/x"),
+  "ask-board-unsent": routed(BoardUnsent, "/jobs/brief/x"),
+  "ask-board-asked": routed(BoardAsked, "/jobs/brief/x"),
+  "ask-board-drafted": routed(BoardDrafted, "/jobs/brief/x"),
   "ask-bare": routed(AskBare, "/jobs/brief/x"),
 }
 

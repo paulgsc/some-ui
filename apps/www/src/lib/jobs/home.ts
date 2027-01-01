@@ -208,6 +208,8 @@ export type JobsRecordPort = {
   ) => void
   /** The file of `kind` to file now, as the runtime builds it. */
   outgoing: (kind: ShareKind) => Outgoing
+  /** Whether home keeps a message I read on a job board, once it says (#4715). */
+  takesMessages: () => Promise<boolean>
   /** Whether home keeps the days a file said, with its share, once it says (#4395). */
   takesUntouched: () => Promise<boolean>
   /**
@@ -307,12 +309,19 @@ export function eventKeys(
 
 /** Step 1. One home fails at keeps waiting only what needs it, or shares a moment
  * with what does (ITEM1). */
-const sendEvents = (
+const sendEvents = async (
   keeping: JobsRecordPort,
   send: HomeCall,
   learned: Learned
 ): Promise<HomeExchanged> => {
-  const going = homeOutbox(keeping.state())
+  const owed = homeOutbox(keeping.state())
+  // An older home refuses the kind, so it stays here, and waits for a newer.
+  const isHeldBack =
+    owed.some((e) => e.type === "message-read") &&
+    !(await keeping.takesMessages())
+  const going = isHeldBack
+    ? owed.filter((e) => e.type !== "message-read")
+    : owed
   const keys = eventKeys(going)
   return eachInTurn(
     eventTurns(keeping),

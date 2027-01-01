@@ -107,6 +107,32 @@ export function homeOutbox(state: JobsState): ReadonlyArray<JobEvent> {
   return state.log.filter((e) => !held.has(e.id) && !refused.has(e.id))
 }
 
+/**
+ * When home had a decisions file with the event `id` in it, which is where the
+ * daily run reads it, or null while it has none. This phone's file has it by
+ * its place in the log; another phone's can't be matched so, and is taken to
+ * have what came from home and was recorded before it.
+ */
+export function filedAt(state: JobsState, id: string): string | null {
+  const at = state.log.findIndex((e) => e.id === id)
+  if (at === -1) return null
+  const received = new Set(state.home.received)
+  const recorded = Date.parse(state.log[at]?.at ?? "")
+  const unvouched = new Set(state.home.unvouched)
+  const arrived = new Map(
+    state.log.flatMap((e) => (e.type === "arrived" ? [[e.shareId, e.at]] : []))
+  )
+  for (const [index, e] of state.log.entries()) {
+    if (e.type !== "shared" || e.kind !== "decisions") continue
+    const when = arrived.get(e.id)
+    const hasIt = received.has(e.id)
+      ? received.has(id) && Date.parse(e.at) >= recorded
+      : !unvouched.has(e.id) && at < coveredBy(e, index)
+    if (when !== undefined && hasIt) return when
+  }
+  return null
+}
+
 /** Whether the files of share `shareId` were said to have arrived. */
 function hasArrived(state: JobsState, shareId: string): boolean {
   return state.log.some((e) => e.type === "arrived" && e.shareId === shareId)

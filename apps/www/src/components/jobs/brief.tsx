@@ -13,7 +13,7 @@
 import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
-import type { StepState } from "@some-ui/job-desk"
+import type { Board, StepState } from "@some-ui/job-desk"
 import { MAX_ANSWER_NOTE, pacificDay } from "@some-ui/job-desk"
 import {
   Button,
@@ -32,6 +32,8 @@ import { useMinuteClock, useOpenedDay } from "@/lib/clock"
 import { useHomeMayTake } from "@/lib/home-link/use-home-may-take"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS, SLIDES } from "@/lib/jobs/ask-words"
+import type { BoardMessage } from "@/lib/jobs/board-message"
+import { boardMessage, MESSAGE_EPOCH } from "@/lib/jobs/board-message"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import type { BriefView } from "@/lib/jobs/briefs"
 import { briefView } from "@/lib/jobs/briefs"
@@ -45,7 +47,8 @@ import {
   withoutSlippedPlans,
 } from "@/lib/jobs/course"
 import type { AskDraft } from "@/lib/jobs/drafts"
-import { draftOf } from "@/lib/jobs/drafts"
+import { askDraftOrNone, draftOf } from "@/lib/jobs/drafts"
+import { MESSAGE_WORDS } from "@/lib/jobs/message-words"
 import type { Answer } from "@/lib/jobs/model"
 import { askOwner, draftVoice } from "@/lib/jobs/voice-forms"
 import { inboxWaitsThere, inboxWaitsWhy } from "@/lib/jobs/words"
@@ -59,6 +62,7 @@ import {
   CompanySlide,
   SlideTabs,
 } from "./ask-slides"
+import { BoardMessageCard } from "./board-message"
 import { levelsOf, Trail } from "./concerns"
 import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
 import { Reasons } from "./reasons"
@@ -119,6 +123,37 @@ function useOpenedAt(initialOutcomeId: string): {
   }
 }
 
+/**
+ * Where its message on a job board stood when I opened it, and what I did with
+ * it since: a draft come meanwhile waits for the next visit, so it never moves
+ * the answers under my thumb (HS1). Only whether home has my paste is read as
+ * it is now.
+ */
+function useBoardMessage(outcomeId: string): {
+  readonly atOpen: BoardMessage
+  readonly now: BoardMessage
+  /** Takes in what I just kept of it. */
+  readonly follow: () => void
+} {
+  const { state } = useJobs()
+  const day = useOpenedDay()
+  const live = boardMessage(state, outcomeId, day)
+  const [seen, setSeen] = useState({ day, atOpen: live, now: live })
+  if (seen.day !== day) setSeen({ day, atOpen: live, now: live })
+  const { atOpen, now } = seen
+  return {
+    atOpen,
+    now:
+      now.is === "asked" && live.is === "asked" && now.asks === live.asks
+        ? { ...now, isHome: live.isHome }
+        : now,
+    follow: (): void => {
+      const { state: kept } = phoneJobs().getSnapshot()
+      setSeen({ day, atOpen, now: boardMessage(kept, outcomeId, day) })
+    },
+  }
+}
+
 /** Back to the wing: the phone's alone, as the deck is (`apk`). */
 const BackLink = (): JSX.Element | null =>
   hasAudience("apk") ? (
@@ -175,6 +210,7 @@ const KEPT = {
   later: W.keptForLater,
   begun: W.begun,
   partly: W.keptPartly,
+  asked: MESSAGE_WORDS.kept,
   ended: W.waitsNoMore,
   "not-kept": W.notKept,
 } as const
@@ -189,19 +225,53 @@ const BLANK: AskDraft = {
   note: "",
   wholeJob: false,
   openedOn: null,
+  asks: null,
 }
 
 /** Keeps `draft` of the ask as I leave it, or lets go of one that says nothing. */
 const keepDraft = (outcomeId: string, draft: AskDraft): void =>
-  phoneJobs().draft(
-    askOwner(outcomeId),
-    draft.open === null &&
-      draft.day === "" &&
-      draft.note === "" &&
-      draft.openedOn === null
-      ? null
-      : draft
-  )
+  phoneJobs().draft(askOwner(outcomeId), askDraftOrNone(draft))
+
+/**
+ * Under the way to the board, what to do there by where its message stands:
+ * the line, and the one in its place once I opened it on `openedOn`. The line
+ * is null where the plain one does.
+ */
+function toBoard(
+  board: Board,
+  message: BoardMessage,
+  openedOn: string | null,
+  /** Whether the field to paste in shows. */
+  isOpen: boolean
+): { line: string | null; opened: string | null } {
+  const plain = {
+    line: null,
+    opened: openedOn === null ? null : ASK_WORDS.opened(openedOn),
+  }
+  switch (message.is) {
+    case "unread": {
+      if (!isOpen) return plain
+      return {
+        line: MESSAGE_WORDS.toPaste(board),
+        opened:
+          openedOn === null ? null : MESSAGE_WORDS.openedToPaste(openedOn),
+      }
+    }
+    case "asked": {
+      return message.isLate
+        ? plain
+        : { line: MESSAGE_WORDS.toWait(board), opened: null }
+    }
+    case "drafted": {
+      return message.draft === null
+        ? plain
+        : { line: MESSAGE_WORDS.toSend(board), opened: null }
+    }
+    default: {
+      return assertNever(message)
+    }
+  }
+}
 
 /** The last card's answer: one tap records it, with my words if I wrote some. */
 const Decide = ({
@@ -209,6 +279,7 @@ const Decide = ({
   said,
   aheadOn,
   onBoard,
+  hasDraft,
   mayGo,
   others,
   draft,
@@ -221,6 +292,8 @@ const Decide = ({
   aheadOn: string | null
   /** Whether what they wrote is on a job board, so done is done there. */
   onBoard: boolean
+  /** Whether there is a draft to send there, so sending it is what I most likely did. */
+  hasDraft: boolean
   /** Whether it was read from my mail and waits on me no more, so its email may be gone from the inbox. */
   mayGo: boolean
   /** What else its job asked when I opened it. */
@@ -267,10 +340,35 @@ const Decide = ({
   // screen reader says that it changes what I said.
   const named = (words: string): string =>
     said === null ? words : `${W.changeMind}: ${words}`
-  const done = aheadOn !== null ? W.inDiary : onBoard ? W.dealtThere : W.done
+  const isSending = hasDraft && aheadOn === null
+  const done =
+    aheadOn !== null
+      ? W.inDiary
+      : hasDraft
+        ? W.sentIt
+        : onBoard
+          ? W.dealtThere
+          : W.done
+  const doneButton = (
+    <Button
+      type="button"
+      aria-label={named(done)}
+      variant={isSending && open === null ? "default" : "outline"}
+      onClick={() =>
+        answer(
+          aheadOn === null
+            ? { answer: "done" }
+            : { answer: "scheduled", on: aheadOn }
+        )
+      }
+    >
+      {done}
+    </Button>
+  )
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
+        {isSending && doneButton}
         <Button
           type="button"
           aria-label={named(W.scheduled)}
@@ -280,20 +378,7 @@ const Decide = ({
         >
           {W.scheduled}
         </Button>
-        <Button
-          type="button"
-          aria-label={named(done)}
-          variant="outline"
-          onClick={() =>
-            answer(
-              aheadOn === null
-                ? { answer: "done" }
-                : { answer: "scheduled", on: aheadOn }
-            )
-          }
-        >
-          {done}
-        </Button>
+        {!isSending && doneButton}
         <Button
           type="button"
           aria-label={named(W.noGo)}
@@ -399,6 +484,12 @@ export const BriefScreen = ({
   // What I began on it, kept on this phone until I say (`./drafts`).
   const draft = draftOf(drafts, askOwner(outcomeId), "ask") ?? BLANK
   const isOwed = view.step.state === "owed"
+  // What I read or copied stays while I look, once I said what I did (HS1).
+  const [wasOwed] = useState(isOwed)
+  const showsMessage =
+    view.board !== null && (isOwed || wasOwed || draft.asks !== null)
+  const takesMessage = useHomeMayTake(MESSAGE_EPOCH)
+  const message = useBoardMessage(outcomeId)
   /** Where Today has it, or nowhere once it waits on me no more. */
   const placeNow = (): Ask["at"] | undefined =>
     asksOf(state, drafts, today).find((a) => a.id === outcomeId)?.at
@@ -421,6 +512,14 @@ export const BriefScreen = ({
     setKept(isKept ? "later" : "not-kept")
   }
   const said = saidOf(view.step, view.answer)
+  const there = showsMessage
+    ? toBoard(
+        view.board,
+        message.now,
+        said === null ? draft.openedOn : null,
+        takesMessage || draft.asks !== null
+      )
+    : null
   const names = view.names
   const page = Math.min(Math.max(card, 0), SLIDES.length - 1)
   const slide = SLIDES[page]
@@ -464,7 +563,12 @@ export const BriefScreen = ({
         (kept !== "begun" || placeNow() === "started") && (
           <Notice
             key={keptNth}
-            passing={kept === "kept" || kept === "later" || kept === "begun"}
+            passing={
+              kept === "kept" ||
+              kept === "later" ||
+              kept === "begun" ||
+              kept === "asked"
+            }
             tone={
               kept === "not-kept" || kept === "partly" ? "warning" : "neutral"
             }
@@ -523,9 +627,33 @@ export const BriefScreen = ({
             <ActionSlide
               view={view}
               opened={
-                said === null && draft.openedOn !== null
-                  ? ASK_WORDS.opened(draft.openedOn)
-                  : null
+                there !== null
+                  ? there.opened
+                  : said === null && draft.openedOn !== null
+                    ? ASK_WORDS.opened(draft.openedOn)
+                    : null
+              }
+              toBoard={there?.line ?? null}
+              messageAtOpen={message.atOpen.is}
+              message={
+                showsMessage && (
+                  <BoardMessageCard
+                    board={view.board}
+                    message={message.now}
+                    typed={draft.asks}
+                    takes={takesMessage}
+                    isOver={!isOwed}
+                    isFirst={message.atOpen.is === "drafted"}
+                    onType={(asks) => keepDraft(outcomeId, { ...draft, asks })}
+                    onRead={(asks) => {
+                      const isKept = phoneJobs().readMessage(outcomeId, asks)
+                      if (isKept) message.follow()
+                      setKept(
+                        !isKept ? "not-kept" : asks === null ? "kept" : "asked"
+                      )
+                    }}
+                  />
+                )
               }
               onOpen={() => {
                 if (!isOwed) return
@@ -546,6 +674,11 @@ export const BriefScreen = ({
                   said={said}
                   aheadOn={view.aheadOn}
                   onBoard={view.board !== null}
+                  hasDraft={
+                    showsMessage &&
+                    message.atOpen.is === "drafted" &&
+                    message.atOpen.draft !== null
+                  }
                   mayGo={
                     view.wrote !== null &&
                     (said !== null || view.replacedBy !== null)

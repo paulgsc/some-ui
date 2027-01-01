@@ -822,6 +822,7 @@ describe("asksOf", () => {
       note: "",
       wholeJob: false,
       openedOn: TODAY,
+      asks: null,
     })
     expect(jobs.answerOutcome(OFFER, { answer: "later" })).toBe(true)
     jobs.answerOutcome(PINE, { answer: "scheduled" })
@@ -917,6 +918,7 @@ describe("asksOf", () => {
       note: "Too low",
       wholeJob: false,
       openedOn: null,
+      asks: null,
     } as const
     jobs.draft(askOwner(id), draft)
     jobs.answerOutcome(id, { answer: "later" })
@@ -930,6 +932,7 @@ describe("asksOf", () => {
       day: "2026-12-31",
       wholeJob: true,
       openedOn: "2026-12-29",
+      asks: null,
     } as const
     again.draft(askOwner(id), more)
     expect(createJobsRuntime(given).getSnapshot().drafts).toEqual({
@@ -1227,6 +1230,7 @@ describe("nextStepOf", () => {
     request: null,
     via: null,
     board: null,
+    message: "unread",
   } as const
 
   it("never guesses: a job it can't match, or a screen no deck explains, needs clarifying", () => {
@@ -1239,6 +1243,9 @@ describe("nextStepOf", () => {
     expect(nextStepOf(base)).toBe("answer")
     expect(nextStepOf({ ...base, board: "linkedin" })).toBe("read-on-board")
     expect(nextStepOf({ ...base, kind: "assessment" })).toBe("see-task")
+    const pasted = { ...base, matched: false, board: "indeed" } as const
+    expect(nextStepOf({ ...pasted, message: "asked" })).toBe("draft-coming")
+    expect(nextStepOf({ ...pasted, message: "drafted" })).toBe("send-draft")
   })
 
   it("tells a time that is set from times to choose among", () => {

@@ -118,6 +118,7 @@ function keeping(
       k.current = step(k.current, { type: "file-refused", kind, says })
     },
     takesUntouched: (): Promise<boolean> => Promise.resolve(false),
+    takesMessages: (): Promise<boolean> => Promise.resolve(false),
     fileTaken: (name: string): void => {
       k.current = step(k.current, { type: "file-taken", name })
     },
@@ -445,6 +446,40 @@ describe("exchangeJobs", () => {
       takenFiles: [],
     })
     expect(homeOutbox(k.current)).toEqual([])
+  })
+
+  it("keeps a message I read on a board here till home takes one, and holds nothing else back for it (#4715)", async () => {
+    const read: JobEvent = {
+      id: "m1",
+      at: "2026-10-19T09:00:00Z",
+      type: "message-read",
+      outcomeId: "e1",
+      asks: "When could you start?",
+    }
+    let isTaken = false
+    const k = {
+      ...keeping({ ...withLog, log: [read, ...withLog.log] }),
+      takesMessages: vi.fn(() => Promise.resolve(isTaken)),
+    }
+    const sent = (calls: ReadonlyArray<Call>): Array<string> =>
+      calls.flatMap((c) =>
+        c.method === "PUT" && c.path.startsWith("/jobs/events/")
+          ? [c.path.slice("/jobs/events/".length)]
+          : []
+      )
+    const old = home(holding())
+    expect(await exchangeJobs(k, old.send)).toEqual({ kind: "synced" })
+    expect(sent(old.calls)).toEqual(withLog.log.map((e) => e.id))
+    expect(homeOutbox(k.state())).toEqual([read])
+    isTaken = true
+    const newer = home(holding())
+    expect(await exchangeJobs(k, newer.send)).toEqual({ kind: "synced" })
+    expect(sent(newer.calls)).toEqual(["m1"])
+    expect(homeOutbox(k.state())).toEqual([])
+    // With none to send, home isn't asked.
+    k.takesMessages.mockClear()
+    await exchangeJobs(k, home(holding()).send)
+    expect(k.takesMessages).not.toHaveBeenCalled()
   })
 
   it("keeps what home confirmed when the exchange stops part way", async () => {

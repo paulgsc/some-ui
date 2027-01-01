@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CompatAsked } from "@/lib/home-link/compat-read"
 import type { Answer, JobEvent, Outcome } from "@/lib/jobs/model"
+import type { JobsRuntime } from "@/lib/jobs/runtime"
 
 /** The epoch this build's copy of home is at, and what the paired one says of the build. */
 const home = vi.hoisted((): { epoch: number; deploy: string | null } => ({
@@ -1425,6 +1426,7 @@ describe("an exact request's slides (JC4)", () => {
         note: "Bad hours",
         wholeJob: false,
         openedOn: null,
+        asks: null,
       })
     })
     click("Not interested")
@@ -1650,5 +1652,327 @@ describe("an exact request's slides (JC4)", () => {
     ).toBe("step")
     fireEvent.click(screen.getByRole("button", { name: "Your answer" }))
     expect(onCard).toHaveBeenCalledWith(3)
+  })
+})
+
+/** A message on Indeed, whose notice I have and no brief of: its last slide. */
+async function showMessage(epoch = 99): Promise<JobsRuntime> {
+  home.epoch = epoch
+  vi.setSystemTime(new Date("2026-12-12T20:00:00Z"))
+  mockJobs()
+  const { phoneJobs } = await import("@/lib/jobs")
+  const { BOARD_NOTICE_NOTES } = await import("@some-ui/job-desk")
+  const jobs = phoneJobs()
+  jobs.keeping.merged(
+    [
+      {
+        id: "mail-n1",
+        at: "2026-12-12T18:00:00Z",
+        type: "mail-waiting",
+        event: "reply",
+        on: "2026-12-12",
+        note: BOARD_NOTICE_NOTES.indeed ?? "",
+        company: "Acme",
+        source: "mail",
+      },
+    ],
+    true,
+    0
+  )
+  const { BriefScreen } = await import("@/components/jobs/brief")
+  render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+  return jobs
+}
+
+describe("a message on a job board, pasted here (#4715)", () => {
+  const ASKS = "When could you start?"
+  const field = (): HTMLTextAreaElement =>
+    screen.getByLabelText<HTMLTextAreaElement>("What they wrote")
+  const button = (name: string): HTMLElement =>
+    screen.getByRole("button", { name })
+  const type = (value: string): void => {
+    fireEvent.change(field(), { target: { value } })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+  })
+
+  it("is offered by no build or home too old to keep it, and by both new enough", async () => {
+    await showMessage(66)
+    expect(screen.queryByLabelText("What they wrote")).toBeNull()
+    cleanup()
+    vi.resetModules()
+    home.deploy = null
+    await showMessage(67)
+    expect(field()).toBeTruthy()
+    // One home says is older withdraws it while nothing is typed.
+    await homeSays("behind")
+    expect(screen.queryByLabelText("What they wrote")).toBeNull()
+  })
+
+  it("keeps what I typed while home is too old, with nothing to send it by", async () => {
+    const jobs = await showMessage()
+    type(ASKS)
+    await homeSays("behind")
+    expect(field().value).toBe(ASKS)
+    expect(screen.queryByRole("button", { name: "Draft an answer" })).toBeNull()
+    expect(screen.getByText(/Home needs updating/)).toBeTruthy()
+    expect(jobs.getSnapshot().state.log).toHaveLength(1)
+  })
+
+  it("settles one that asked for nothing, in one tap", async () => {
+    const jobs = await showMessage()
+    fireEvent.click(button("It asked for nothing"))
+    expect(jobs.getSnapshot().state.log.slice(1)).toMatchObject([
+      { type: "message-read", asks: null },
+      { type: "answered", outcomeId: "mail-n1", answer: "done" },
+    ])
+  })
+
+  it("goes from the paste to the copied draft, saying where it is on the way", async () => {
+    const write = vi.fn(() => Promise.resolve())
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } })
+    try {
+      const jobs = await showMessage()
+      expect(
+        screen.getByText(
+          "It opens your messages on Indeed. Paste what they wrote below, or say what you did."
+        )
+      ).toBeTruthy()
+      fireEvent.click(screen.getByRole("link", { name: "Open it on Indeed" }))
+      expect(
+        screen.getByText(
+          "You opened it Dec 12. Paste what they wrote below, or say what you did."
+        )
+      ).toBeTruthy()
+      type(ASKS)
+      expect(
+        screen.queryByRole("button", { name: "It asked for nothing" })
+      ).toBeNull()
+      fireEvent.click(button("Draft an answer"))
+      expect(
+        screen.getByText(
+          "Kept. Your draft comes with the morning run after it reaches home."
+        )
+      ).toBeTruthy()
+      // The field is shut, and it still waits on me to be answered there.
+      expect(screen.queryByLabelText("What they wrote")).toBeNull()
+      expect(screen.getByText(/It’s still on this phone/)).toBeTruthy()
+      expect(screen.getByText(ASKS)).toBeTruthy()
+      expect(button("I’ve dealt with it there")).toBeTruthy()
+      expect(screen.getByText(/Wait for the draft, or answer/)).toBeTruthy()
+
+      const { isFile } = await import("@/lib/jobs/files")
+      act(() => {
+        const file = jobs.keeping.outgoing("decisions")
+        if (!isFile(file)) throw new Error("no file")
+        jobs.keeping.filed("decisions", file)
+      })
+      expect(screen.getByText("Your draft is on its way")).toBeTruthy()
+
+      const from = jobs
+        .getSnapshot()
+        .state.log.find((e) => e.type === "message-read")?.id
+      const { digest } = await import("@/lib/jobs/__tests__/fixture")
+      act(() => {
+        jobs.keeping.fetched([
+          {
+            ...digest("2026-12-13"),
+            replies: [
+              {
+                outcomeId: "mail-n1",
+                from: from ?? "",
+                draft: "Hi, yes.",
+                lacks: ["The day you could start"],
+              },
+            ],
+          },
+        ])
+      })
+      // It waits for the next visit, so no answer moves under my thumb (HS1).
+      expect(screen.queryByText("Hi, yes.")).toBeNull()
+      expect(button("I’ve dealt with it there")).toBeTruthy()
+      cleanup()
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+      const draft = screen.getByText("Hi, yes.")
+      expect(screen.getByText("The day you could start")).toBeTruthy()
+      // Read and copied before the way to send it.
+      expect(
+        draft.compareDocumentPosition(
+          screen.getByRole("link", { name: "Open it on Indeed" })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+      fireEvent.click(button("Copy"))
+      await waitFor(() =>
+        expect(screen.getByText("Your draft is copied.")).toBeTruthy()
+      )
+      expect(write).toHaveBeenCalledWith("Hi, yes.")
+      // Sending it is what I do next: said first, in the filled button.
+      expect(screen.getByText(/Paste the draft there and send it/)).toBeTruthy()
+      const ends = ["I’ve sent it", "I’ve scheduled it", "Not interested"]
+      expect(
+        screen
+          .getAllByRole("button")
+          .map((b) => b.textContent)
+          .filter((name) => ends.includes(name) || /dealt with/.test(name))
+      ).toEqual(ends)
+      // Another one they wrote since starts from an empty field.
+      fireEvent.click(button("Paste another message"))
+      expect(field().value).toBe("")
+      fireEvent.click(button("Never mind"))
+      expect(screen.queryByLabelText("What they wrote")).toBeNull()
+      fireEvent.click(button("I’ve sent it"))
+      expect(jobs.getSnapshot().state.log.at(-1)).toMatchObject({
+        type: "answered",
+        outcomeId: "mail-n1",
+        answer: "done",
+      })
+      // What I sent stays while I look, with nothing more to paste (HS1).
+      expect(screen.getByText("Hi, yes.")).toBeTruthy()
+      expect(button("Paste another message").className).toContain("invisible")
+      cleanup()
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+      expect(screen.queryByText("Hi, yes.")).toBeNull()
+      expect(screen.queryByText(/Paste the draft there/)).toBeNull()
+      expect(screen.queryByText("I’ve sent it")).toBeNull()
+      expect(screen.getByText("I’ve dealt with it there")).toBeTruthy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("says so when no draft came two days on, and puts what I pasted back in the field", async () => {
+    const jobs = await showMessage()
+    jobs.readMessage("mail-n1", ASKS)
+    const { isFile } = await import("@/lib/jobs/files")
+    const file = jobs.keeping.outgoing("decisions")
+    if (!isFile(file)) throw new Error("no file")
+    jobs.keeping.filed("decisions", file)
+    // Left open, and come back to on another day: a new visit.
+    vi.setSystemTime(new Date("2026-12-14T20:00:00Z"))
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(screen.getByText(/this phone has no draft of it/)).toBeTruthy()
+    expect(screen.queryByText(/Wait for the draft/)).toBeNull()
+    fireEvent.click(button("Paste it again"))
+    expect(field().value).toBe(ASKS)
+  })
+
+  it("leaves what I typed on screen when another phone answers it, with no way on", async () => {
+    const jobs = await showMessage()
+    type(ASKS)
+    act(() => {
+      jobs.keeping.merged(
+        [
+          {
+            id: "theirs",
+            at: "2026-12-12T20:00:00Z",
+            type: "answered",
+            outcomeId: "mail-n1",
+            answer: "done",
+          },
+        ],
+        false,
+        0
+      )
+    })
+    expect(field().value).toBe(ASKS)
+    expect(button("Draft an answer").parentElement?.className).toContain(
+      "invisible"
+    )
+    expect(field().readOnly).toBe(true)
+    expect(screen.queryByText(/Home needs updating/)).toBeNull()
+  })
+
+  it.each([
+    ["I’ve dealt with it there", ""],
+    ["I’ve dealt with it there", ASKS],
+    ["It asked for nothing", ""],
+  ])(
+    "keeps the field's room when I tap %s over %j, till I come back",
+    async (tap, typed) => {
+      await showMessage()
+      if (typed !== "") type(typed)
+      const heading = "Did they ask for something?"
+      fireEvent.click(button(tap))
+      expect(screen.getByText(heading)).toBeTruthy()
+      expect(field().value).toBe(typed)
+      expect(field().readOnly).toBe(true)
+      cleanup()
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+      expect(screen.queryByText(heading)).toBeNull()
+    }
+  )
+
+  it("keeps the suggestion where it is while I look, and says so when a paste couldn't be kept", async () => {
+    const jobs = await showMessage()
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    const name = "job-brief-mail-n1.json"
+    const file = { ...sampleBrief(), outcomeId: "mail-n1", fingerprint: null }
+    jobs.keeping.briefsFetched([{ name, file }], name, [])
+    cleanup()
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    const open = (): void => {
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+    }
+    open()
+    type(ASKS)
+    const read = vi.spyOn(jobs, "readMessage").mockReturnValueOnce(false)
+    fireEvent.click(button("Draft an answer"))
+    expect(screen.queryByText(/^Kept\. Your draft/)).toBeNull()
+    expect(
+      screen.getByText("That wasn’t kept on this phone. Try again.")
+    ).toBeTruthy()
+    expect(field().value).toBe(ASKS)
+    read.mockRestore()
+    fireEvent.click(button("Draft an answer"))
+    expect(screen.getByText("A suggestion")).toBeTruthy()
+    cleanup()
+    open()
+    expect(screen.queryByText("A suggestion")).toBeNull()
+  })
+
+  it("lets go of a paste I cleared, as if none was begun", async () => {
+    const jobs = await showMessage()
+    type(ASKS)
+    type("")
+    expect(jobs.getSnapshot().drafts).toEqual({})
+  })
+
+  it("has no draft to send when the run couldn't write one, and no suggestion to go on beside it", async () => {
+    const jobs = await showMessage()
+    jobs.readMessage("mail-n1", ASKS)
+    const from = jobs.getSnapshot().state.log.at(-1)?.id ?? ""
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    const { sampleBrief } = await import("@some-ui/job-desk/sample")
+    act(() => {
+      jobs.keeping.fetched([
+        {
+          ...digest("2026-12-13"),
+          replies: [
+            { outcomeId: "mail-n1", from, draft: null, lacks: ["Your pay"] },
+          ],
+        },
+      ])
+      const name = "job-brief-mail-n1.json"
+      const file = {
+        ...sampleBrief(),
+        outcomeId: "mail-n1",
+        fingerprint: null,
+      }
+      jobs.keeping.briefsFetched([{ name, file }], name, [])
+    })
+    cleanup()
+    const { BriefScreen } = await import("@/components/jobs/brief")
+    render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+    expect(screen.getByText(/couldn’t draft an answer/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull()
+    expect(button("I’ve dealt with it there")).toBeTruthy()
+    expect(screen.queryByText(/Paste the draft there/)).toBeNull()
+    expect(screen.queryByText("A suggestion")).toBeNull()
   })
 })

@@ -81,6 +81,7 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
   "going-on": true,
   "mail-ties": true,
   "mail-waiting": true,
+  "message-read": true,
   outcome: true,
   "outcome-withdrawn": true,
   passed: true,
@@ -191,6 +192,12 @@ export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [
     }),
     z.object({ ...Booking, says: z.literal("cancelled") }),
   ]),
+  z.object({
+    ...Stamp,
+    type: z.literal("message-read"),
+    outcomeId: z.string(),
+    asks: z.string().nullable(),
+  }),
   z.object({
     ...Stamp,
     type: z.literal("going-on"),

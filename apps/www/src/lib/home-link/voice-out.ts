@@ -138,6 +138,7 @@ function jobsRef(event: JobEvent): string | null {
     case "outcome":
     case "applied":
     case "mail-waiting":
+    case "message-read":
     case "step-settled":
     case "going-on":
     case "mail-ties":

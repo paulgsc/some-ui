@@ -14,7 +14,7 @@ import { EventIdSchema, text } from "./shared"
  */
 
 /** The longest text I may paste, as a scout's (`MAX_POSTING_TEXT`). */
-const MAX_ASKS = 20_000
+export const MAX_ASKS = 20_000
 
 /** One line of what a draft lacks, and how many there may be: each is for me to read at a glance. */
 const MAX_LACK = 200

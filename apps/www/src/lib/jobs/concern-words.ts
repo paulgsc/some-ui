@@ -32,6 +32,8 @@ const STEP: Readonly<Record<NextStep, string>> = {
   "send-something": "Send what they ask for",
   answer: "Answer them",
   "read-on-board": "Read it on the job board",
+  "draft-coming": "Wait for your draft",
+  "send-draft": "Send your draft",
   decide: "Answer the offer",
   "which-job": "Find which job it’s about",
   "what-asked": "Find what they’re asking",

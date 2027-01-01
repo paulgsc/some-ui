@@ -35,7 +35,14 @@ import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
 import type { FormDraft, FormDrafts } from "./drafts"
-import { draftRecordedBy, readDrafts, withDraft, writeDrafts } from "./drafts"
+import {
+  askDraftOrNone,
+  draftOf,
+  draftRecordedBy,
+  readDrafts,
+  withDraft,
+  writeDrafts,
+} from "./drafts"
 import type { Outgoing } from "./files"
 import { decisionsFile, scoutsFile } from "./files"
 import { formUse } from "./form-use"
@@ -135,6 +142,8 @@ export type JobsPorts = {
   newId: () => string
   /** Whether home keeps the days a decisions file said, with its share, once it says (#4395). */
   homeTakesUntouched?: () => Promise<boolean>
+  /** Whether home keeps a message I read on a job board, once it says (#4715). */
+  homeTakesMessages?: () => Promise<boolean>
   /** The push service, where this build has one. */
   notice?: NoticePort
   /** Hears the page shown and hidden, at once and on each change. */
@@ -184,6 +193,12 @@ export type JobsRuntime = {
    * waits under that id, or it wasn't kept.
    */
   answerOutcome: (outcomeId: string, answer?: Answer, note?: string) => boolean
+  /**
+   * Keeps what a message on a job board asks, pasted from there, for the
+   * daily run to draft an answer to, or null when it asks for nothing, which
+   * settles the reply `outcomeId` as done (#4715). False when it wasn't kept.
+   */
+  readMessage: (outcomeId: string, asks: string | null) => boolean
   /**
    * The forms' voice notes on the take pattern: each take answers its form's
    * owner (`pickOwner`, `SCOUT_OWNER`). Redo keeps the note it records
@@ -508,6 +523,64 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     return true
   }
 
+  /**
+   * Answers `outcomeId`, with what I read on its board when given (#4715):
+   * both or neither, the answer a moment later, so the run sees it came after.
+   */
+  const answerWith = (
+    outcomeId: string,
+    answer: Answer,
+    note: string | undefined,
+    read: { asks: string | null } | null
+  ): boolean => {
+    const answered: Draft = {
+      type: "answered",
+      outcomeId,
+      ...answer,
+      ...(note?.trim() ? { note: note.trim() } : {}),
+      ...saidWhy(outcomeId, answer),
+    }
+    if (read === null) return record(answered)
+    const first = stamp()
+    const isKept = commit({
+      type: "record-all",
+      events: [
+        {
+          event: { type: "message-read", outcomeId, asks: read.asks },
+          stamp: first,
+        },
+        {
+          event: answered,
+          stamp: {
+            ...stamp(),
+            at: new Date(Date.parse(first.at) + 1).toISOString(),
+          },
+        },
+      ],
+    })
+    if (isKept) setDraft(askOwner(outcomeId), null)
+    return isKept
+  }
+
+  const answerOutcome: JobsRuntime["answerOutcome"] = (
+    outcomeId,
+    answer = { answer: "done" },
+    note
+  ) => {
+    // A paste I hadn't sent off goes with the ask's draft, so the record takes
+    // it too. Home trims U+0085, and would refuse one left with nothing.
+    const typed = draftOf(drafts, askOwner(outcomeId), "ask")?.asks?.trim()
+    const isPaste = (typed ?? "").replace(/\u0085/g, "").trim() !== ""
+    return answerWith(
+      outcomeId,
+      answer,
+      note,
+      answer.answer !== "later" && typed !== undefined && isPaste
+        ? { asks: typed }
+        : null
+    )
+  }
+
   const read = async (file: Blob, pick: number): Promise<void> => {
     let text: string
     try {
@@ -690,6 +763,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
+      takesMessages: () =>
+        ports.homeTakesMessages?.() ?? Promise.resolve(false),
       takesUntouched: () =>
         ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       // Home holds it, so it is shared and has arrived, in one change: a
@@ -822,14 +897,19 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         event: { type: "outcome-withdrawn", outcomeId },
         stamp: stamp(),
       }),
-    answerOutcome: (outcomeId, answer = { answer: "done" }, note) =>
-      record({
-        type: "answered",
-        outcomeId,
-        ...answer,
-        ...(note?.trim() ? { note: note.trim() } : {}),
-        ...saidWhy(outcomeId, answer),
-      }),
+    answerOutcome,
+    readMessage: (outcomeId, asks): boolean => {
+      const owner = askOwner(outcomeId)
+      const draft = draftOf(drafts, owner, "ask")
+      if (asks === null)
+        return answerWith(outcomeId, { answer: "done" }, draft?.note, { asks })
+      if (!record({ type: "message-read", outcomeId, asks: asks.trim() }))
+        return false
+      // The paste is kept: what I began of an answer stays as it was.
+      if (draft !== null)
+        setDraft(owner, askDraftOrNone({ ...draft, asks: null }))
+      return true
+    },
     voice,
     letGo,
     letGoDeleted: async (deleted): Promise<boolean> => {
