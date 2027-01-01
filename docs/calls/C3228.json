@@ -1,0 +1,20 @@
+{
+  "id": "C3228",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md"
+  ],
+  "chose": "An email that offers an account only to follow an application asks nothing of the owner: the mail check reads it as a confirmation, keeps the application when the record lacks it, and lets the email go like any confirmation. The day its link stops working is not a last day. It stays a request when the account is needed to go on (to finish or submit the application, sign, take a test, book a time, or read a message kept there), when it asks anything else, and when the email doesn't say which.",
+  "options": [
+    "by what the account is for, a request when in doubt (chosen)",
+    "every account offer is a request, as before; rejected: the phone asked the owner to do something nobody needs, with a last day on it",
+    "no account offer is a request; rejected: some hiring systems take a test or a missing document only behind one, and it would be missed in silence"
+  ],
+  "gray": "An applicant system words an offer and a demand much alike, and no rule said which an account is.",
+  "undo": "Take the paragraph on an account out of MAIL-EVERY.md's step 3, and its clause out of step 8. Applications kept this way stay.",
+  "refs": [
+    "#4548",
+    "#4555"
+  ]
+}
