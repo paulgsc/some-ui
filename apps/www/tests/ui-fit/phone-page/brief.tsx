@@ -206,6 +206,17 @@ const seedBooked = (): void => {
   seedAppointments(phoneJobs())
 }
 
+/** Today when an email asking something couldn't be kept, over what waits (C3221). */
+const AskLeft = (): JSX.Element => {
+  seedInbox()
+  phoneJobs().keeping.fetched([], [], true)
+  return (
+    <KeptOnHome value={UNPAIRED}>
+      <JobsToday level={{ at: "concerns" }} onToday={noop} />
+    </KeptOnHome>
+  )
+}
+
 /** What is booked, moved, called off and gone by, over Interview's practice (JC4). */
 const Appointments = (): JSX.Element => {
   seedBooked()
@@ -305,6 +316,7 @@ export const BRIEF_FIXTURES = {
   "jobs-choose": routed(concerns({ at: "asks", step: "choose-time" }), "/jobs"),
   "jobs-appointments": routed(Appointments, "/jobs"),
   "jobs-answered": routed(Answered, "/jobs/record"),
+  "jobs-ask-left": routed(AskLeft, "/jobs"),
   "jobs-work": routed(Work, "/jobs"),
   "jobs-several": routed(Several, "/jobs"),
   "jobs-company": routed(Company, "/jobs/company/x"),

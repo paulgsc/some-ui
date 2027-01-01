@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { withReadableLink } from "@/test-support/router-stubs"
 import type { phoneJobs } from "@/lib/jobs"
+import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 
 type Jobs = ReturnType<typeof phoneJobs>
 
@@ -231,4 +232,151 @@ it("Today keeps what I was typing among the picks when a request comes back over
   comeBack()
   expect(screen.getByRole("heading", { name: /New requests/ })).toBeTruthy()
   expect(note().value).toBe("Close to home")
+})
+
+/** Today over what waits, home having said at `ASKS_NOW` whether an ask is left in my inbox. */
+async function todayWith(jobs: Jobs): Promise<void> {
+  const { JobsToday } = await import("@/components/jobs/today")
+  const { KeptOnHome } = await import("@/components/jobs/parts")
+  render(
+    <KeptOnHome value={{ kind: "paired", id: "p1" }}>
+      <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+    </KeptOnHome>
+  )
+  expect(jobs.getSnapshot().state.log.length).toBeGreaterThan(0)
+}
+const LEFT = "An email to read yourself"
+const heard = (jobs: Jobs, asksLeft: boolean): void => {
+  act(() => {
+    jobs.keeping.fetched([], [], asksLeft)
+  })
+}
+
+it("Today says an email is left in my inbox as it opens, and holds still for what home says since (C3221, HS1)", async () => {
+  const jobs = await seeded()
+  heard(jobs, false)
+  await todayWith(jobs)
+  expect(screen.queryByText(LEFT)).toBeNull()
+  heard(jobs, true)
+  expect(screen.queryByText(LEFT)).toBeNull()
+  // Said over the screen, so one that always comes as I look is never missed.
+  const since = "An email asks something of you."
+  expect(screen.getByText(since)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Show it" }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  expect(screen.queryByText(since)).toBeNull()
+  cleanup()
+  await todayWith(jobs)
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  heard(jobs, false)
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  // Come back to another day, it is as home last said.
+  vi.setSystemTime(new Date("2026-12-30T17:00:00Z"))
+  comeBack()
+  expect(screen.queryByText(LEFT)).toBeNull()
+})
+
+it("one tap puts that aside, and it is back after three days if home still says so (C3227)", async () => {
+  const jobs = await seeded()
+  heard(jobs, true)
+  await todayWith(jobs)
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  expect(screen.queryByText(LEFT)).toBeNull()
+  expect(
+    screen.getByText(
+      "Put aside. It’s back within 3 days if the email is still there."
+    )
+  ).toBeTruthy()
+  for (const [day, isBack] of [
+    ["2026-12-31", false],
+    ["2027-01-01", true],
+  ] as const) {
+    cleanup()
+    vi.setSystemTime(new Date(`${day}T17:00:00Z`))
+    heard(jobs, true)
+    await todayWith(jobs)
+    expect(screen.queryByText(LEFT) !== null, day).toBe(isBack)
+  }
+})
+
+it("says it too once I ask for what came since, and stays when it couldn't be put aside (C3221)", async () => {
+  const jobs = await seeded()
+  heard(jobs, false)
+  await todayWith(jobs)
+  heard(jobs, true)
+  act(() => {
+    jobs.keeping.merged(
+      [
+        {
+          id: "mail-new",
+          at: "2026-12-29T17:00:00Z",
+          type: "mail-waiting",
+          event: "reply",
+          on: "2026-12-29",
+          note: "A question for you",
+          company: "Acme",
+          source: "mail",
+        },
+      ],
+      false,
+      0
+    )
+  })
+  expect(screen.queryByText(LEFT)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: CONCERN_WORDS.show(1) }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  vi.spyOn(jobs, "putAskLeftAside").mockReturnValue(false)
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  expect(screen.queryByText(/It’s back/)).toBeNull()
+})
+
+it("the card goes by its tap though home stopped saying it while I looked", async () => {
+  const jobs = await seeded()
+  heard(jobs, true)
+  await todayWith(jobs)
+  heard(jobs, false)
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  expect(screen.queryByText(LEFT)).toBeNull()
+  expect(screen.queryByText(/It’s back/)).toBeNull()
+  // The next one is told of at once, and let go of for this visit.
+  heard(jobs, true)
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+  expect(screen.queryByText("An email asks something of you.")).toBeNull()
+})
+
+it("is on Today with no request waiting", async () => {
+  const { phoneJobs } = await import("@/lib/jobs")
+  const jobs = phoneJobs()
+  heard(jobs, true)
+  const { JobsToday } = await import("@/components/jobs/today")
+  const { KeptOnHome } = await import("@/components/jobs/parts")
+  render(
+    <KeptOnHome value={{ kind: "paired", id: "p1" }}>
+      <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+    </KeptOnHome>
+  )
+  expect(screen.getByText(LEFT)).toBeTruthy()
+})
+
+it("shows the card over the picks I'm in, which stay as they are, and is kept aside though its yes is a day old", async () => {
+  const jobs = await seeded()
+  heard(jobs, false)
+  await todayWith(jobs)
+  const picks = (): HTMLElement =>
+    screen.getByRole("button", { name: /new picks/i, expanded: true })
+  fireEvent.click(screen.getByRole("button", { name: /new picks/i }))
+  expect(picks()).toBeTruthy()
+  heard(jobs, true)
+  fireEvent.click(screen.getByRole("button", { name: "Show it" }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  expect(picks()).toBeTruthy()
+  // Away from home since.
+  vi.setSystemTime(new Date("2026-12-30T17:01:00Z"))
+  act(() => {
+    jobs.addOutcome("acme|data analyst|remote", "viewed")
+  })
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  heard(jobs, true)
+  expect(screen.queryByText("An email asks something of you.")).toBeNull()
 })

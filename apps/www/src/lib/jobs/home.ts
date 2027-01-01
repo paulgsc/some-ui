@@ -191,11 +191,13 @@ export type JobsRecordPort = {
   recordWhole: () => void
   /**
    * Digests home holds, for the record to take in, and its runs' records
-   * (none from a home that doesn't keep them).
+   * (none from a home that doesn't keep them); and whether home says an email
+   * that asks something of me is still in my inbox (`./ask-left`).
    */
   fetched: (
     digests: ReadonlyArray<Digest>,
-    runs?: ReadonlyArray<JobsRun>
+    runs?: ReadonlyArray<JobsRun>,
+    asksLeft?: boolean
   ) => void
   /**
    * Briefs home served, as they arrived, and the name to
@@ -259,6 +261,9 @@ const DigestsAnswer = z.object({
 /** Each record is read by job-desk's own schema, not by this one. */
 const RunsAnswer = z.object({
   runs: z.array(z.object({ name: z.string(), run: z.unknown() })),
+  // One yes of the mail check's, which an older home leaves out (`./ask-left`).
+  // Anything else is no yes, and keeps no run back.
+  asksLeft: z.literal(true).optional().catch(undefined),
 })
 /** Each file is read by job-desk's own schema, not by this one. */
 const BriefsAnswer = z.object({
@@ -476,11 +481,14 @@ async function fileNotice(
 /** The runs' records, or none from a home that doesn't keep them. */
 async function readRuns(
   send: HomeCall
-): Promise<{ runs: ReadonlyArray<JobsRun> | undefined } | HomeExchanged> {
+): Promise<
+  | { runs: ReadonlyArray<JobsRun> | undefined; asksLeft: boolean }
+  | HomeExchanged
+> {
   const answer = await send("GET", "/jobs/runs")
   if (answer.status === 401) return { kind: "forgotten" }
   // A home from before the runs were kept: the digests still come.
-  if (answer.status === 404) return { runs: undefined }
+  if (answer.status === 404) return { runs: undefined, asksLeft: false }
   const held = readAs(RunsAnswer, answer.body)
   if (answer.status !== 200 || held === null) {
     return unexpectedAnswer("the runs", answer.status)
@@ -500,7 +508,7 @@ async function readRuns(
       },
     })
   }
-  return { runs }
+  return { runs, asksLeft: held.asksLeft === true }
 }
 
 /** The runs, then the digests. Null when the read goes on to its end. */
@@ -535,7 +543,7 @@ async function readDigests(
       },
     })
   }
-  keeping.fetched(valid.slice(-DIGESTS_PER_RUN), read.runs)
+  keeping.fetched(valid.slice(-DIGESTS_PER_RUN), read.runs, read.asksLeft)
   return null
 }
 

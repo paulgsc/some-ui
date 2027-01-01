@@ -36,6 +36,7 @@ const SHOWS = {
     "They called it off.",
   ],
   "jobs-answered": ["You said it’s done.", "Closed by you"],
+  "jobs-ask-left": ["New requests", "An email to read yourself"],
   "jobs-work": ["In progress", "Saved for later", "Awaiting confirmation"],
   "jobs-several": ["Several from one company", "Harrowgate"],
   "jobs-company": [

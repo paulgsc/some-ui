@@ -114,7 +114,7 @@ describe("a pull on a Jobs screen", () => {
     // The read the screen made as it opened is out: the pull joins it.
     expect(await pull()).toEqual([])
     expect(fetched).toHaveBeenCalledTimes(1)
-    expect(fetched).toHaveBeenCalledWith([TODAY], [RUN])
+    expect(fetched).toHaveBeenCalledWith([TODAY], [RUN], false)
     expect(link.read).toHaveBeenCalledTimes(4)
     drop()
   })
