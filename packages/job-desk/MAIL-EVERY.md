@@ -177,26 +177,34 @@ out for yourself, never in words you say, each separate thing it says:
   other news, as a receipt's "similar jobs", isn't one, and neither is a
   person's message about a job.
 
-**An account offered only to follow an application asks nothing** (C3228). It
-is news that the application was received: it is kept when the record lacks
-it, with the title the email names, and the email goes as any confirmation
-does. The day its link stops working is no last day of mine. This one asks
-nothing:
+**An account offered only to follow an application asks nothing** (C3228): to
+see its status, and nothing I must do there. A standing list of what the
+account can do ("messages, tasks") is no message or task. The day such an
+account's link stops working is no last day of mine. When the email says that
+the application was received, it is that news: the application is kept when the
+record lacks it, with the title the email names, and the email goes as any
+confirmation does. When it doesn't say so, it is `nothing-to-do` if the record
+holds the application, and else `unsure`. This one asks nothing:
 
 ```text
 Thank you for applying to Fernhill Logistics for the Support Engineer role. You can create a password to follow your application. The link works for three days.
 ```
 
-It stays a request when I need the account to go on: to finish or submit the
-application, sign something, take a test, book a time, or read a message kept
-there. This one is a request, with its last day:
+It is a request when I need the account to go on: to finish or submit the
+application, or keep it from being dropped; to sign something, take a test, or
+book a time; to read a message kept there; or because what comes next will be
+told only there. Then the day its link stops working is my last day. This one
+is a request, with its last day:
 
 ```text
 Thank you for applying to Fernhill Logistics for the Support Engineer role. Create an account by Friday, January 22 to send us your work samples. We review an application once they are in.
 ```
 
-When the email doesn't say which it is, or asks anything else of me beside it,
-it is a request too: never guess toward silence.
+When the email doesn't say which the account is for, it is a request: never
+guess toward silence. When it asks something else beside an account only to
+follow, that is the request, and the account is none. But in an email that
+turns me down, an account is a request only when something they still ask of
+me surely needs it; on a doubt it asks nothing (C1896).
 
 **One that can't be opened** is tried once more, then it is `failed`, and the
 next check tries again. When an earlier run's list has it `failed` already,

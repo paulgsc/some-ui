@@ -266,14 +266,23 @@ describe("MAIL-EVERY.md", () => {
     )
     expect(shown).toHaveLength(2)
     const [follows = "", needed = ""] = shown
-    // Which side each is on, and that a doubt is a request.
+    // Which side each is on, what puts one there, and where a doubt goes.
     const order = [
-      "asks nothing:",
+      "an application asks nothing** (C3228)",
+      'A standing list of what the account can do ("messages, tasks") is no message or task.',
+      "The day such an account's link stops working is no last day of mine.",
+      "says that the application was received, it is that news: the application is kept when the record lacks it",
+      "the email goes as any confirmation does.",
+      "if the record holds the application, and else `unsure`.",
+      "This one asks nothing:",
       follows,
-      "It stays a request when I need the account to go on",
+      "It is a request when I need the account to go on: to finish or submit the application, or keep it from being dropped; to sign something, take a test, or book a time; to read a message kept there; or because what comes next will be told only there.",
+      "Then the day its link stops working is my last day.",
+      "This one is a request, with its last day:",
       needed,
-      "When the email doesn't say which it is",
-      "it is a request too: never guess toward silence.",
+      "When the email doesn't say which the account is for, it is a request: never guess toward silence.",
+      "that is the request, and the account is none.",
+      "in an email that turns me down, an account is a request only when something they still ask of me surely needs it; on a doubt it asks nothing (C1896).",
     ].map((words) => plain.indexOf(words))
     expect(order).not.toContain(-1)
     expect(order).toEqual([...order].sort((a, b) => a - b))
