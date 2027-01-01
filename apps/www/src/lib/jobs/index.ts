@@ -19,6 +19,7 @@ import { MOBILE_APP } from "@/lib/build-profile"
 import { homeTakesSoon } from "@/lib/home-link/home-takes"
 import { browserLocalStorage } from "@/lib/tenant/storage"
 
+import { MESSAGE_EPOCH } from "./board-message"
 import { nativeNotice } from "./notice-native"
 import type { JobsRuntime } from "./runtime"
 import { createJobsRuntime, JOB_VOICE_NOTES } from "./runtime"
@@ -58,6 +59,7 @@ export function phoneJobs(): JobsRuntime {
       dayOf,
       newId: () => crypto.randomUUID(),
       homeTakesUntouched: () => homeTakesSoon(UNTOUCHED_EPOCH),
+      homeTakesMessages: () => homeTakesSoon(MESSAGE_EPOCH),
       ...(MOBILE_APP ? { notice: nativeNotice } : {}),
     })
     jobs.sweep()

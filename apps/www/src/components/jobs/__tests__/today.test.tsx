@@ -737,6 +737,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
         note: "Thursday",
         wholeJob: false,
         openedOn: null,
+        asks: null,
       })
     })
     act(() => goTo({ at: "work", work: "started" }))

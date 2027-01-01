@@ -32,6 +32,7 @@ import {
   SLIDES,
   whenSaid,
 } from "@/lib/jobs/ask-words"
+import type { BoardMessage } from "@/lib/jobs/board-message"
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import type { Beside, BriefView } from "@/lib/jobs/briefs"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
@@ -453,10 +454,12 @@ export const CompanySlide = ({
 const DoIt = ({
   view: { brief, board, wrote, step, replacedBy },
   opened,
+  toBoard,
   onOpen,
 }: {
   view: BriefView
   opened: string | null
+  toBoard: string | null
   onOpen: () => void
 }): JSX.Element => {
   // Opening it changes this line where it stands, in the room of the longer
@@ -487,7 +490,7 @@ const DoIt = ({
         <Out href={there} onOpen={onOpen}>
           {W.openOnBoard(board)}
         </Out>
-        {next(W.onBoard(board))}
+        {next(toBoard ?? W.onBoard(board))}
       </div>
     )
   }
@@ -537,13 +540,22 @@ const DoIt = ({
 export const ActionSlide = ({
   view,
   opened,
+  toBoard = null,
   onOpen,
+  message = null,
+  messageIs = "unread",
   children,
 }: {
   view: BriefView
   /** That I opened their page or my reply, once I did and until I answer. */
   opened: string | null
+  /** What to do on the board its message is on, when that is more than read it. */
+  toBoard?: string | null
   onOpen: () => void
+  /** What a message on a job board asks, and the draft of an answer (#4715). */
+  message?: ReactNode
+  /** Where that stands: a draft comes before the way to send it. */
+  messageIs?: BoardMessage["is"]
   /** Where I say what I did. */
   children: ReactNode
 }): JSX.Element => {
@@ -554,7 +566,8 @@ export const ActionSlide = ({
       : contentCards(brief).find((c) => c.card === "suggestion")
   return (
     <SlideCard slide="action">
-      {brief !== null && suggestion !== undefined && (
+      {/* Once I pasted what they ask, whether to go on is settled. */}
+      {brief !== null && suggestion !== undefined && messageIs === "unread" && (
         <section className="flex flex-col gap-1.5 border-b pb-1">
           <h3 className={sectionHeading}>{W.suggestion}</h3>
           <p className="text-sm font-semibold">
@@ -570,7 +583,9 @@ export const ActionSlide = ({
           <Sources points={suggestion.points} sources={brief.sources} />
         </section>
       )}
-      <DoIt view={view} opened={opened} onOpen={onOpen} />
+      {messageIs === "drafted" && message}
+      <DoIt view={view} opened={opened} toBoard={toBoard} onOpen={onOpen} />
+      {messageIs !== "drafted" && message}
       {children}
     </SlideCard>
   )

@@ -1,0 +1,23 @@
+{
+  "id": "C3222",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/board-message.ts",
+    "some-ui:apps/www/src/lib/jobs/message-words.ts",
+    "some-ui:apps/www/src/components/jobs/board-message.tsx"
+  ],
+  "chose": "A message behind a job board's login is pasted on the last slide of its request, \"Your answer\", under the way to the board. Pasting it moves the request to In progress on every phone, and the draft the morning run writes comes back to the same place, above the way to send it, with \"I’ve sent it\" first among the answers. The suggestion of whether to go on leaves once something is pasted. \"It asked for nothing\" settles the request as done in one tap. A draft is called late two days after home had the file the run reads, not after the paste; until home has it, the slide says it is still on this phone. A late one says to paste it again or answer on the board.",
+  "options": [
+    "on the request's own last slide (chosen)",
+    "a screen of its own for messages; rejected: the same request would be in two places",
+    "keep the suggestion beside the draft; rejected: pasting what they ask already says I'm going on",
+    "count the wait from the paste; rejected: a phone away from home would call a draft late that no run was asked for"
+  ],
+  "gray": "#4715 says what the phone must do, not where it sits or when a wait has gone on too long.",
+  "undo": "Move `BoardMessageCard` out of `ActionSlide`, or change `LATE_AFTER_DAYS`.",
+  "refs": [
+    "#4548",
+    "#4715"
+  ]
+}

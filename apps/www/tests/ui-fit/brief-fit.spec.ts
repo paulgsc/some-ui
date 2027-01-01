@@ -53,6 +53,10 @@ const SHOWS = {
   "ask-moved": ["Later", "That time is off."],
   "ask-notice": ["Later", "A message on Indeed."],
   "ask-board": ["Later", "Open it on Indeed"],
+  "ask-board-paste": ["Later", "Home needs updating"],
+  "ask-board-unsent": ["Later", "Your draft starts once this is home"],
+  "ask-board-asked": ["Later", "Your draft is on its way"],
+  "ask-board-drafted": ["Later", "Your draft"],
   "ask-bare": ["Later", "An interview waits on you."],
 } satisfies Partial<Record<BriefId, ReadonlyArray<string>>>
 

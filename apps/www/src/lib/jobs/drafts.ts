@@ -62,6 +62,8 @@ export type AskDraft = {
   wholeJob: boolean
   /** The day I last opened what it is done with; opening is never doing. */
   openedOn: string | null
+  /** What a message on a job board asks, as I paste it (`./board-message`); null while the field is shut. */
+  asks: string | null
 }
 
 /** The scout form as I left it: my own, or one for a suggested job's posting. */
@@ -109,6 +111,8 @@ const FormDraftSchema = z.discriminatedUnion("form", [
     note: z.string(),
     wholeJob: z.boolean(),
     openedOn: z.string().nullable(),
+    // One kept before #4715 has none.
+    asks: z.string().nullable().default(null),
   }),
   z.object({
     form: z.literal("scout"),
@@ -140,6 +144,16 @@ export function draftOf<F extends FormDraft["form"]>(
   const draft = drafts[owner]
   return isForm(draft, form) ? draft : null
 }
+
+/** `draft` of an ask, or null when it says nothing. */
+export const askDraftOrNone = (draft: AskDraft): AskDraft | null =>
+  draft.open === null &&
+  draft.day === "" &&
+  draft.note === "" &&
+  draft.openedOn === null &&
+  draft.asks === null
+    ? null
+    : draft
 
 export function withDraft(
   drafts: FormDrafts,
@@ -175,6 +189,8 @@ export function draftRecordedBy(event: Draft): string | null {
     case "scout": {
       return scoutOwner(event.scout.suggestionId)
     }
+    // What I wrote to answer with stays: only the paste is settled (`./runtime`).
+    case "message-read":
     case "archived":
     case "resume-ready":
     case "apply-opened":

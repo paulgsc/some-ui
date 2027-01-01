@@ -42,6 +42,7 @@ import {
   FrictionSchema,
   isAnswerDay,
   MAX_ANSWER_NOTE,
+  MAX_ASKS,
   MAX_NOTE,
   MAX_POSTING_AGE_DAYS,
   MAX_POSTING_TEXT,
@@ -335,6 +336,13 @@ export type JobEvent = { id: string; at: string } & (
    * the application's other asks still do (C3078). It stays in the log.
    */
   | ({ type: "answered"; outcomeId: string; note?: string } & Answer)
+  /**
+   * A message I read behind a job board's login, by the reply whose notice
+   * told of it (#4715): what it asks as I pasted it, or null when it asks for
+   * nothing. The newest stands, and the daily run drafts an answer to it
+   * (`./board-message`). It answers nothing by itself.
+   */
+  | { type: "message-read"; outcomeId: string; asks: string | null }
   | { type: "disagree"; day: string; fingerprint: string; note: string }
   | { type: "scout"; scout: Scout; voice: ReadonlyArray<string> }
   | {
@@ -712,6 +720,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
         ? null
         : { owner: askOwner(event.outcomeId), ref: event.outcomeId }
     }
+    case "message-read":
     case "taken":
     case "archived":
     case "resume-ready":
@@ -789,6 +798,14 @@ function withinLimits(event: Draft): boolean {
           isAnswerDay(event.on))
       )
     }
+    case "message-read": {
+      // Home trims U+0085 too, and refuses one left with nothing.
+      return (
+        event.asks === null ||
+        (event.asks.replace(/\u0085/g, "").trim() !== "" &&
+          event.asks.length <= MAX_ASKS)
+      )
+    }
     case "passed":
     case "outcome":
     case "disagree": {
@@ -859,7 +876,7 @@ function fits(state: JobsState, event: Draft, at: string): boolean {
       withoutSlippedPlans(state, pacificDay(new Date(at)))
     ).some(({ id }) => id === event.outcomeId)
   }
-  if (event.type === "answered")
+  if (event.type === "answered" || event.type === "message-read")
     return state.log.some(
       (e) =>
         e.id === event.outcomeId &&

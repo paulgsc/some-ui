@@ -35,7 +35,14 @@ import type { MarkOwing } from "@/lib/voice-marks"
 import { setAsideOwing } from "@/lib/voice-marks"
 
 import type { FormDraft, FormDrafts } from "./drafts"
-import { draftRecordedBy, readDrafts, withDraft, writeDrafts } from "./drafts"
+import {
+  askDraftOrNone,
+  draftOf,
+  draftRecordedBy,
+  readDrafts,
+  withDraft,
+  writeDrafts,
+} from "./drafts"
 import type { Outgoing } from "./files"
 import { decisionsFile, scoutsFile } from "./files"
 import { formUse } from "./form-use"
@@ -135,6 +142,8 @@ export type JobsPorts = {
   newId: () => string
   /** Whether home keeps the days a decisions file said, with its share, once it says (#4395). */
   homeTakesUntouched?: () => Promise<boolean>
+  /** Whether home keeps a message I read on a job board, once it says (#4715). */
+  homeTakesMessages?: () => Promise<boolean>
   /** The push service, where this build has one. */
   notice?: NoticePort
   /** Hears the page shown and hidden, at once and on each change. */
@@ -184,6 +193,12 @@ export type JobsRuntime = {
    * waits under that id, or it wasn't kept.
    */
   answerOutcome: (outcomeId: string, answer?: Answer, note?: string) => boolean
+  /**
+   * Keeps what a message on a job board asks, pasted from there, for the
+   * daily run to draft an answer to, or null when it asks for nothing, which
+   * settles the reply `outcomeId` as done (#4715). False when it wasn't kept.
+   */
+  readMessage: (outcomeId: string, asks: string | null) => boolean
   /**
    * The forms' voice notes on the take pattern: each take answers its form's
    * owner (`pickOwner`, `SCOUT_OWNER`). Redo keeps the note it records
@@ -690,6 +705,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         )
       },
       outgoing: (kind) => fileFor(kind, ports.now()),
+      takesMessages: () =>
+        ports.homeTakesMessages?.() ?? Promise.resolve(false),
       takesUntouched: () =>
         ports.homeTakesUntouched?.() ?? Promise.resolve(false),
       // Home holds it, so it is shared and has arrived, in one change: a
@@ -830,6 +847,18 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         ...(note?.trim() ? { note: note.trim() } : {}),
         ...saidWhy(outcomeId, answer),
       }),
+    readMessage: (outcomeId, asks): boolean => {
+      const said = asks === null ? null : asks.trim()
+      if (!record({ type: "message-read", outcomeId, asks: said })) return false
+      if (said === null)
+        return record({ type: "answered", outcomeId, answer: "done" })
+      // The paste is kept: what I began of an answer stays as it was.
+      const owner = askOwner(outcomeId)
+      const draft = draftOf(drafts, owner, "ask")
+      if (draft !== null)
+        setDraft(owner, askDraftOrNone({ ...draft, asks: null }))
+      return true
+    },
     voice,
     letGo,
     letGoDeleted: async (deleted): Promise<boolean> => {

@@ -35,6 +35,8 @@ import {
   stepOf,
 } from "@some-ui/job-desk"
 
+import type { BoardMessage } from "./board-message"
+import { boardMessage } from "./board-message"
 import { namesOf, overAsks } from "./briefs"
 import { unplacedIn } from "./company-graph"
 import type { Owed, WaitingAsk } from "./course"
@@ -77,6 +79,8 @@ const CONCERN_OF = {
   "send-something": "question",
   answer: "question",
   "read-on-board": "question",
+  "draft-coming": "question",
+  "send-draft": "question",
   decide: "offer",
   "which-job": "clarify",
   "what-asked": "clarify",
@@ -113,7 +117,7 @@ const WORKS = ["started", "later", "awaiting"] as const
 
 /**
  * What of my work an ask is: `started`, one I began and haven't answered, on
- * this phone; `later`, one I put aside; `awaiting`, a call or interview I
+ * this phone, or whose message I pasted; `later`, one I put aside; `awaiting`, a call or interview I
  * said I booked, its day not known yet by me or my mail.
  */
 export type Work = (typeof WORKS)[number]
@@ -150,6 +154,8 @@ type Facts = {
   /** How its deck says it is done. */
   readonly via: "link" | "reply" | null
   readonly board: Board | null
+  /** Where its message stands, when I pasted one from a board (`./board-message`). */
+  readonly message: BoardMessage["is"]
 }
 
 /** The kind an ask's own event tells, before a deck does; a screen may be a call or a test. */
@@ -161,6 +167,8 @@ const KIND_OF: Readonly<Record<Owed["event"], NextStepKind | null>> = {
 }
 
 export function nextStepOf(facts: Facts): NextStep {
+  if (facts.message === "asked") return "draft-coming"
+  if (facts.message === "drafted") return "send-draft"
   if (!facts.matched) return "which-job"
   const kind = facts.kind ?? KIND_OF[facts.event]
   switch (kind) {
@@ -272,7 +280,11 @@ export function asksOf(
   const unplaced = unplacedIn(state)
   const placeOf = (id: string): Ask["at"] => {
     if (later.has(id)) return "later"
-    return draftOf(drafts, askOwner(id), "ask") === null ? "new" : "started"
+    // What I pasted is begun too, on every phone.
+    return draftOf(drafts, askOwner(id), "ask") === null &&
+      boardMessage(state, id, today).is === "unread"
+      ? "new"
+      : "started"
   }
   const ask = (
     { id, event, on, fingerprint }: WaitingAsk,
@@ -303,6 +315,7 @@ export function asksOf(
         request,
         via: step?.act?.via ?? null,
         board: noticeBoard(state.log, id),
+        message: boardMessage(state, id, today).is,
       }),
     }
   }

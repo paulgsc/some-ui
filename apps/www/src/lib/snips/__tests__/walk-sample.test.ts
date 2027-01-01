@@ -52,6 +52,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
       filed: () => false,
       fileRefused: () => undefined,
       takesUntouched: () => Promise.resolve(false),
+      takesMessages: () => Promise.resolve(false),
       fileTaken: () => undefined,
       noticed: () => undefined,
     }
@@ -88,6 +89,7 @@ describe("the Jobs walk's story sample (WALK2)", () => {
         filed: () => false,
         fileRefused: () => undefined,
         takesUntouched: () => Promise.resolve(false),
+        takesMessages: () => Promise.resolve(false),
         fileTaken: () => undefined,
         noticed: () => undefined,
       },
