@@ -315,8 +315,10 @@ function outcomeOf(
           ? "hiring-system"
           : "copy"
       if (reading.kind === "ended") {
-        return isEndOf(job, from, reading)
-          ? { is: "its-end", link }
+        if (isEndOf(job, from, reading)) return { is: "its-end", link }
+        // A page's words can be another job's, or mean something else.
+        return reading.on === null
+          ? { is: "unknown", why: "it says that it is over" }
           : { is: "over", why: "it is an older posting, or a copy that ended" }
       }
       return from === "copy" && !isWhole(posting.description)

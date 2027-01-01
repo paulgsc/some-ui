@@ -280,10 +280,16 @@ function postingOf(job: JobPosting, url: string): PagePosting {
   const at = (job.jobLocation ?? []).flatMap((p) =>
     p === null ? [] : placesOf(p)
   )
-  const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
-    p === null ? [] : [countryName(p.name)]
+  const isRemote = (job.jobLocationType ?? []).some((t) =>
+    /^telecommute$/i.test(t)
   )
-  const places = [...new Set(at.length > 0 ? at : openTo)]
+  // Where the office is and where a remote job is open to can be two countries.
+  const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
+    p === null ? [] : [`${isRemote ? "Remote - " : ""}${countryName(p.name)}`]
+  )
+  const places = [
+    ...new Set(isRemote || at.length === 0 ? [...at, ...openTo] : at),
+  ]
   const description = said(job.description)
   const sections = [
     ["Requirements", job.requirementsSection],
@@ -302,9 +308,7 @@ function postingOf(job: JobPosting, url: string): PagePosting {
     company: companyName(job.hiringOrganization),
     description: [description, ...sections].join("\n\n"),
     places,
-    remote:
-      (job.jobLocationType ?? []).some((t) => /^telecommute$/i.test(t)) ||
-      saysRemote(null, places),
+    remote: isRemote || saysRemote(null, places),
     jobType: job.employmentType?.join(", ") ?? null,
     pay: payOf(job),
     ...posted(instantOf(job.datePosted)),

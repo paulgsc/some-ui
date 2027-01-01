@@ -156,8 +156,9 @@ function cityIs(wanted: ReadonlyArray<string>, place: string): Is {
   const names = namesIn(place)
   if (names === null || /^state of /i.test(names[0] ?? "")) return "unknown"
   // "Milan, MI, Italy" is not in Michigan, though its first two names agree.
-  if (atHome(place) === "other" && countryNamed(wanted.at(-1) ?? "") === null)
-    return "other"
+  const last = wanted.at(-1) ?? ""
+  const namesCountry = countryNamed(last) !== null && stateIn(last) === null
+  if (!namesCountry && atHome(place) === "other") return "other"
   const regionOf = (of: ReadonlyArray<string>): string | null => {
     const region = of.slice(1).find((name) => !isHome(name))
     return region === undefined ? null : (stateIn(region) ?? plain(region))
@@ -209,7 +210,9 @@ function placeIs(
       return "unknown"
     // "New York, NY; Remote - Germany" is remote from Germany alone.
     const from = places.filter(
-      (p) => /\bremote\b/i.test(p) && !/^\W*remote\W*$/i.test(p)
+      (p) =>
+        /\b(?:remote|anywhere|worldwide|work from home|wfh)\b/i.test(p) &&
+        !/^[\s(),.–-]*remote[\s(),.–-]*$/i.test(p)
     )
     const home = any((from.length > 0 ? from : places).map(atHome))
     if (home !== "same" || posting.remote) return home

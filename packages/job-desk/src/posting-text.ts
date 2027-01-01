@@ -86,8 +86,14 @@ function linesAfter(html: string, title: string): ReadonlyArray<string> | null {
   return at === -1 ? null : lines.slice(at + 1)
 }
 
+/** The lines up to where the page stops being about its job. */
+function upToFooter(lines: ReadonlyArray<string>): ReadonlyArray<string> {
+  const end = lines.findIndex((l) => l.length <= 80 && FOOTER.test(l.trim()))
+  return end === -1 ? lines : lines.slice(0, end)
+}
+
 const isNotice = (lines: ReadonlyArray<string>): boolean =>
-  lines
+  upToFooter(lines)
     .map(oneLine)
     .filter(Boolean)
     .slice(0, NOTICE_LINES)
@@ -107,8 +113,7 @@ export function postingInText(
   if (named === null) return null
   const rest = linesAfter(html, named.title)
   if (rest === null) return null
-  const end = rest.findIndex((l) => l.length <= 80 && FOOTER.test(l.trim()))
-  const after = end === -1 ? rest : rest.slice(0, end)
+  const after = upToFooter(rest)
   const shown = after.map(oneLine).filter(Boolean)
   const head = shown.slice(0, HEAD_LINES)
   // The facts are short lines, up to when it was posted or the first prose.

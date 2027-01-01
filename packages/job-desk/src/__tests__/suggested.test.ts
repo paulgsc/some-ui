@@ -243,6 +243,11 @@ describe("findSuggested", () => {
       "unreadable",
     ],
     [
+      "was put up 61 days before it",
+      { datePosted: "2026-10-28", validThrough: "2026-12-29" },
+      "unreadable",
+    ],
+    [
       "was put up 60 days before it",
       { datePosted: "2026-10-29", validThrough: "2026-12-29" },
       "closed",
@@ -351,6 +356,30 @@ describe("findSuggested", () => {
     expect([later.found, later.asked]).toMatchObject([{ why: "no-answer" }, []])
   })
 
+  it.each([
+    "<h2>Similar jobs</h2><p>This job has expired</p>",
+    "<p>This role is filled with variety.</p>",
+    "<p>This job has expired.</p>",
+  ])("isn't closed by a second page's words: %s", async (words) => {
+    const { found } = await find([WORKABLE, COPY], {
+      [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
+      [COPY]: `${page(FACTS)}<h1>Platform Engineer</h1><p>Keep it running.</p>${words}`,
+    })
+    expect(found.kind).not.toBe("closed")
+  })
+  it("reads a remote job by where it is open to, and a city's by its office", async () => {
+    const facts = (name: string): string =>
+      page({
+        ...FACTS,
+        jobLocationType: "TELECOMMUTE",
+        applicantLocationRequirements: { name },
+      })
+    const kindOf = async (name: string, location: string): Promise<string> =>
+      (await find([COPY], { [COPY]: facts(name) }, { location })).found.kind
+    expect(await kindOf("Canada", "Remote")).toBe("unreadable")
+    expect(await kindOf("US", "Remote")).toBe("read")
+    expect(await kindOf("US", "Oakland, CA")).toBe("read")
+  })
   it("isn't closed by a copy alone, whatever it says", async () => {
     const { found } = await find([COPY], {
       [COPY]: page({ ...FACTS, validThrough: "2026-12-29" }),
