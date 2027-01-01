@@ -14,11 +14,7 @@ import type { JSX, ReactNode } from "react"
 import { useState } from "react"
 import { assertNever } from "@some-ui/core-utils"
 import type { StepState } from "@some-ui/job-desk"
-import {
-  MAX_ANSWER_NOTE,
-  NEXT_STEP_REASONS,
-  pacificDay,
-} from "@some-ui/job-desk"
+import { MAX_ANSWER_NOTE, pacificDay } from "@some-ui/job-desk"
 import {
   Button,
   Input,
@@ -60,6 +56,7 @@ import {
 } from "./ask-slides"
 import { levelsOf, Trail } from "./concerns"
 import { Problem, useJobs, useVoiceBusy, VoiceNotes } from "./parts"
+import { Reasons } from "./reasons"
 
 /**
  * An ask as it stood when I opened it: its next step among Today's, what else
@@ -341,22 +338,10 @@ const Decide = ({
               onToggle={(which) => saying({ wholeJob: which === "job" })}
             />
           )}
-          <p className="text-sm font-medium">{W.whyAsk}</p>
-          <div role="group" className="flex flex-wrap gap-2">
-            {NEXT_STEP_REASONS.map((reason) => (
-              <Button
-                key={reason}
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-auto rounded-full py-1.5 text-left whitespace-normal"
-                disabled={busy}
-                onClick={() => answer({ answer: "no-go", reason })}
-              >
-                {W.reason[reason]}
-              </Button>
-            ))}
-          </div>
+          <Reasons
+            disabled={busy}
+            onPick={(reason) => answer({ answer: "no-go", reason })}
+          />
         </div>
       )}
       {/* Typing here never turns the page. */}

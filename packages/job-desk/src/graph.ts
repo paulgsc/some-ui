@@ -87,7 +87,7 @@ export type Word = {
 }
 
 /** Why an entry is where it is. */
-type Evidence =
+export type Evidence =
   | KeyKind
   | "said"
   /** The record keeps both under one fingerprint. */

@@ -1,0 +1,22 @@
+{
+  "id": "C3178",
+  "made": "2026-12-31",
+  "by": "owner",
+  "paths": [
+    "some-ui:packages/job-desk/src/ties.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/MAIL-EVERY.md"
+  ],
+  "chose": "The mail check may keep, for each job email, codes that say which emails go together. Asked \"can the mail check keep a scrambled code for each job email's thread, meeting link and company address, plus the job title, on your home server and in your private Jobs mailbox?\", the owner answered: \"yes it can, and also, let's do this\". It widens what may leave the mail by these and nothing else of the email: a code of its thread, its meeting link, its scheduling link, its posting and its sender's domain; whether that domain reads like the company's name; and the job it names.",
+  "options": [
+    "keep the codes (chosen)",
+    "keep nothing more, and tell a company's emails by its name alone; about half the pairs that belong together then stay apart, over made-up inboxes"
+  ],
+  "gray": "It adds to what may leave the mail, which is the owner's to widen.",
+  "undo": "Have the mail check write no more of these files; those kept stay in the record, and the phone reads none.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ]
+}

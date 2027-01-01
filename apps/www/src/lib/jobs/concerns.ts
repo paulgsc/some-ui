@@ -35,6 +35,7 @@ import {
 } from "@some-ui/job-desk"
 
 import { namesOf, overAsks } from "./briefs"
+import { unplacedIn } from "./company-graph"
 import type { Owed, WaitingAsk } from "./course"
 import {
   applicationsOf,
@@ -137,7 +138,7 @@ export type Ask = {
 
 /** What an ask is known by. */
 type Facts = {
-  /** Whether it answers an application the record has. */
+  /** Whether it can be about one job alone: not said of two at its company. */
   readonly matched: boolean
   readonly event: Owed["event"]
   /** Its kind of step, when a deck says. */
@@ -218,7 +219,7 @@ export const isNear = ({ day }: AskDay, today: string): boolean =>
 const UNDATED: OwnTime = { day: "9999", minutes: null }
 
 /** Soonest first, then those with no day; the longest waiting first among equals. */
-const soonest = (a: Ask, b: Ask): number =>
+export const soonest = (a: Ask, b: Ask): number =>
   byOwnTime(a.day ?? UNDATED, b.day ?? UNDATED) ||
   a.on.localeCompare(b.on) ||
   a.id.localeCompare(b.id)
@@ -263,6 +264,7 @@ export function asksOf(
   const briefs = standingBriefs(state.briefs)
   const later = savedForLater(state.log)
   const applications = applicationsOf(state)
+  const unplaced = unplacedIn(state)
   const placeOf = (id: string): Ask["at"] => {
     if (later.has(id)) return "later"
     return draftOf(drafts, askOwner(id), "ask") === null ? "new" : "started"
@@ -290,7 +292,7 @@ export function asksOf(
             ? { is: "set", ...ownTime(request.happens.at) }
             : null,
       step: nextStepOf({
-        matched: fingerprint !== null,
+        matched: fingerprint !== null || !unplaced.has(id),
         event,
         kind: step?.kind ?? null,
         request,
@@ -386,14 +388,19 @@ export type Page =
   | `step:${NextStep}`
   | `work:${Work}`
   | `ask:${string}`
+  | `company:${string}`
 
-/** The way to `page`: a level of Today's by its address, or an ask by its id. */
+/** The way to `page`: a level of Today's by its address, an ask by its id, or a company by an ask of it. */
 export function wayTo(
   page: Page
-): { readonly ask: string } | { readonly search: LevelSearch } {
+):
+  | { readonly ask: string }
+  | { readonly company: string }
+  | { readonly search: LevelSearch } {
   const at = page.indexOf(":")
   const name = page.slice(at + 1)
   if (page.startsWith("ask:")) return { ask: name }
+  if (page.startsWith("company:")) return { company: name }
   return { search: levelSearch({ concern: name, step: name, work: name }) }
 }
 

@@ -33,6 +33,8 @@ import {
   stepRefusal,
   GOING_ON_NAME,
   goingOnRefusal,
+  TIES_NAME,
+  tiesRefusal,
   WAITING_NAME,
   waitingRefusal,
 } from "./outcome-shapes"
@@ -464,6 +466,13 @@ const FOLDERS: {
         name: GOING_ON_NAME,
         schema: "some-ui.job-going-on/1",
         refuses: goingOnRefusal,
+      },
+      {
+        // What ties an email to others, as codes (#4720, C3178).
+        folder: "outcome",
+        name: TIES_NAME,
+        schema: "some-ui.job-ties/1",
+        refuses: tiesRefusal,
       },
     ],
   },

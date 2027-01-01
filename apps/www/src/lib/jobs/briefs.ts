@@ -50,7 +50,9 @@ import type { JobEvent, JobsState, Outcome } from "./model"
 import { byRecorded, debriefOf } from "./standing"
 
 /** What stands of each step mail speaks of, by the reply's id (`settledIn`). */
-const settledSteps = (state: JobsState): ReadonlyMap<string, Settlement> =>
+export const settledSteps = (
+  state: JobsState
+): ReadonlyMap<string, Settlement> =>
   settledIn(state.log.flatMap((e) => settlementOf(e) ?? []))
 
 /** An event home recorded of a step from mail, as job-desk's file; null for any other. */

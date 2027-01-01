@@ -169,3 +169,4 @@
 
 # Input: a day typed, or the voice note under way kept or left, before an answer
 2 apps/www/src/components/jobs/brief.tsx
+1 apps/www/src/components/jobs/reasons.tsx
