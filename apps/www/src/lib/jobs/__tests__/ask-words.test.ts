@@ -316,6 +316,7 @@ it("names no machinery", () => {
   const said = [
     ASK_WORDS.lookedUp("2026-12-29", "2026-12-01"),
     ASK_WORDS.writeTo("a@b.example"),
+    ASK_WORDS.openOnBoard("indeed"),
     ASK_WORDS.onBoard("indeed"),
     ASK_WORDS.opened("2026-12-29"),
     ASK_WORDS.insteadOf(null),

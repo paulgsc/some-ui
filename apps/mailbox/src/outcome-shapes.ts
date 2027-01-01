@@ -16,7 +16,9 @@
  *   message says of an appointment an ask led to, booked or called off
  *   (#4550; `also`);
  * - `some-ui.job-going-on/1`, `going-on-<id>.json`: news that an application
- *   goes on, asking nothing (#4607; `also`).
+ *   goes on, asking nothing (#4607; `also`);
+ * - `some-ui.job-ties/1`, `ties-<message id>.json`: what ties a message to
+ *   others, as codes (#4720; `also`).
  *
  * The shapes are `MailEventSchema`'s members in `@some-ui/job-desk`
  * (`packages/job-desk/src/mail.ts`), which this Worker does not import
@@ -37,6 +39,7 @@ import {
   isCalendarDay,
   isFingerprint,
   isLine,
+  isPlainlyWritten,
   isRecord,
   shapeRefusal,
 } from "./shape-checks"
@@ -195,7 +198,7 @@ function stampRefusal(
   if (typeof body.id !== "string" || !EVENT_ID.test(body.id)) {
     return `id must be the ${what}'s event id`
   }
-  if (name !== `${prefix}-${body.id}.json`) {
+  if (name !== `${prefix}${body.id}.json`) {
     return `the name must carry the ${what}'s id`
   }
   if (!isCalendarDay(body.on)) {
@@ -232,7 +235,7 @@ export function applicationRefusal(
     "job application"
   )
   if (shape !== null) return shape
-  const stamp = stampRefusal(body, name, "applied", "application")
+  const stamp = stampRefusal(body, name, "applied-", "application")
   if (stamp !== null) return stamp
   const { company, title, location } = body
   if (
@@ -275,7 +278,7 @@ export function waitingRefusal(
     "reply that waits"
   )
   if (shape !== null) return shape
-  const stamp = stampRefusal(body, name, "waiting", "reply")
+  const stamp = stampRefusal(body, name, "waiting-", "reply")
   if (stamp !== null) return stamp
   if (!isLine(body.company, MAX_PART)) {
     return `company must be 1 to ${String(MAX_PART)} characters`
@@ -323,7 +326,92 @@ export function goingOnRefusal(
   if (!isFingerprint(body.fingerprint)) {
     return "fingerprint must name the application"
   }
-  return stampRefusal(body, name, "going-on", "news")
+  return stampRefusal(body, name, "going-on-", "news")
+}
+
+/** `ties-<message id>.json`: the id the body carries, and `.json`. */
+export const TIES_NAME = /^ties-[0-9a-f]{1,32}\.json$/
+
+const TIES_KEYS: ReadonlySet<string> = new Set([
+  "schema",
+  "id",
+  "on",
+  "sent",
+  "role",
+  "cleaned",
+  "sender",
+  "ties",
+])
+/** `CodeSchema` in job-desk's `ties.ts`. */
+const CODE = /^[0-9a-f]{16}$/
+const TIE_KINDS: ReadonlySet<unknown> = new Set([
+  "thread",
+  "meeting",
+  "link",
+  "posting",
+])
+const MAX_TIES = 12
+
+const isCode = (value: unknown): boolean =>
+  typeof value === "string" && CODE.test(value)
+
+const hasOnly = (
+  value: unknown,
+  ...keys: ReadonlyArray<string>
+): value is Readonly<Record<string, unknown>> =>
+  isRecord(value) &&
+  Object.keys(value).length === keys.length &&
+  keys.every((key) => Object.hasOwn(value, key))
+
+/**
+ * README, "What a put must satisfy": what ties an email to others is its id,
+ * when it was sent, the job it names, and codes of what it may share with
+ * another: no address, link or other word of the email.
+ */
+export function tiesRefusal(
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+): string | null {
+  const shape = shapeRefusal(
+    body,
+    text,
+    TIES_KEYS,
+    "ties carry no audio",
+    "ties name no Drive file",
+    "file of ties"
+  )
+  if (shape !== null) return shape
+  // So no key given twice carries a word of the email past the checks below.
+  if (!isPlainlyWritten(text, body)) {
+    return "ties must be written plainly, each key once"
+  }
+  const { role, cleaned, sender, ties } = body
+  if (role !== null && !isLine(role, MAX_PART)) {
+    return "role must be the job the email names, or null"
+  }
+  if (cleaned !== 1) return "cleaned must be 1"
+  if (
+    sender !== null &&
+    !(
+      hasOnly(sender, "site", "isLikeName") &&
+      isCode(sender.site) &&
+      typeof sender.isLikeName === "boolean"
+    )
+  ) {
+    return "sender must be its domain's code and whether it reads like the company, or null"
+  }
+  if (
+    !Array.isArray(ties) ||
+    ties.length > MAX_TIES ||
+    !ties.every(
+      (tie) =>
+        hasOnly(tie, "is", "code") && TIE_KINDS.has(tie.is) && isCode(tie.code)
+    )
+  ) {
+    return "ties must each be a kind and its code"
+  }
+  return stampRefusal(body, name, "", "email")
 }
 
 /** `step-<outcomeId>.json`: the id the body carries is `step-<outcomeId>`. */

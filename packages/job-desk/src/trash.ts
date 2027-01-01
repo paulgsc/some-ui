@@ -29,7 +29,8 @@ import { type Seen, verdictsOf } from "./seen"
  *   phone recorded, is its own message. What a message asks and the pass
  *   never kept isn't known here, so a rejection beside it is kept only
  *   after it (MAIL.md, step 6), and what no check has settled is held by TM2,
- *   below. A step's settlement names no message.
+ *   below. A step's settlement names no message, and
+ *   what ties a message to others says nothing of whether it may go.
  * - Proof: `__tests__/trash.test.ts`, which goes through the whole Family.
  */
 
@@ -48,7 +49,7 @@ type From = {
 }
 
 /** The message a kept file was read from, or null when it names none. */
-function messageIn(e: MailEvent): From | null {
+export function messageIn(e: MailEvent): From | null {
   switch (e.schema) {
     case "some-ui.job-outcome/1":
     case "some-ui.job-waiting/1":
@@ -65,7 +66,8 @@ function messageIn(e: MailEvent): From | null {
       const message = BOOKING_MESSAGE.exec(e.id)?.[1]
       return message === undefined ? null : { message, isSure: true }
     }
-    case "some-ui.job-step/1": {
+    case "some-ui.job-step/1":
+    case "some-ui.job-ties/1": {
       return null
     }
     default: {
@@ -111,7 +113,8 @@ export function trashable(
       case "some-ui.job-booking/1": {
         return isOver(e) ? "over" : null
       }
-      case "some-ui.job-step/1": {
+      case "some-ui.job-step/1":
+      case "some-ui.job-ties/1": {
         return null
       }
       default: {

@@ -1,0 +1,24 @@
+{
+  "id": "C3170",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/ask-words.ts",
+    "some-ui:apps/www/src/lib/jobs/brief-words.ts",
+    "some-ui:apps/www/src/components/jobs/ask-slides.tsx",
+    "some-ui:apps/www/src/components/jobs/brief.tsx"
+  ],
+  "chose": "The card of a message a job board keeps behind its login says \"Open it on Indeed\" (or the board it is), never \"their page\", with its deck or with none, and always opens the board's own list of messages. Its done button says \"I've dealt with it there\", true whether the message asked for something or for nothing, and is kept as done. Once the phone can say it asked for nothing, this becomes \"I answered there\".",
+  "options": [
+    "name the board on both, in words that cover a message that asked nothing (chosen)",
+    "\"I answered there\" now; rejected until there is a way to say that it asked for nothing",
+    "one new answer for it now; rejected: home would refuse a value it doesn't know"
+  ],
+  "gray": "The board opens on its list of messages, not the company's, and what the owner did there can't be seen.",
+  "undo": "Show the words of any other request on a board's card.",
+  "refs": [
+    "#4548",
+    "#4715",
+    "#3905"
+  ]
+}

@@ -24,6 +24,8 @@ const FIXTURES: ReadonlyArray<BriefId> = [
   "jobs-appointments",
   "jobs-answered",
   "jobs-work",
+  "jobs-several",
+  "jobs-company",
   "ask-pass",
   "ask-exact",
   "ask-times",
@@ -32,6 +34,7 @@ const FIXTURES: ReadonlyArray<BriefId> = [
   "ask-action",
   "ask-moved",
   "ask-notice",
+  "ask-board",
   "ask-bare",
 ]
 

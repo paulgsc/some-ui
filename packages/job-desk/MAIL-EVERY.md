@@ -34,7 +34,13 @@ never one about a job: an id the commands of step 8 print, and a confirmation,
 is job mail whatever its Gmail category, and a promotion from a job board or a
 hiring system, or that suggests a job, stays in the inbox for now (#4721). So beside what `MAIL.md` says the pass may do, it
 may list Gmail's labels, make that one, and move a message of step 8 from the
-inbox to it. It gives and takes no other label.
+inbox to it, and, while the switch below is on, search that label and trash from
+it what step 8 says. It gives and takes no other label.
+
+**Empty the kept label: off.**
+
+Unless that line reads exactly `**Empty the kept label: on.**`, nothing leaves
+`Jobs kept`, and the part of step 8 about it is skipped.
 
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
@@ -353,6 +359,22 @@ the label can't be found or made, no job email moves, nor goes to Trash
 instead: ask for each one's labels as below, and each that would have moved
 counts as tried and **refused**.
 
+**From `Jobs kept` to Trash** (C3219), only while its switch above reads `on`, and
+never when the label had to be made. Before the first move, search
+`label:"Jobs kept" before:<the day 179 days before today, as YYYY/MM/DD>`, 50
+threads a page, at most two pages, and write `<scratch>/kept.json` (`Kept`,
+`src/kept.ts`): of each message of each thread its id, the day it was sent in
+America/Los_Angeles, whether it carries the label's id itself (`kept`), and
+whether `INBOX` and `STARRED`. Open a thread of more messages than the preview
+shows, as step 2 does. Then run:
+
+```sh
+pnpm --filter @some-ui/job-desk flush <scratch> <today>
+```
+
+When it stops with an error, nothing leaves the label in this run. The ids in
+its `flush` go last of all. `later` are for another check.
+
 Take them one at a time, never two calls at once: only when one has answered,
 go on to the next, so a call that hangs undoes nothing done before it. Leave one
 a booking was kept from since the commands ran. For each, ask
@@ -369,6 +391,10 @@ for that one message's labels:
   When the call was refused, or it is still in the inbox, it is **refused**.
   When its labels can't be read, or show neither, it is **unknown**. The labels the call itself
   hands back are no proof. None is tried twice in one run.
+
+Each id of `flush` the same way, one at a time, but it is there already: one in
+the inbox or starred is **held**, one no longer under the label counts nowhere,
+and the rest are trashed, each **seen** with `TRASH`. Never add one.
 
 A new message in the thread of one moved comes to the inbox and is read like
 any other: only the message has the label.
@@ -394,8 +420,10 @@ Run `unread` once more, with `<started>` as its last argument. It prints
 something is: `why` is `out-of-time`, or `null` when messages failed or the
 listing wasn't whole. `stopped` when it never listed the inbox, with why,
 `found` and `unreadSince` `null` and every number 0. `planned` counts every
-message of step 8 still in the inbox, promotions among them; `trash` counts
-those moved to `Jobs kept` and those trashed together. When `check` says the numbers don't add up,
+message of step 8 still in the inbox, promotions among them, and every id of
+`flush` still under the label; `trash` counts
+those moved to `Jobs kept`, and those trashed from the inbox or from there,
+together. When `check` says the numbers don't add up,
 count again: never change one to make it pass.
 
 **The summary** says only: that the pass ran whole, in part, or stopped, and

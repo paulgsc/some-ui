@@ -51,7 +51,7 @@ function setIn(deck: JobBrief): string | null {
 }
 
 /** Every day a deck names, offered ones too, in my own days. */
-function daysOf(deck: JobBrief): ReadonlyArray<string> {
+export function daysOf(deck: JobBrief): ReadonlyArray<string> {
   const { by, on, until } = stepOf(deck)
   const happens = requestOf(deck)?.happens ?? null
   const times =
