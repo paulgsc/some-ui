@@ -1,0 +1,20 @@
+{
+  "id": "C3224",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/folders.ts",
+    "some-ui:apps/mailbox/src/spoken-shapes.ts",
+    "some-ui:apps/mailbox/src/stays.ts"
+  ],
+  "chose": "A note said with Speak goes to a mailbox folder of its own, `spoken`, and not among the other voice notes in `transcript`. Which notes may go is as C3205 says; its list of wings is in apps/mailbox/src/spoken-shapes.ts now. Begun in Jobs, it is for the Jobs run, and for the Reflections run too once I said what it is about; begun anywhere else, for the Reflections run. One home heard nothing in is for nobody, and isn't taken.",
+  "options": [
+    "a folder of its own (chosen)",
+    "`transcript`, as C3205 first had it; not chosen: other routines read that folder and take every note no one else claims, and when a file leaves would have to be said per note and not per folder"
+  ],
+  "gray": "C3205 settled which words may go, and not where in the mailbox they wait.",
+  "undo": "Take `soundbite` in `transcript` again and drop the `spoken` folder, before any home sends to it.",
+  "refs": [
+    "#4724"
+  ]
+}

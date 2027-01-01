@@ -29,6 +29,9 @@ async function migrated(): Promise<Database> {
   return db
 }
 
+/** The adapter's own table, which its archive reads; it stands apart from the others. */
+const RECEIPTS = "0007_receipt.sql"
+
 const PUT_AT = "2026-10-21T14:52:00.000Z"
 const EARLIER = "2026-10-01T00:00:00.000Z"
 const ARCHIVED_AT = "2027-01-20T00:00:00.000Z"
@@ -193,6 +196,76 @@ describe("the migration", () => {
     }
   })
 
+  it("0007 adds the receipts and leaves every live, archived, restored and wanted row, and its triggers, as they were", async () => {
+    const db = await openSqlite()
+    const before = migrationFiles().filter((file) => file < RECEIPTS)
+    for (const file of before) apply(db, file)
+    const store = d1Store(d1Shim(db))
+    await store.put("brief", "live.json", item("live"))
+    for (const name of ["back.json", "asked.json"]) {
+      await store.put("transcript", name, item(name, { putAt: EARLIER }))
+      db.run(
+        "INSERT INTO archived SELECT seq, folder, name, sha256, size, content_type, put_by, put_at, 'then' FROM item WHERE name = ?",
+        [name]
+      )
+      db.run("DELETE FROM item WHERE name = ?", [name])
+    }
+    await store.restore(
+      "transcript",
+      "back.json",
+      item("back.json").bytes,
+      "sha-of-back.json",
+      RESTORED_AT
+    )
+    await store.ask("transcript", "asked.json", ASKED_AT)
+    const all = (): unknown =>
+      ["item", "archived", "restored", "wanted", "sqlite_sequence"].map(
+        (table) => db.exec(`SELECT * FROM ${table} ORDER BY 1`)
+      )
+    const guards = (): ReadonlyArray<unknown> =>
+      (
+        db
+          .exec(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+          )
+          .at(0)?.values ?? []
+      ).filter(([name]) => !String(name).startsWith("receipt_"))
+    const rows = all()
+    const triggers = guards()
+    expect(triggers).toHaveLength(7)
+    expect(
+      ["item", "archived", "restored", "wanted"].map(
+        (table) => db.exec(`SELECT COUNT(*) FROM ${table}`).at(0)?.values
+      )
+    ).toEqual([[[2]], [[2]], [[1]], [[1]]])
+
+    apply(db, RECEIPTS)
+    expect(all()).toEqual(rows)
+    expect(guards()).toEqual(triggers)
+    expect(() => db.run("UPDATE item SET size = 0")).toThrow(
+      "item is append-only"
+    )
+    expect(() => db.run("DELETE FROM item WHERE name = 'live.json'")).toThrow(
+      "an item leaves only into archived"
+    )
+    expect(() =>
+      db.run(
+        "INSERT INTO item (folder, name, sha256, size, content_type, body, put_by, put_at) VALUES ('transcript', 'asked.json', 'other', 1, 'application/json', x'00', 'home', 'now')"
+      )
+    ).toThrow("an archived name keeps its bytes")
+  })
+
+  it("an UPDATE or DELETE of a receipt aborts", async () => {
+    const db = await migrated()
+    db.run("INSERT INTO receipt VALUES (1, 'jobs', 1, 'now')")
+    for (const sql of [
+      "UPDATE receipt SET readers = 2",
+      "DELETE FROM receipt",
+    ]) {
+      expect(() => db.run(sql)).toThrow("receipt is append-only")
+    }
+  })
+
   it("a batch that fails part way leaves nothing behind", async () => {
     const db = await migrated()
     const shim = d1Shim(db)
@@ -226,10 +299,10 @@ describe("the migration", () => {
 
   it("the rebuild for new folders keeps every row and seq, and seq goes on past every one archived", async () => {
     const db = await openSqlite()
-    const files = migrationFiles()
+    const files = migrationFiles().filter((file) => file !== RECEIPTS)
     const rebuild = files.indexOf("0003_folders.sql")
     expect(rebuild).toBeGreaterThan(0)
-    for (const file of files.slice(0, rebuild)) apply(db, file)
+    for (const file of [...files.slice(0, rebuild), RECEIPTS]) apply(db, file)
     const store = d1Store(d1Shim(db))
     await store.put("brief", "b1.json", item("1"))
     await store.put("brief", "b2.json", item("2"))
@@ -254,13 +327,13 @@ describe("the migration", () => {
   })
 
   it("the rebuild carries seq past archived items when none is live, and starts at 1 on a table never used", async () => {
-    const files = migrationFiles()
+    const files = migrationFiles().filter((file) => file !== RECEIPTS)
     const rebuild = files.indexOf("0003_folders.sql")
     const upTo = async (
       fill: (store: Store) => Promise<void>
     ): Promise<Store> => {
       const db = await openSqlite()
-      for (const file of files.slice(0, rebuild)) apply(db, file)
+      for (const file of [...files.slice(0, rebuild), RECEIPTS]) apply(db, file)
       const store = d1Store(d1Shim(db))
       await fill(store)
       for (const file of files.slice(rebuild)) apply(db, file)
@@ -481,6 +554,87 @@ describe.each([
     // None of those moved anything.
     expect((await store.get("brief", "b2.json"))?.sha256).toBe("sha-of-2")
     expect(await store.listArchived("brief", 0, 50)).toHaveLength(1)
+  })
+
+  it("a receipt is kept once for the copy it names, and a copy is read once each run has one", async () => {
+    const store = await open()
+    await store.put("spoken", "other.json", item("other"))
+    await store.put("spoken", "s.json", item("s"))
+    const [, first] = await store.list("spoken", 0, 50)
+    const seq = first?.seq ?? 0
+    const sign = (
+      reader: "jobs" | "reflections",
+      of = seq,
+      readAt = ASKED_AT
+    ): ReturnType<Store["sign"]> =>
+      store.sign("spoken", "s.json", { seq: of, reader, readers: 2, readAt })
+    const read = async (): Promise<unknown> =>
+      (await store.listReadable("spoken", 0, 50)).map((meta) => [
+        meta.name,
+        meta.readBy,
+        meta.readAt,
+      ])
+    const unread = ["other.json", [], null]
+    expect(await read()).toEqual([unread, ["s.json", [], null]])
+
+    expect(await sign("jobs", seq + 1)).toEqual({ change: "other_copy" })
+    expect(await sign("jobs", seq - 1)).toEqual({ change: "other_copy" })
+    expect(await sign("reflections")).toEqual({
+      change: "read",
+      isReadByAll: false,
+    })
+    expect(await sign("reflections", seq, LATER)).toEqual({
+      change: "unchanged",
+    })
+    expect(await read()).toEqual([unread, ["s.json", ["reflections"], null]])
+    // One of the two has read it, so it is as young as it was.
+    const early = (name: string): Promise<ArchiveResult> =>
+      store.archive(
+        "spoken",
+        name,
+        `sha-of-${name.slice(0, 1)}`,
+        ARCHIVED_AT,
+        EARLIER
+      )
+    expect(await early("s.json")).toEqual({ change: "too_young" })
+    expect(await sign("jobs", seq, LATER)).toEqual({
+      change: "read",
+      isReadByAll: true,
+    })
+    expect(await read()).toEqual([
+      unread,
+      ["s.json", ["jobs", "reflections"], LATER],
+    ])
+    expect(await early("s.json")).toEqual({ change: "archived" })
+    expect(await store.list("spoken", 0, 50)).toHaveLength(1)
+  })
+
+  it("a copy put back is read again before it leaves, whatever was read of the one before", async () => {
+    const store = await open()
+    await store.put("spoken", "s.json", item("s"))
+    const seqNow = async (): Promise<number> =>
+      (await store.list("spoken", 0, 50)).at(0)?.seq ?? 0
+    const sign = (seq: number): ReturnType<Store["sign"]> =>
+      store.sign("spoken", "s.json", {
+        seq,
+        reader: "jobs",
+        readers: 1,
+        readAt: ASKED_AT,
+      })
+    const early = (): Promise<ArchiveResult> =>
+      store.archive("spoken", "s.json", "sha-of-s", ARCHIVED_AT, EARLIER)
+    const first = await seqNow()
+    await sign(first)
+    expect(await early()).toEqual({ change: "archived" })
+    expect(await sign(first)).toEqual({ change: "other_copy" })
+    await store.restore("spoken", "s.json", item("s").bytes, "sha-of-s", LATER)
+    expect(await early()).toEqual({ change: "too_young" })
+    expect(await sign(first)).toEqual({ change: "other_copy" })
+    expect(await sign(await seqNow())).toEqual({
+      change: "read",
+      isReadByAll: true,
+    })
+    expect(await early()).toEqual({ change: "archived" })
   })
 
   it("an archived name is still held: the same bytes are unchanged, others conflict", async () => {

@@ -30,7 +30,7 @@ import {
 } from "./shape-checks"
 
 /** The keys of a `some-ui.voice-transcript/1` body; any other is refused. */
-const TRANSCRIPT_KEYS: ReadonlySet<string> = new Set([
+export const TRANSCRIPT_KEYS: ReadonlySet<string> = new Set([
   "schema",
   "note",
   "of",
@@ -42,7 +42,6 @@ const TRANSCRIPT_KEYS: ReadonlySet<string> = new Set([
   "heardAt",
   "words",
   "verdict",
-  "about",
 ])
 /** The keys of one heard word in a transcript's `words`; any other is refused. */
 const WORD_KEYS: ReadonlySet<string> = new Set([
@@ -165,62 +164,55 @@ const NOTE_OF: ReadonlySet<unknown> = new Set([
   "rust-round",
   "interview",
   "quickfire",
-  "soundbite",
 ])
 
-/**
- * The wings a note said with Speak may name first in its `ref`
- * (paulgsc/some-ui#4724), and whether one begun there is for a routine as it
- * is. Begun in Self, in Clock, on the start page or in Settings, it is for one
- * only once the owner said it is about the app (C3205). A soundbite from
- * before Speak names none of them (`direct`), so it is for none.
- */
-const SPOKEN_WINGS: ReadonlyMap<string, "routine" | "app-only"> = new Map([
-  ["practice", "routine"],
-  ["studio", "routine"],
-  ["jobs", "routine"],
-  ["cast", "routine"],
-  ["self", "app-only"],
-  ["clock", "app-only"],
-  ["start", "app-only"],
-  ["settings", "app-only"],
-])
-
-/** README, "What a put must satisfy": a note said with Speak, past its kind. */
-function spokenRefusal(
-  of: unknown,
-  ref: string,
-  about: unknown
-): string | null {
-  if (of !== "soundbite")
-    return about === undefined ? null : "about is a soundbite's alone"
-  if (about !== undefined && about !== "this" && about !== "app")
-    return "about must be this or app, or left out while nobody said"
-  const goes = SPOKEN_WINGS.get(ref.split(":")[0] ?? "")
-  if (goes === undefined) return "a soundbite's ref must start with its wing"
-  return goes === "app-only" && about !== "app"
-    ? "a note said there stays home, unless it is about the app"
-    : null
+/** What one folder asks of what home heard, past what every one of them does. */
+export type HeardRules = {
+  /** What a body is called when it carries a key too many. */
+  readonly what: string
+  readonly prefix: string
+  readonly keys: ReadonlySet<string>
+  /** Why the note is none of this folder's, once its `ref` is a string. */
+  readonly refuses: (body: HeardBody) => string | null
+  /** Whether it says only that home has no words for it. */
+  readonly isWordless: (body: HeardBody) => boolean
 }
+type HeardBody = Readonly<Record<string, unknown>> & { readonly ref: string }
 
-/**
- * Whether a note is one taken back: begun where its words stay home, filed
- * once as about the app, and said since not to be. It says only that, with no
- * words and no verdict, so the routine drops what it was told.
- */
-const isTakenBack = (body: Readonly<Record<string, unknown>>): boolean =>
-  body.of === "soundbite" &&
-  typeof body.ref === "string" &&
-  SPOKEN_WINGS.get(body.ref.split(":")[0] ?? "") === "app-only" &&
-  body.about === "this" &&
-  body.text === "" &&
-  body.verdict === null
+const TRANSCRIPT: HeardRules = {
+  what: "transcript",
+  prefix: "transcript",
+  keys: TRANSCRIPT_KEYS,
+  refuses: ({ of }) =>
+    NOTE_OF.has(of)
+      ? null
+      : "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire",
+  // A note of any kind home found silent, or never heard, is filed with no
+  // text, no language and no words beside the verdict that says which, so no
+  // routine waits on it (HEARD1, C2956).
+  isWordless: ({ text, verdict }) =>
+    text === "" && isRecord(verdict) && SILENT_KINDS.has(verdict.kind),
+}
 
 /**
  * README, "What a put must satisfy": a transcript is text, and only its own
  * keys.
  */
-export function transcriptRefusal(
+export const transcriptRefusal = heardRefusal(TRANSCRIPT)
+
+/** The check of a folder that holds what home heard in a note, by its rules. */
+export function heardRefusal(
+  rules: HeardRules
+): (
+  body: Readonly<Record<string, unknown>>,
+  text: string,
+  name: string
+) => string | null {
+  return (body, text, name) => heardRefusalOf(rules, body, text, name)
+}
+
+function heardRefusalOf(
+  rules: HeardRules,
   body: Readonly<Record<string, unknown>>,
   text: string,
   name: string
@@ -228,44 +220,34 @@ export function transcriptRefusal(
   const shape = shapeRefusal(
     body,
     text,
-    TRANSCRIPT_KEYS,
+    rules.keys,
     NO_AUDIO,
     NO_DRIVE,
-    "transcript"
+    rules.what
   )
   if (shape !== null) return shape
   if (typeof body.note !== "string" || !NOTE_ID.test(body.note)) {
     return "note must be the note's id"
   }
-  const prefix = `transcript-${body.note}-`
+  const prefix = `${rules.prefix}-${body.note}-`
   if (
     !name.startsWith(prefix) ||
     !/^[1-9]\d{0,18}\.json$/.test(name.slice(prefix.length))
   ) {
     return "the name must carry the note's id"
   }
-  if (!NOTE_OF.has(body.of))
-    return "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite"
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {
     return "ref must name what the note belongs to"
   }
-  const takenBack = isTakenBack(body)
-  const spoken = takenBack ? null : spokenRefusal(body.of, body.ref, body.about)
-  if (spoken !== null) return spoken
+  const note = { ...body, ref: body.ref }
+  const why = rules.refuses(note)
+  if (why !== null) return why
   if (!isInstant(body.at)) return "at must be when the note was recorded"
   if (body.verdict !== undefined) {
     const verdict = verdictRefusal(body.verdict)
     if (verdict !== null) return verdict
   }
-  // A note of any kind home found silent, or never heard, is filed with no
-  // text, no language and no words beside the verdict that says which, so no
-  // routine waits on it (HEARD1, C2956).
-  const silent =
-    takenBack ||
-    (body.text === "" &&
-      isRecord(body.verdict) &&
-      SILENT_KINDS.has(body.verdict.kind))
-  if (silent) {
+  if (rules.isWordless(note)) {
     if (body.language !== null) {
       return "language must be null for a take home heard nothing in"
     }

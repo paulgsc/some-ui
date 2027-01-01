@@ -21,6 +21,7 @@ import type { Deps } from "./deps"
 import { read, write } from "./items"
 import { list } from "./listing"
 import { isKeyOpen } from "./quickfire-shapes"
+import { sign } from "./receipts"
 import type { Grant } from "./roles"
 import { routeOf } from "./routes"
 import type { Folder } from "./store"
@@ -44,7 +45,12 @@ async function serve(
     rights.includes(folder)
   if (name === null) {
     // Every listing is a GET (`METHODS`).
-    const rights = { items: grant.get, archived: grant.ask, wanted: grant.move }
+    const rights = {
+      items: grant.get,
+      archived: grant.ask,
+      wanted: grant.move,
+      read: grant.sign,
+    }
     if (!may(rights[collection])) return refuse(403, "forbidden")
     return list(url, collection, folder, deps.store)
   }
@@ -52,6 +58,11 @@ async function serve(
     // A PUT, the only method on one ask.
     if (!may(grant.ask)) return refuse(403, "forbidden")
     return ask(rules, name, deps)
+  }
+  if (collection === "read") {
+    // A PUT, the only method on one receipt.
+    if (!may(grant.sign)) return refuse(403, "forbidden")
+    return sign(url, rules, name, deps)
   }
   if (request.method === "GET") {
     if (!may(grant.get)) return refuse(403, "forbidden")

@@ -1,0 +1,20 @@
+{
+  "id": "C3223",
+  "made": "2027-01-01",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/mailbox/src/stays.ts",
+    "some-ui:apps/mailbox/src/receipts.ts"
+  ],
+  "chose": "A file stays in the mailbox only until everyone it is for has read it. Then it lives at home alone, and a routine that wants it again asks, and home puts it back. The owner: \"once it's been read by the routine, … they should have the metadata flag to like, to give them that state pipeline. So once it's read and processed by the routine, it's flushed from mailbox and just lives on the server. And of course, another pipeline flag of like, maybe the routine wants it again, so it just sends something to make the server put it back in the mailbox\". And: \"that pattern should extend to other things, so that again, the mailbox is like a middle database. It's like it's an ephemeral database. It's not there like to be a storage bucket, right?\"",
+  "options": [
+    "a file leaves once everyone it is for has read it, and comes back when a routine asks (chosen)",
+    "a file leaves by age alone, 30 days or more, as all did before"
+  ],
+  "gray": "What the mailbox is for, and how long what the owner said stays online, is the owner's to say.",
+  "undo": "Record a call that moves this one, give `spoken` `by-age` in apps/mailbox/src/stays.ts, and take the receipts out of the archive's condition in store.ts.",
+  "refs": [
+    "#4724",
+    "#4759"
+  ]
+}

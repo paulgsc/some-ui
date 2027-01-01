@@ -1,0 +1,20 @@
+{
+  "id": "C3225",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/receipts.ts",
+    "some-ui:apps/mailbox/migrations/0007_receipt.sql"
+  ],
+  "chose": "A run says it has read a note with a receipt the mailbox keeps itself: one row for each run and each live copy. The mailbox lets a note leave early only when every run it is for has one. Put back, a note is a new copy and has to be read again.",
+  "options": [
+    "a row in the mailbox (chosen)",
+    "a list each run leaves in the `run` folder, as the mail check does for emails; not chosen: the mailbox decides what leaves, so it has to hold the fact, and can't take it from a file it doesn't read",
+    "home decides from what the runs put; not chosen: one leaked token could then empty the mailbox early"
+  ],
+  "gray": "The owner asked for a flag that says a file was read, and not where it is kept.",
+  "undo": "Record a call that moves this one. The rows can stay: nothing else reads them.",
+  "refs": [
+    "#4724"
+  ]
+}

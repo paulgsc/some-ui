@@ -5,10 +5,13 @@
  * `archived`; MB5 carries it, with home's index's exception.
  *
  * MB5: an item never changes, and leaves `item` only into `archived`, or, in
- * a view folder (`VIEWS`: home's index), once a newer item of its kind is
+ * a view folder (`viewStamp`: home's index), once a newer item of its kind is
  * live; no code may issue `INSERT OR REPLACE`, which the
  * triggers do not stop. Full text: README.md, "Gray-area invariants".
  */
+
+import type { Reader } from "./stays"
+import { READERS, viewStamp } from "./stays"
 
 export type Folder =
   | "brief"
@@ -21,6 +24,7 @@ export type Folder =
   | "leetype"
   | "leetype-log"
   | "transcript"
+  | "spoken"
   | "index"
   | "reflection"
   | "prompt"
@@ -32,26 +36,6 @@ export type Folder =
   | "deployed"
   | "outcome"
   | "quickfire-key"
-
-/**
- * The folders that are views, not records: each keeps only the newest item
- * of a kind, and a put drops the ones before it (MB5). A kind is the name
- * less its stamp and extension, whose length is given here: the stamp
- * `YYYYMMDDTHHMMSSmmmZ` is 19 characters, `.json` 5. Home's index is
- * recomputed from what home keeps (owner, 2026-10-31, paulgsc/server#509).
- * The site's pictures were a second view until the owner moved that story
- * (#3401, 2026-11-23); migration 0006 takes their case out of the trigger.
- */
-export const VIEWS = {
-  // `20261031T150000000Z.json`
-  index: 24,
-} as const satisfies Partial<Record<Folder, number>>
-
-export type View = keyof typeof VIEWS
-
-export function isView(folder: Folder): folder is View {
-  return Object.hasOwn(VIEWS, folder)
-}
 
 /** Who put an item. A restored item keeps its first putter. */
 export type Putter = "routine" | "home"
@@ -68,6 +52,14 @@ export type ItemMeta = {
   readonly putAt: string
   /** When it was last put back from home, else when it was put. */
   readonly liveSince: string
+}
+
+/** A live file in a folder that lets one go once it is read (`stays.ts`). */
+export type ReadableMeta = ItemMeta & {
+  /** The runs that have read this copy. */
+  readonly readBy: ReadonlyArray<Reader>
+  /** When the last run it is for read it; `null` while one hasn't. */
+  readonly readAt: string | null
 }
 
 export type StoredItem = ItemMeta & { readonly bytes: Uint8Array }
@@ -113,7 +105,7 @@ export type ArchiveResult = {
    * `archived`: its row is in `archived` and its bytes are gone. `unchanged`:
    * it was archived already. `absent`: the name was never held. `mismatch`:
    * the live bytes are not the ones named. `too_young`: live since after
-   * `liveBefore`.
+   * `liveBefore`, and not read by everyone it is for.
    */
   readonly change:
     | "archived"
@@ -133,6 +125,20 @@ export type AskResult = {
   readonly change: "asked" | "unchanged" | "live" | "not_archived"
 }
 
+export type Receipt = {
+  /** The copy read: a file put back has another. */
+  readonly seq: number
+  readonly reader: Reader
+  /** How many runs the file is for. */
+  readonly readers: number
+  readonly readAt: string
+}
+
+export type SignResult =
+  | { readonly change: "read"; readonly isReadByAll: boolean }
+  /** `other_copy`: `seq` isn't the live one's. */
+  | { readonly change: "unchanged" | "other_copy" }
+
 export type Store = {
   /** Metadata of live items with `seq > after`, oldest first, at most `limit`. */
   list: (
@@ -140,11 +146,19 @@ export type Store = {
     after: number,
     limit: number
   ) => Promise<ReadonlyArray<ItemMeta>>
+  /** As `list`, each with who has read it. */
+  listReadable: (
+    folder: Folder,
+    after: number,
+    limit: number
+  ) => Promise<ReadonlyArray<ReadableMeta>>
   get: (folder: Folder, name: string) => Promise<StoredItem | null>
+  /** Keeps one run's receipt for the live copy, once. */
+  sign: (folder: Folder, name: string, receipt: Receipt) => Promise<SignResult>
   /**
    * One name holds one body, forever, archived or not: the same bytes again
    * are `unchanged`, other bytes are a `conflict` and change nothing. A view
-   * folder (`VIEWS`) keeps only the newest item of each kind (the `index`
+   * folder (`viewStamp`) keeps only the newest item of each kind (the `index`
    * folder, of each routine): a new one drops the ones before it in the same
    * transaction, and one older than the live one is `superseded`.
    */
@@ -157,7 +171,11 @@ export type Store = {
     after: number,
     limit: number
   ) => Promise<ReadonlyArray<ArchivedMeta>>
-  /** Moves the item's metadata into `archived` and drops its bytes, in one transaction. */
+  /**
+   * Moves the item's metadata into `archived` and drops its bytes, in one
+   * transaction: one live since `liveBefore` or earlier, or one every run it
+   * is for has read.
+   */
   archive: (
     folder: Folder,
     name: string,
@@ -216,7 +234,7 @@ RETURNING seq`
 const HELD_SQL = "SELECT seq, sha256 FROM item WHERE folder = ?1 AND name = ?2"
 
 /**
- * ?1 a view's folder, ?2 the item's name, ?3 its stamp's length (`VIEWS`):
+ * ?1 a view's folder, ?2 the item's name, ?3 its stamp's length (`viewStamp`):
  * every item of its kind but the newest goes, in the batch of the put that
  * took it. An item's kind is its name less the stamp (for an index, its
  * routine), and the greater name is the newer; the trigger lets one go only
@@ -241,6 +259,28 @@ const ITEM_FROM = "item LEFT JOIN restored ON restored.seq = item.seq"
 
 const LIST_SQL = `SELECT ${ITEM_COLUMNS} FROM ${ITEM_FROM} WHERE item.folder = ?1 AND item.seq > ?2 ORDER BY item.seq ASC LIMIT ?3`
 
+/**
+ * When the last of the runs a live copy is for read it, and `NULL` until each
+ * has: `readers`, which every receipt for a copy carries, says how many they
+ * are. A receipt names the copy's own `seq`, and one put back has a new one,
+ * so what was read before it left never lets it go again.
+ */
+const READ_AT = `(SELECT CASE WHEN COUNT(*) >= MAX(receipt.readers) THEN MAX(receipt.read_at) END
+  FROM receipt WHERE receipt.seq = item.seq)`
+
+const LIST_READABLE_SQL = `SELECT ${ITEM_COLUMNS}, ${READ_AT} AS readAt,
+  (SELECT GROUP_CONCAT(receipt.reader) FROM receipt WHERE receipt.seq = item.seq) AS readBy
+FROM ${ITEM_FROM} WHERE item.folder = ?1 AND item.seq > ?2 ORDER BY item.seq ASC LIMIT ?3`
+
+/** ?1 folder, ?2 name, ?3 seq, ?4 reader, ?5 how many it is for, ?6 read at. */
+const SIGN_SQL = `INSERT INTO receipt (seq, reader, readers, read_at)
+SELECT seq, ?4, ?5, ?6 FROM item WHERE folder = ?1 AND name = ?2 AND seq = ?3
+ON CONFLICT (seq, reader) DO NOTHING
+RETURNING seq`
+
+/** ?1 seq. */
+const IS_READ_SQL = `SELECT ${READ_AT} AS readAt FROM item WHERE seq = ?1`
+
 const GET_SQL = `SELECT ${ITEM_COLUMNS}, item.body FROM ${ITEM_FROM} WHERE item.folder = ?1 AND item.name = ?2`
 
 const ARCHIVED_COLUMNS =
@@ -255,7 +295,7 @@ const ARCHIVE_SQL = `INSERT INTO archived (seq, folder, name, sha256, size, cont
 SELECT item.seq, item.folder, item.name, item.sha256, item.size, item.content_type, item.put_by, item.put_at, ?4
 FROM ${ITEM_FROM}
 WHERE item.folder = ?1 AND item.name = ?2 AND item.sha256 = ?3
-  AND COALESCE(restored.restored_at, item.put_at) <= ?5
+  AND (COALESCE(restored.restored_at, item.put_at) <= ?5 OR ${READ_AT} IS NOT NULL)
 ON CONFLICT (seq) DO NOTHING
 RETURNING seq`
 
@@ -322,6 +362,17 @@ function metaOf(row: Row): ItemMeta {
   const { liveSince } = row
   if (typeof liveSince !== "string") throw shapeError()
   return { ...fileMetaOf(row), liveSince }
+}
+
+function readableMetaOf(row: Row): ReadableMeta {
+  const { readAt, readBy } = row
+  if (readAt !== null && typeof readAt !== "string") throw shapeError()
+  const by = typeof readBy === "string" ? readBy.split(",") : []
+  return {
+    ...metaOf(row),
+    readBy: READERS.filter((reader) => by.includes(reader)),
+    readAt,
+  }
 }
 
 function archivedMetaOf(row: Row): ArchivedMeta {
@@ -397,6 +448,30 @@ export function d1Store(db: Db): Store {
     list: (folder, after, limit) =>
       many(metaOf, LIST_SQL, folder, after, limit),
 
+    listReadable: (folder, after, limit) =>
+      many(readableMetaOf, LIST_READABLE_SQL, folder, after, limit),
+
+    async sign(folder, name, receipt): Promise<SignResult> {
+      const { seq, reader, readers, readAt } = receipt
+      const kept = await one(
+        SIGN_SQL,
+        folder,
+        name,
+        seq,
+        reader,
+        readers,
+        readAt
+      )
+      if (kept === null) {
+        const held = await one(HELD_SQL, folder, name)
+        return {
+          change: held?.seq === seq ? "unchanged" : "other_copy",
+        }
+      }
+      const live = await one(IS_READ_SQL, seq)
+      return { change: "read", isReadByAll: typeof live?.readAt === "string" }
+    },
+
     async get(folder, name): Promise<StoredItem | null> {
       const row = await one(GET_SQL, folder, name)
       if (row === null) return null
@@ -414,12 +489,13 @@ export function d1Store(db: Db): Store {
         item.putBy,
         item.putAt,
       ] as const
-      if (isView(folder)) {
+      const stamp = viewStamp(folder)
+      if (stamp !== null) {
         // The newest item of its kind stays, and every one before goes, in
         // one transaction with the put (MB5).
         const [put, dropped] = await db.batch([
           db.prepare(INSERT_SQL).bind(...values),
-          db.prepare(DROP_OLDER_OF_KIND_SQL).bind(folder, name, VIEWS[folder]),
+          db.prepare(DROP_OLDER_OF_KIND_SQL).bind(folder, name, stamp),
         ])
         // Dropped in the write that took it: a newer one of its kind is live.
         if ((dropped?.results ?? []).some((row) => row.name === name)) {
@@ -439,7 +515,7 @@ export function d1Store(db: Db): Store {
         (await one(ARCHIVED_OF_SQL, folder, name))
       if (held === null) {
         // Only a view's item can go without an archived row: one replaced since.
-        if (isView(folder)) return { change: "superseded" }
+        if (stamp !== null) return { change: "superseded" }
         throw new Error("a held item is not there")
       }
       return held.sha256 === item.sha256

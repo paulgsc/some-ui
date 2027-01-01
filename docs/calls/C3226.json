@@ -1,0 +1,19 @@
+{
+  "id": "C3226",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/mailbox/src/stays.ts"
+  ],
+  "chose": "Home sends the first spoken note last. First the mailbox takes and frees them, then both runs read them, then home can take one away once it is read, and only then does home send any. So no note waits online that no run reads or that home can't take back.",
+  "options": [
+    "sending last, with no switch (chosen)",
+    "sending first behind a setting that is off; not chosen: a switch somebody has to remember"
+  ],
+  "gray": "The owner said yes to sending the words and asked that they not pile up, and not in which order the parts go in.",
+  "undo": "None needed once all four are in.",
+  "refs": [
+    "#4724",
+    "server#1883"
+  ]
+}

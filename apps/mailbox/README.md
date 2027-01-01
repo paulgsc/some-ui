@@ -10,7 +10,8 @@ phones opened (`opened`), names only, so it keeps three ready. For LeetType: the
 files** a routine writes (`leetype`), which home serves to the phone, and
 each finished session's **log** as home holds it (`leetype-log`), so a routine can read how the
 sessions went. For voice notes: what home heard in each one (`transcript`), text only, so the
-routines read it instead of hearing the audio themselves. For the routines' bookkeeping: an
+routines read it instead of hearing the audio themselves; and, apart, what I said with Speak
+(`spoken`), which goes back home as soon as the runs it is for have read it. For the routines' bookkeeping: an
 **index** per routine (`index`), which home computes from what it holds after each pass (for
 the Jobs routine, the queue, what is new since the last digest and each waiting note's newest
 transcript; for the reflections routine, what is answered, the word ids its decks use, its
@@ -92,7 +93,7 @@ about it (owner, 2026-10-23):
 2. Home then asks the mailbox to archive it, naming the bytes it holds by their SHA-256
    (`DELETE` with `If-Match`). The mailbox moves the file's metadata into `archived` and drops
    its bytes in one transaction. A file goes only once it has been live for 30 days
-   (`ARCHIVE_MIN_AGE_DAYS`). Home waits that and an hour for what I said or wrote (`transcript`,
+   (`ARCHIVE_MIN_AGE_DAYS`), or, in `spoken`, once it has been read (below). Home waits that and an hour for what I said or wrote (`transcript`,
    `reflection`, `prompt`, `pickup` and the answers in `picked`; `C2934`, my yes of
    2026-12-23), and its own `MAILBOX_ARCHIVE_DAYS` (90 unless it says otherwise), with the same hour, for the
    rest. A note on an episode (`feedback`) goes with the rest for now: the routine files it as an
@@ -103,6 +104,36 @@ about it (owner, 2026-10-23):
    (`PUT /v1/:folder/wanted/:name`). On its next pass (within 15 minutes) home puts the same
    bytes back under a new `seq`, and the ask closes. Only the archived bytes can go back.
    A file put back counts its 30 days again from its return.
+
+**A file goes sooner once it has been read** (owner, 2027-01-01, `C3223`): "once it's been read
+by the routine, … it's flushed from mailbox and just lives on the server", and "that pattern
+should extend to other things". `STAYS` (`src/stays.ts`) says for every folder when its files
+leave, and a folder that doesn't say does not compile: `once-read`, `by-age` (the 30 days
+above), `superseded` (a view) or `never`. Today `spoken` alone is `once-read`, and the others
+move one at a time ([#4759](https://github.com/paulgsc/some-ui/issues/4759)).
+
+A file in such a folder is for one or more runs, which its entry reads from the file itself: a
+note begun in Jobs is the Jobs run's, and the Reflections run's too once I said what it is
+about; any other is the Reflections run's. It is in one of four states, each read from the rows kept and
+written down nowhere else:
+
+- **Waiting:** live, and a run it is for hasn't read it.
+- **Read:** each run puts a receipt for it (`PUT /v1/spoken/read/:name`), after it has kept
+  what came of it, so a run that stops halfway reads it again. With the last receipt the bell
+  rings, and home may archive it that minute, its bytes kept first as above.
+- **At home only:** archived. The routine can ask for it back.
+- **Waiting again:** put back, under a new `seq`. A receipt names the `seq` it read, so one for
+  an earlier copy neither counts nor is taken.
+
+A note filed again under a later `<n>` is read in order: a run can't sign one while an earlier
+one of it is live and waits for that run, so a file that takes my words back isn't signed before
+the words are. That is all the mailbox holds of the order. An earlier one put back later, or a later one that
+leaves by age, can still leave the earlier alone here, so home puts back no words I have
+taken back.
+
+One nobody reads leaves after its 30 days, as any file does. The archive token can't put a
+receipt, so alone it still empties nothing early. Every scheduled routine holds the one routine
+token, so which run signed is that run's own word.
 
 Nothing is deleted for good: the bytes are home's before the mailbox lets them go, and the
 `archived` row stays.
@@ -127,21 +158,22 @@ never put a picture, so no item went with them.
 
 Every request needs `Authorization: Bearer <token>`. Every answer is JSON, or the stored bytes.
 
-| Request                                                  | Answer                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/:folder/items?after=<seq>&limit=<n>`            | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","liveSince"}]}`, live files only, oldest first, `seq > after` (default 0), `limit` 1–50 (default 50). Metadata only. A whole number outside those bounds is `422`. `liveSince` is when it was put back from home, else `putAt`.                                                      |
-| `GET /v1/:folder/items/:name`                            | `200` with the stored bytes, `Content-Type` as stored and `ETag: "<sha256>"`; `410 {"error":"archived","archivedAt"}` if it moved home; `404` if never held.                                                                                                                                                                                            |
-| `PUT /v1/:folder/items/:name` (body = the file's bytes)  | `201 {"change":"added","seq"}`; `200 {"change":"unchanged","seq"}` for the same bytes; `409 {"error":"conflict"}` for other bytes under a held name, or `409 {"error":"a newer index of this routine is held"}` for an index older than the live one; `413` when the body is over the cap; `422 {"error":"…why…"}` when the name or content is refused. |
-| `PUT /v1/:folder/items/:name` by `archive`               | Puts an archived file's own bytes back: `201 {"change":"restored","seq"}`; `200 {"change":"unchanged","seq"}` if it is live; `409` for other bytes; `404` if never archived. The body is checked as any put's is.                                                                                                                                       |
-| `DELETE /v1/:folder/items/:name`, `If-Match: "<sha256>"` | Archives it: `200 {"change":"archived"}`, or `"unchanged"` if it already was; `412` if the live bytes are other ones; `422` if it has been live under 30 days; `404` if never held; `428` without a lower-case hex `If-Match`.                                                                                                                          |
-| `GET /v1/:folder/archived?after=<seq>&limit=<n>`         | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","archivedAt"}]}`, oldest first by the `seq` each had while live. Paged as above.                                                                                                                                                                                                     |
-| `PUT /v1/:folder/wanted/:name` (no body)                 | Asks home to put an archived file back: `202 {"change":"asked"}`; `200 {"change":"unchanged"}` if already asked; `200 {"change":"live"}` if it is there now; `404` if never archived.                                                                                                                                                                   |
-| `GET /v1/:folder/wanted?limit=<n>`                       | `200 {"items":[{"name","askedAt"}]}`, the open asks, oldest first.                                                                                                                                                                                                                                                                                      |
-| `GET /v1/bell` with `Upgrade: websocket`                 | `101`, a WebSocket the mailbox rings (below, "The bell"); `426` without the upgrade; `405` for another method. `home` only.                                                                                                                                                                                                                             |
-| anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                   |
+| Request                                                  | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/:folder/items?after=<seq>&limit=<n>`            | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","liveSince"}]}`, live files only, oldest first, `seq > after` (default 0), `limit` 1–50 (default 50). Metadata only. A whole number outside those bounds is `422`. `liveSince` is when it was put back from home, else `putAt`. In `spoken` each also has `readBy`, the runs that have read it, and `readAt`, when the last it is for did, else `null`.                                                                                                                         |
+| `GET /v1/:folder/items/:name`                            | `200` with the stored bytes, `Content-Type` as stored and `ETag: "<sha256>"`; `410 {"error":"archived","archivedAt"}` if it moved home; `404` if never held.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `PUT /v1/:folder/items/:name` (body = the file's bytes)  | `201 {"change":"added","seq"}`; `200 {"change":"unchanged","seq"}` for the same bytes; `409 {"error":"conflict"}` for other bytes under a held name, or `409 {"error":"a newer index of this routine is held"}` for an index older than the live one; `413` when the body is over the cap; `422 {"error":"…why…"}` when the name or content is refused.                                                                                                                                                                                            |
+| `PUT /v1/:folder/items/:name` by `archive`               | Puts an archived file's own bytes back: `201 {"change":"restored","seq"}`; `200 {"change":"unchanged","seq"}` if it is live; `409` for other bytes; `404` if never archived. The body is checked as any put's is.                                                                                                                                                                                                                                                                                                                                  |
+| `DELETE /v1/:folder/items/:name`, `If-Match: "<sha256>"` | Archives it: `200 {"change":"archived"}`, or `"unchanged"` if it already was; `412` if the live bytes are other ones; `422` if it has been live under 30 days; `404` if never held; `428` without a lower-case hex `If-Match`. In `spoken`, one every run it is for has read goes at any age.                                                                                                                                                                                                                                                      |
+| `GET /v1/:folder/archived?after=<seq>&limit=<n>`         | `200 {"items":[{"seq","name","size","sha256","contentType","putAt","archivedAt"}]}`, oldest first by the `seq` each had while live. Paged as above.                                                                                                                                                                                                                                                                                                                                                                                                |
+| `PUT /v1/:folder/wanted/:name` (no body)                 | Asks home to put an archived file back: `202 {"change":"asked"}`; `200 {"change":"unchanged"}` if already asked; `200 {"change":"live"}` if it is there now; `404` if never archived.                                                                                                                                                                                                                                                                                                                                                              |
+| `GET /v1/:folder/wanted?limit=<n>`                       | `200 {"items":[{"name","askedAt"}]}`, the open asks, oldest first.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `PUT /v1/spoken/read/:name?by=<run>&seq=<n>` (no body)   | Says that a run, `jobs` or `reflections`, has read the live copy numbered `seq` and kept what came of it: `201 {"change":"read"}`; `200 {"change":"unchanged"}` if it said so already and no earlier one waits; `403` if the file is not for that run; `409` while an earlier `<n>` of the same note is live, for that run and unread; `412` if another copy is live; `410` if it is archived; `404` if never held, or in a folder whose files don't leave once read (`403` before that for a role that may not); `422` for another `by` or `seq`. |
+| `GET /v1/bell` with `Upgrade: websocket`                 | `101`, a WebSocket the mailbox rings (below, "The bell"); `426` without the upgrade; `405` for another method. `home` only.                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| anything else                                            | `404`; a method the path does not take is `405` with `Allow`. A missing or wrong token is `401`, a token that may not do this is `403`, and storage failing is `503`.                                                                                                                                                                                                                                                                                                                                                                              |
 
 The folders are `brief`, `decisions`, `scout`, `scene`, `drama`, `run`, `opened`, `leetype`,
-`leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed`, `outcome` and `quickfire-key`. `brief` also holds the
+`leetype-log`, `transcript`, `spoken`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `picked`, `snips`, `deploy`, `deployed`, `outcome` and `quickfire-key`. `brief` also holds the
 build-journal session's lists of the takes Drive holds (`drive-takes-…`) and the Monday
 routine's weeks of Rust Rounds (`rust-week-…`) and the essays that answer them
 (`rust-essay-…`), the interview week's routine's weeks (`interview-week-…`) and essays
@@ -166,9 +198,10 @@ WebSocket open on `GET /v1/bell`, and the mailbox rings it there (MBP1,
 - **A ring** is the text `{"ring":"<folder>"}` and nothing else (MB6). It goes out after a put
   that adds a file (`201`, never an `unchanged` repeat) to a folder home's pass reads (`brief`,
   `scene`, `drama`, `run`, `leetype`, `picked` and `outcome`, as paulgsc/server's `mailbox::pass::READS`,
-  which takes `picked` with home's half of CONVEYOR3 and `outcome` with home's half of JOBMAIL), and after
-  the routine opens an ask for an archived file (`202`), with the ask's folder. A ring does
-  not say which of the two it is: any ring starts home's whole pass, which reads the listings
+  which takes `picked` with home's half of CONVEYOR3 and `outcome` with home's half of JOBMAIL), after
+  the routine opens an ask for an archived file (`202`), with the ask's folder, and after the
+  last run a `spoken` file is for has read it (`201`), with `spoken`. A ring does
+  not say which of the three it is: any ring starts home's whole pass, which reads the listings
   and answers the asks, as its poll does. Home's own puts and an archive put back
   ring nothing.
 - **Best effort.** The put's answer goes out without waiting on the ring, and a ring that
@@ -213,11 +246,11 @@ mailbox"; `docs/calls/C1701.json`).
 
 ### Who may do what
 
-| Secret          | Role      | May                                                                                                                                                                                                                                                                                      |
-| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome` |
-| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                                   |
-| `ARCHIVE_TOKEN` | `archive` | read every folder, a key in `quickfire-key` only once its week is over; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                   |
+| Secret          | Role      | May                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ROUTINE_TOKEN` | `routine` | read every folder; put `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`; list what is archived and ask for it back, in every folder but `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`; say that a run has read a file in `spoken` |
+| `HOME_TOKEN`    | `home`    | read `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`; put `decisions`, `scout`, `opened`, `leetype-log`, `transcript`, `spoken`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`; listen on the bell                                                                     |
+| `ARCHIVE_TOKEN` | `archive` | read every folder, a key in `quickfire-key` only once its week is over; archive a file, put an archived one back and list the open asks, in every folder but `index`, `snips`, `deploy` and `deployed`                                                                                                                               |
 
 A fourth role, `pages` (`PAGES_TOKEN`), read the site's pictures from 2026-11-22 (C1071) until
 the owner moved that story (paulgsc/some-ui#3401, comment of 2026-11-23); it is removed with
@@ -398,7 +431,7 @@ role, and it is the owner's call, so it is not built.
   "text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
-  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`, or `soundbite` with what was on the screen a note was said on, its wing first, `jobs:company:<ask>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
+  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
   `ko`), the model that heard it, and when; and `words`, each word heard as
   `{"text","startMs","endMs","p","language"}`: its time in milliseconds from the note's start,
   how sure the model was of it, 0 to 1, and the language it was heard in (Whisper's code).
@@ -415,7 +448,10 @@ role, and it is the owner's call, so it is not built.
   `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A note of any
   kind that home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
   `null` and `words` empty, so the routine that waits for it stops (C2956); any other transcript
-  needs text and a language. **A note said with Speak** (`of` `soundbite`, paulgsc/some-ui#4724) may carry `about`, what the owner said it is:
+  needs text and a language. **A note said with Speak** (paulgsc/some-ui#4724) goes to `spoken` as
+  `spoken-<note id>-<n>.json`, a transcript's shape with `of` `soundbite` and `ref` what was on the
+  screen it was said on, its wing first (`jobs:company:<ask>`). One home found silent or couldn't hear is for
+  nobody, so it isn't taken. It may carry `about`, what the owner said it is:
   `this`, what was on the screen, or `app`, the app itself; it is left out while they haven't
   said, and no other kind takes it. Its `ref` starts with the wing it was begun in; one begun in
   Jobs and talked on into Self is a Jobs note. One begun in `practice`, `studio`, `jobs` or `cast`
@@ -850,7 +886,8 @@ operation; it does not bill (see MB4).
 - Workers Free: 100,000 requests a day, 10 ms of CPU per request.
 - D1 Free: 500 MB a database, 100,000 rows written and 5 million read a day, 2,000,000 bytes
   a row, 50 queries per invocation. Each request here uses at most five (an archive or a put
-  back runs its statements as one batch, then reads why it changed nothing, when it did not).
+  back runs its statements as one batch, then reads why it changed nothing, when it did not). A receipt uses three,
+  one more for every further 50 files live in `spoken`, and one for each earlier version of the note not read.
   Archiving keeps the database to the files of the last few months; at a few KB a day it
   would take decades to fill without it.
 - Past a D1 daily limit its queries fail until 00:00 UTC; the Worker answers `503` for
@@ -875,7 +912,7 @@ not spend D1 quota. Opening the bell runs no query at all.
 
 Each is written for review, one hunk at a time (`REVIEW.md`; `CLAUDE.md`, "Gray-area
 invariants"). One line of each is in the doc comment of the module that holds its fact: MB2's
-in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/shapes.ts`, `src/deploy-shapes.ts`, `src/routes.ts` and
+in `src/roles.ts`, `src/authenticate.ts`, `src/folders.ts`, `src/stays.ts`, `src/receipts.ts`, `src/shapes.ts`, `src/spoken-shapes.ts`, `src/deploy-shapes.ts`, `src/routes.ts` and
 `src/core.ts`; MB3's in `src/authenticate.ts`; MB4's in `src/core.ts`; MB5's in `src/store.ts`
 and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/shapes.ts` and
 `src/index-shapes.ts`. The sections below say how each was checked when this workspace landed.
@@ -946,16 +983,17 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the only statements that delete one are the archive's, which names only items whose row
   `archived` already holds with the SHA-256 the request named in `If-Match`, and a view
   put's, which drops only the items of the put's folder and kind older than the newest
-  (`DROP_OLDER_OF_KIND_SQL`, in the same batch as the put, for a folder in `VIEWS` only: today
+  (`DROP_OLDER_OF_KIND_SQL`, in the same batch as the put, for a folder `superseded` in `STAYS` only: today
   `index` alone, whose kind is its routine); and an archived name never takes
-  other bytes. The adapter writes `item` with an `INSERT … ON CONFLICT
+  other bytes. When an item may be archived is not part of this: from 30 days live, or once every
+  run it is for has a row in `receipt` for its `seq` (`READ_AT`). The adapter writes `item` with an `INSERT … ON CONFLICT
   (folder, name) DO NOTHING` (a put adds nothing under an archived name, in the same
   statement) and those `DELETE`s. `item` carries three triggers: `BEFORE UPDATE` aborts;
   `item_leaves_only_into_archived` aborts a `DELETE` unless `archived` holds a row with the
   item's `seq`, folder, name and SHA-256, or the item is in `index` and a greater-named
   `index` item of the same routine (the name less its last 24 characters) is live;
   `item_keeps_an_archived_name` aborts an `INSERT`
-  of other bytes under an archived name. `archived` and `restored` carry triggers that abort
+  of other bytes under an archived name. `archived`, `restored` and `receipt` carry triggers that abort
   every `UPDATE` and `DELETE`. The only other delete is of an answered ask in `wanted`, and
   the only insert into `archived` is the archive's.
 - _Falsified by_ a hunk that drops, renames or weakens any of those triggers (a later
@@ -966,11 +1004,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   exceptions alone, and `0006_drop_site_assets_view.sql`, which recreates it with the index's
   exception alone again); that widens that exception past its folder or past items a newer one of
   the same kind outranks, or changes `DROP_OLDER_OF_KIND_SQL` likewise, runs it outside the
-  put's batch, adds a folder to `VIEWS` or changes a stamp length there so it no longer matches
+  put's batch, makes another folder `superseded` in `STAYS` or changes a stamp length there so it no longer matches
   the trigger's; that deletes or moves the
   migrations that create them, or changes `migrations_dir` in `wrangler.jsonc` so they no
   longer apply; that adds an `UPDATE`, `INSERT OR REPLACE`, `REPLACE INTO` or
-  `ON CONFLICT … DO UPDATE` against `item`, `archived` or `restored`, a `DELETE` other than
+  `ON CONFLICT … DO UPDATE` against `item`, `archived`, `restored` or `receipt`, a `DELETE` other than
   the three in `store.ts`, or an `INSERT INTO archived` other than `ARCHIVE_SQL`, anywhere in
   `src/` or `migrations/`; that changes `put`'s `INSERT_SQL` away from `DO NOTHING` or drops
   its `NOT EXISTS (… archived …)` condition; that drops the `sha256 = ?3` condition from
@@ -1018,6 +1056,13 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `item` has the same three triggers; `store.test.ts`'s trigger case shows a `site-assets` item
   no longer leaves while a newer one of its kind is live, as a `brief` one never did, and its
   scan exempts 0006's drop as it does 0004's and 0005's.
+  _Checked at the receipts' amendment (`0007_receipt.sql`, C3223; the owner's words of
+  2027-01-01, above, "Archiving"):_ 0007 creates `receipt` and its two triggers and names no other
+  table; `store.test.ts` applies it over a database with live, archived, restored and wanted
+  rows and finds every row and the seven triggers before it as they were, and each of `item`'s three
+  still aborting; `store.ts` still has three `DELETE`s; the archive still moves the row, names
+  the bytes' SHA-256 and runs in one batch, and only its age condition gained the receipts; and
+  `VIEWS` is now `STAYS`' `superseded` entry, `index` alone with 24.
 
 **MB2: Roles.**
 
@@ -1026,9 +1071,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   [#2142](https://github.com/paulgsc/some-ui/issues/2142): "the bell is `home`'s only"), and
   it holds exactly three roles: `routine` (get every folder, put `brief`, `scene`,
   `drama`, `run`, `leetype`, `picked`, `deploy`, `outcome` and `quickfire-key`, ask every folder but `index`, `reflection`, `prompt`,
-  `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`), `home`
+  `feedback`, `pickup`, `snips`, `deploy`, `deployed` and `outcome`, sign `spoken`), `home`
   (get `brief`, `scene`, `drama`, `run`, `leetype`, `picked`, `outcome` and `deploy`, put `decisions`, `scout`, `opened`,
-  `leetype-log`, `transcript`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder, a key in
+  `leetype-log`, `transcript`, `spoken`, `index`, `reflection`, `prompt`, `feedback`, `pickup`, `snips` and `deployed`) and `archive` (get every folder, a key in
   `quickfire-key` only once its week is over (`isKeyOpen`), move every folder but `index`, `snips`,
   `deploy` and `deployed`). The owner's decisions: the roles and their first folders, 2026-10-23, and `scene` and `drama` the same day; `run` and
   `opened` 2026-10-24; `leetype` and `leetype-log` 2026-10-24 too; `transcript` 2026-10-25;
@@ -1051,7 +1096,9 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   job's status, kept out of `ask` because an outcome archived is one home holds, `C1894`; `quickfire-key`
   2026-12-29, #4469, the owner's words of 2026-12-28 that the phone "doesn't tell you whether it
   was right or not", in `RECORDS` and never in `HOME_READS`, so the `home` token reads no
-  answer and `archive` none while its week runs, `C3031`).
+  answer and `archive` none while its week runs, `C3031`; `spoken` 2027-01-01, #4724, the notes
+  the owner's "yes, send the words" let go (`C3205`), in a folder of their own so that each can leave
+  once it is read (`C3223`, `C3224`), and the routine alone signs that it has, each run for itself and only for the live copy of a file that is for it).
   The routine's `brief` also takes its one-time backfill: a Jobs decisions or
   scouts file under its Drive name, only as the phone names one (`sharedDay`: a real calendar
   day, a decisions share number from 2 to 99, a scouts stamp at a real time) and only for a
@@ -1104,11 +1151,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   [paulgsc/some-ui#4156](https://github.com/paulgsc/some-ui/issues/4156): "if there is any
   reflections in a given day within the week, home says this, and the mailbox hears it, and the
   routine is able to pick it up"). Every request passes `authenticate` and then one of `serve`'s
-  `may(grant.get | put | ask | move)` checks before anything reaches the store, and
+  `may(grant.get | put | ask | sign | move)` checks before anything reaches the store, and
   `GET /v1/bell` passes `authenticate` and `listen`'s `grant.listen` check before anything
   reaches the bell.
 - _Falsified by_ a hunk that adds, removes or renames a role; adds a folder to, or removes one
-  from, any role's `get`, `put`, `ask` or `move` list (`HOME_READS` and `deploy` are home's `get`); sets
+  from, any role's `get`, `put`, `ask`, `sign` or `move` list, by its entry in `STAYS` too (`HOME_READS` and `deploy` are home's `get`); sets
   `listen` to `true` for any role but `home`, or loosens or removes `listen`'s `grant.listen`
   check, or lets `handle` reach `deps.bell` other than through `listen` and `ring`; changes which secret a role reads, or
   lets `authenticate` read another secret or accept an unset, empty or shared one; edits,
@@ -1120,8 +1167,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   day outside them; or adds a kind to any folder's `also`, loosens the `drive-takes` name or
   `driveTakesRefusal` (a key beyond `schema`, `at` and `takes`, or beyond `sha256` per take),
   loosens the `rust-week` name or `rustWeekRefusal`, loosens the `rust-essay` or `interview-essay` name or
-  `essayRefusal`, loosens `NOTE_OF`, `SPOKEN_WINGS`, `spokenRefusal` or `isTakenBack` (a
-  wing moved to `routine`, a soundbite taken whose `ref` names no wing, or words in one taken back), loosens the `pickup` name or `pickupRefusal` (a key beyond `schema`,
+  `essayRefusal`, loosens `NOTE_OF`, `SPOKEN_WINGS`, `spokenRefusal` or `isTakenBack` (`spoken-shapes.ts`: a
+  wing moved to `routine`, a note taken whose `ref` names no wing or that home heard nothing in, or words in one taken back), loosens the `pickup` name or `pickupRefusal` (a key beyond `schema`,
   `note`, `ref`, `heard`, `labels`, `readyAt` and `seq`, a `comment` included, against `C296`),
   loosens the `picked` name or `pickedRefusal` (a key beyond `schema`, `note`, `seq` and
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
@@ -1187,12 +1234,14 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   or removes `kindOf`'s reading of `also`; or removes or bypasses the `kindOf` check or the
   `kind.refuses` call in `bodyOf` (`body.ts`), the `kindOf` check in `read` (`items.ts`) or in
   `restore` and `ask` (`archiving.ts`), or takes `write`'s putter from anything but
-  `grant.role`; or loosens `shapeRefusal`, `carriesRefusal`, `isPlainlyWritten` or `isLine` (its `EDGE_SPACE`, `CONTROL` or count, which job-desk's `AppliedPartSchema` matches) (`shape-checks.ts`), or an
+  `grant.role`; or lets `sign` (`receipts.ts`) write a receipt for a run the file's `readers` don't name,
+  for a `seq` other than the live copy's, with fewer `readers` than the file has, or before the same run's
+  for an earlier file that `isOlder` finds, or narrows `isOlder`, or loosens `READ_AT` in `store.ts`; or takes a run off what `spokenReaders` names; or loosens `shapeRefusal`, `carriesRefusal`, `isPlainlyWritten` or `isLine` (its `EDGE_SPACE`, `CONTROL` or count, which job-desk's `AppliedPartSchema` matches) (`shape-checks.ts`), or an
   index routine's rules (`index-shapes.ts`); when the PR description does not name the owner's
   decision to do so.
 - _Scope:_ `apps/mailbox/src`: `roles.ts` (`ROLES`, `HOME_READS`, `ASKED`), `authenticate.ts`,
   `core.ts` (`serve`, `listen`, `handle`), `routes.ts` (`METHODS`), `ring.ts` (`ring`),
-  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `shapes.ts`, `deploy-shapes.ts`, `outcome-shapes.ts`, `quickfire-shapes.ts` and `reading-shapes.ts` (each kind's refusal),
+  `folders.ts` (`FOLDERS`, `kindOf`, `sharedDay`), `stays.ts` (`STAYS`), `receipts.ts` (`sign`), `shapes.ts`, `spoken-shapes.ts`, `deploy-shapes.ts`, `outcome-shapes.ts`, `quickfire-shapes.ts` and `reading-shapes.ts` (each kind's refusal),
   `index-shapes.ts`, `shape-checks.ts`, `body.ts` (`bodyOf`), `items.ts` (`read`, `write`)
   and `archiving.ts` (`archive`, `restore`, `ask`); and `wrangler.jsonc`.
 - _Why not enforced:_ `__tests__/core.test.ts` pins today's matrix (every role against every
@@ -1443,6 +1492,11 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   jobs"):_ `ROLES` is unchanged; `transcript` takes one more `of`, and only from the wings named
   above; and `core.test.ts`' "takes a note said with Speak by its wing" pins each taken and each
   refusal.
+  _Checked at the spoken notes' own folder (paulgsc/some-ui#4724, C3224; C3205's words, not
+  widened):_ `spoken` is in home's `put`, the routine's `get`, `ask` and `sign`, and the archive
+  role's `get` and `move`; `transcript` takes no `soundbite` and no `about` again; `sign` is the
+  routine's alone, and `core.test.ts`' "only the routine signs" pins it. `RECORDS` and the list of
+  every folder come from `STAYS` now, with the same folders and `spoken`.
 
 **MB3: No token reaches the repo or a log.**
 
@@ -1482,7 +1536,7 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `ring` or the `Bell` object's `ring` to take anything but a folder; or that deletes
   or loosens the ring cases in `__tests__/core.test.ts` or `__tests__/listeners.test.ts`.
 - _Scope:_ `apps/mailbox/src` (`ring.ts`, `roles.ts` (`ASKED` and `HOME_READS`, which
-  `RINGING` is built from), `core.ts`, `items.ts`, `archiving.ts`, `bell.ts`, `listeners.ts`,
+  `RINGING` is built from), `core.ts`, `items.ts`, `archiving.ts`, `receipts.ts`, `bell.ts`, `listeners.ts`,
   `index.ts`).
 - _Why not enforced:_ the types hold half of it: `ring` and `ringMessage` take a `Folder`, so
   a name or a body cannot be passed where a folder goes, and the tests pin the message
@@ -1497,6 +1551,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   `ringMessage`, `RINGS`, `RINGING`, `PING`, `PONG`, `REPLACED`, `BellPort` and the best-effort
   `ring` moved unchanged to `ring.ts`; the only callers of `ring` are `write` (`items.ts`) and
   `ask` (`archiving.ts`), as before; `bell.ts` and `listeners.ts` import from `ring.ts`.
+  _Checked at the receipts (C3225):_ `sign` (`receipts.ts`) is a third caller, with its folder
+  alone, and `spoken` is in `RINGING` by `ASKED`.
 
 **MB4 (not reviewable): The Cloudflare account has no payment method.** It is account state, so
 no diff can show it. It is listed so a reviewer knows the cost model rests on it. With a card
@@ -1558,6 +1614,10 @@ that trigger, and `0006_drop_site_assets_view.sql` takes it out again with the f
 home never put a picture, so either order of 0006 and the Worker without `site-assets` is
 safe. If `PAGES_TOKEN` was ever put, `wrangler secret delete PAGES_TOKEN` removes it, and
 `MAILBOX_PAGES_TOKEN` can go from GitHub's Actions secrets; nothing reads either now.
+`0007_receipt.sql` (who has read a file) must be in before the Worker of the same change: that
+Worker reads `receipt` whenever it archives, in any folder, so without it every archive is a
+`503` and home's archiving waits. An older Worker never looks at the table, so the migration is safe
+ahead of it, and going back is too until something is in `spoken`.
 For archiving (`0002_archive.sql`), also put `ARCHIVE_TOKEN` (step 4) and give the
 same value to home as `MAILBOX_ARCHIVE_TOKEN`.
 
@@ -1590,9 +1650,10 @@ pnpm --filter @some-ui/mailbox deploy:dry  # bundles the Worker; needs no accoun
 - The request-to-answer logic has no I/O; everything comes in as `Deps` (`src/deps.ts`).
   `src/core.ts`'s `handle` authenticates a request (`src/authenticate.ts`, over `src/roles.ts`'s
   `ROLES`) and sends it through its route (`src/routes.ts`) to a listing (`src/listing.ts`), a
-  live item's read or put (`src/items.ts`), or an archive, put back or ask (`src/archiving.ts`).
+  live item's read or put (`src/items.ts`), a run's word that it has read one (`src/receipts.ts`), or
+  an archive, put back or ask (`src/archiving.ts`). When each folder's files leave is `src/stays.ts`'.
   A put's body is read and checked in `src/body.ts`, against its folder's rules
-  (`src/folders.ts`) and its kind's shape (`src/shapes.ts`, `src/index-shapes.ts`, both built
+  (`src/folders.ts`) and its kind's shape (`src/shapes.ts`, `src/spoken-shapes.ts`, `src/index-shapes.ts`, each built
   from `src/shape-checks.ts`). `src/ring.ts` is the bell's protocol; `src/answer.ts`,
   `src/digest.ts` and `src/unreachable.ts` are small helpers.
 - `src/store.ts` is the storage port and the D1 adapter; `src/listeners.ts` is the bell's rules

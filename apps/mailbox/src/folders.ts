@@ -59,6 +59,7 @@ import {
   stepSessionRefusal,
   transcriptRefusal,
 } from "./shapes"
+import { spokenRefusal } from "./spoken-shapes"
 import type { Folder } from "./store"
 
 /**
@@ -336,6 +337,14 @@ const FOLDERS: {
     name: /^transcript-[A-Za-z0-9_.:-]{1,64}-[1-9]\d{0,18}\.json$/,
     schema: "some-ui.voice-transcript/1",
     refuses: transcriptRefusal,
+  },
+  spoken: {
+    // What home heard in a note said with Speak, numbered as a transcript is:
+    // one said again to be about the app, or not, goes under the next number.
+    folder: "spoken",
+    name: /^spoken-[A-Za-z0-9_.:-]{1,64}-[1-9]\d{0,18}\.json$/,
+    schema: "some-ui.voice-transcript/1",
+    refuses: spokenRefusal,
   },
   reflection: {
     // One written reflection, as home keeps it, named for the phone's id.

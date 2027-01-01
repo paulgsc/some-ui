@@ -9,7 +9,7 @@
 import type { FolderRules } from "./folders"
 import { rulesOf } from "./folders"
 
-export type Collection = "items" | "archived" | "wanted"
+export type Collection = "items" | "archived" | "wanted" | "read"
 
 type Route = {
   readonly rules: FolderRules
@@ -19,7 +19,10 @@ type Route = {
   readonly methods: ReadonlyArray<string>
 }
 
-/** Each collection's methods, for a listing and for one name. */
+/**
+ * Each collection's methods, for a listing and for one name; none is no such
+ * route.
+ */
 const METHODS: Record<
   Collection,
   {
@@ -30,10 +33,11 @@ const METHODS: Record<
   items: { listing: ["GET"], one: ["GET", "PUT", "DELETE"] },
   archived: { listing: ["GET"], one: [] },
   wanted: { listing: ["GET"], one: ["PUT"] },
+  read: { listing: [], one: ["PUT"] },
 }
 
 function isCollection(text: string | undefined): text is Collection {
-  return text === "items" || text === "archived" || text === "wanted"
+  return text !== undefined && Object.hasOwn(METHODS, text)
 }
 
 /** `/v1/:folder/:collection` and `/v1/:folder/:collection/:name`; anything else is no route. */

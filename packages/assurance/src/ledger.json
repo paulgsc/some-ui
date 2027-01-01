@@ -284,7 +284,7 @@
           "kind": "RE9",
           "property": "work",
           "claim": "What the routines leave grows by a stated model, and home keeps every file.",
-          "requirement": "The mailbox keeps a file's bytes only until home holds it and it has been live 30 days; home keeps a row per file put, per file handed over and per Jobs event, for good; the bytes this adds per file and per day are stated from measurement.",
+          "requirement": "The mailbox keeps a file's bytes only until home holds it and it has been live 30 days or, in a folder that says so, every run it is for has read it; home keeps a row per file put, per file handed over and per Jobs event, for good; the bytes this adds per file and per day are stated from measurement.",
           "verdict": "unproven",
           "conclusion": "Each file the routines put is kept on home for good and leaves the mailbox once home holds it; how many bytes a day that adds has not been measured yet.",
           "evidence": [
@@ -292,6 +292,11 @@
               "class": "structural",
               "says": "The mailbox drops a live file's bytes only after its archive row exists and home holds it (DROP_BYTES_SQL).",
               "ref": "some-ui:apps/mailbox/src/store.ts"
+            },
+            {
+              "class": "structural",
+              "says": "Every folder says when its files leave, or the mailbox does not compile (STAYS); spoken's go once every run they are for has read them, which home doesn't ask for yet.",
+              "ref": "some-ui:apps/mailbox/src/stays.ts"
             },
             {
               "class": "structural",
@@ -320,6 +325,12 @@
               "change": "The phone no longer keeps a copy of home's routine answer (phone:routine-answers) or of the routine's runs (phone:routine-runs): both stores are retired, and a build from KH6 on lets what a phone still holds under them go. It holds home's answer and runs in memory for the page, and keeps the names of the scenes whose sets came onto it (phone:routine-arrived).",
               "why": "Both were copies of what home keeps: the phone filled them only from home's GET /routine/files answers, and home's mailbox_item, which refuses UPDATE and DELETE, holds every file and run. The owner, asked \"Can the phone's copies of the routine's runs and of home's routine answer be deleted, since home keeps every run and file, with both promises retired from the ledger?\", answered: \"yes, retire both, home keeps everything\" (C2510).",
               "decision": "https://github.com/paulgsc/some-ui/issues/2100#issuecomment-7873304029"
+            },
+            {
+              "on": "2027-01-01",
+              "change": "A file in a folder that says so (spoken today) leaves the mailbox once home holds it and every run it is for has read it, without waiting for 30 days.",
+              "why": "The owner, 2027-01-01: \"once it's been read by the routine ... it's flushed from mailbox and just lives on the server\" and \"it's like it's an ephemeral database. It's not there like to be a storage bucket\" (C3223). One nobody read still waits its 30 days.",
+              "decision": "https://github.com/paulgsc/some-ui/issues/4724#issuecomment-8273566616"
             }
           ]
         },
@@ -5916,9 +5927,15 @@
     {
       "store": "mailbox:item",
       "class": "cache",
-      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome, quickfire-key), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview, quickfire) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
-      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS) and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. A Quickfire key (quickfire-key) goes the same way and never before its week is over (C3031): home lists that folder only while a set it holds has a key due, and then takes every key live for MAILBOX_ARCHIVE_DAYS whose bytes the mailbox gives out, and never reads or serves one (paulgsc/server#1807). If no other key ever falls due, a key that came late or whose set never reached home stays until home restarts. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
+      "growth": "Per file the routine or home puts (folders brief, decisions, scout, scene, drama, run, opened, leetype, leetype-log, transcript, spoken, index, reflection, prompt, feedback, pickup, picked, snips, deploy, deployed, outcome, quickfire-key), body <= MAX_BODY_BYTES = 1,048,576; a few KB a day per README (a snip list is one per capture run home fetches, its manifest without whitespace, about 1 to 2 KB a snip, about 200 KB for the 101 snips of the first capture, and a capture runs only when the owner dispatches one, paulgsc/some-ui#3116; a written reflection is its typed line, its session and when, paulgsc/some-ui#2178; a drama prompt about 40 KB per ask, its text at most 256 KiB, paulgsc/some-ui#2179; a list of the takes Drive holds about 78 B a take, at most 10,000 takes, one per build-journal session that lists Drive's takes folder, in brief, paulgsc/some-ui#2401; a deploy ask or a deploy record a few hundred bytes, one per ask and one per deploy home runs, paulgsc/some-ui#3677); bytes leave once archived (those the horizon names stay). Home's index (index) is one per routine (jobs, reflections, call, rust, interview, quickfire) and the phones' note (paulgsc/some-ui#4345), the latest only: putting a new one drops the one before of its routine in the same write, and it is never archived (owner, paulgsc/server#509). The reflections index grows by about 1 KB a day (the bases answered and the distinct word ids its decks use); the rest of it is bounded by what still waits. The call index grows by about 100 B a week (one week's days and hash). The rust index holds at most the newest 4 final weeks' records, a few KB each plus their pastes (each at most 20,000 characters), under the 1 MiB cap. The interview index likewise holds at most the newest 4 final interview weeks' records (some-ui#2935, paulgsc/server#847).",
+      "horizon": "a file's bytes are deleted once it has been live >= 30 days (ARCHIVE_MIN_AGE_DAYS), or, in spoken, once every run it is for has read it (C3223), and home has archived them (home waits 30 days for transcript, reflection, prompt, pickup and picked, C2934, and MAILBOX_ARCHIVE_DAYS, >= 30, for the rest, a note in feedback among them while home can't tell whether the routine filed it, C2955, paulgsc/server#1713, each with an hour more); metadata moves to `archived`. Files in outcome are not archived yet and stay live. A Quickfire key (quickfire-key) goes the same way and never before its week is over (C3031): home lists that folder only while a set it holds has a key due, and then takes every key live for MAILBOX_ARCHIVE_DAYS whose bytes the mailbox gives out, and never reads or serves one (paulgsc/server#1807). If no other key ever falls due, a key that came late or whose set never reached home stays until home restarts. Files in snips are never archived and stay live: home keeps no copy of what a capture can make again (C946). Files in deploy and deployed are never archived and stay live, so a rolled-back deploy stays in sight (C1701, paulgsc/some-ui#3677). An index's row and bytes go when home puts a newer one of its routine, with no `archived` row.",
       "family": "routine-to-home"
+    },
+    {
+      "store": "mailbox:receipt",
+      "class": "record",
+      "growth": "Per run that says it read a live copy of a file in a folder whose files leave once read (spoken): the copy's number, the run, how many runs it is for and when, no words; at most one per run and copy; append-only.",
+      "family": "archive-restore"
     },
     {
       "store": "mailbox:restored",
