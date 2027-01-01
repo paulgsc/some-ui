@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * One company's page (JC19): what it asks in the order to take it, a late one
- * let go from its own row, and nothing else moved by it (HS1).
+ * One company's page (JC19): what it asks in the order to take it, and nothing
+ * that has passed (HS1, JT10).
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -66,86 +66,37 @@ it("lists what it asks in order, what is booked, and how the rest ended", async 
   )
   expect(parts()).toEqual([
     ["Do next", ["mail-c2"]],
-    ["Late, and still open", ["mail-c3", "mail-c4"]],
     ["Then", ["mail-c5", "mail-c6"]],
     ["Coming up", ["mail-c7"]],
-    ["Earlier", ["mail-c8", "mail-c1", "mail-c9"]],
+    ["Earlier", ["mail-c4", "mail-c3", "mail-c8", "mail-c1", "mail-c9"]],
   ])
-  // Only what is late may be let go here.
-  expect(
-    screen.getAllByRole("button", { name: "Let this one go" })
-  ).toHaveLength(2)
-})
-
-it("lets a late one go with why, keeps it, and moves no other row", async () => {
-  await open("mail-c3")
-  const [letGo] = screen.getAllByRole("button", { name: "Let this one go" })
-  fireEvent.click(letGo)
-  fireEvent.click(screen.getByRole("button", { name: "The timing" }))
-  const { phoneJobs } = await import("@/lib/jobs")
-  const { standingAnswers } = await import("@/lib/jobs/course")
-  const { state } = phoneJobs().getSnapshot()
-  expect(standingAnswers(state.log).get("mail-c3")).toMatchObject({
-    answer: "no-go",
-    reason: "timing",
-  })
-  expect(parts().slice(0, 3)).toEqual([
-    ["Do next", ["mail-c2"]],
-    ["Late, and still open", ["mail-c4"]],
-    ["Then", ["mail-c5", "mail-c6"]],
-  ])
-  expect(document.activeElement?.textContent).toBe("Harrowgate")
-  // It is among the earlier ones at once, by the day it came.
-  expect(parts().at(-1)).toEqual([
-    "Earlier",
-    ["mail-c3", "mail-c8", "mail-c1", "mail-c9"],
-  ])
-})
-
-it("says so when a late one couldn't be let go", async () => {
-  await open("mail-c3")
-  const { phoneJobs } = await import("@/lib/jobs")
-  vi.spyOn(phoneJobs(), "answerOutcome").mockReturnValue(false)
-  const [letGo] = screen.getAllByRole("button", { name: "Let this one go" })
-  fireEvent.click(letGo)
-  fireEvent.click(screen.getByRole("button", { name: "The timing" }))
+  // Two were due before today, and I said nothing of either (#4769).
   const { BRIEF_WORDS } = await import("@/lib/jobs/brief-words")
-  expect(screen.getByText(BRIEF_WORDS.notKept)).toBeTruthy()
-})
-
-it("lets the first go too when only late ones are left", async () => {
-  await open("mail-c3", (jobs) => {
-    for (const id of ["mail-c2", "mail-c5", "mail-c6"])
-      jobs.answerOutcome(id, { answer: "done" })
-  })
-  expect(parts().slice(0, 2)).toEqual([
-    ["Do next", ["mail-c3"]],
-    ["Late, and still open", ["mail-c4"]],
-  ])
   expect(
-    screen.getAllByRole("button", { name: "Let this one go" })
+    screen.getAllByText((text) => text.includes(BRIEF_WORDS.said.passed))
   ).toHaveLength(2)
 })
 
-it("moves no row at midnight (HS1)", async () => {
+it("moves no row at midnight, and lets go of what passed once I come back (HS1, #4769)", async () => {
   await open("mail-c3")
-  const lates = (): number =>
-    screen.getAllByRole("button", { name: "Let this one go" }).length
   const before = parts()
-  expect(lates()).toBe(2)
-  vi.setSystemTime(new Date("2026-12-31T17:00:00Z"))
-  act(() => {
-    document.dispatchEvent(new Event("visibilitychange"))
-  })
-  const { phoneJobs } = await import("@/lib/jobs")
-  act(() => {
-    phoneJobs().keeping.merged([], true, 1)
-  })
-  expect(parts()).toEqual(before)
-  expect(lates()).toBe(2)
+  // The day it is due, to its last minute in Los Angeles, and past it.
+  for (const now of ["2026-12-31T07:59:00Z", "2026-12-31T17:00:00Z"]) {
+    vi.setSystemTime(new Date(now))
+    const { phoneJobs } = await import("@/lib/jobs")
+    act(() => {
+      phoneJobs().keeping.merged([], true, 1)
+    })
+    expect(parts()).toEqual(before)
+  }
   // And it says it may lack one, as Today does.
   const { CONCERN_WORDS } = await import("@/lib/jobs/concern-words")
   expect(screen.getByText(CONCERN_WORDS.notAll)).toBeTruthy()
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  expect(parts()[0]).toEqual(["Do next", ["mail-c5"]])
+  expect(parts().at(-1)?.[1]).toContain("mail-c2")
 })
 
 it("says which job each is about once I have two there", async () => {

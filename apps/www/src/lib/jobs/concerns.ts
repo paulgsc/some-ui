@@ -6,7 +6,8 @@
  * nowhere (C1896).
  *
  * JT1: every ask the record has that waits on me is here once, wherever its
- * job stands: a pick passed, not sent yet, or gone from this phone.
+ * job stands: a pick passed, not sent yet, or gone from this phone; but one
+ * whose last day has gone by is on no list of what to do (JT10).
  *
  * JT4 (promise, Change-Kind: defect, #4639):
  * - Claim: asks, and what is booked (`./briefs`' `booked`), are listed by
@@ -48,6 +49,7 @@ import {
 } from "./course"
 import type { FormDrafts } from "./drafts"
 import { draftOf } from "./drafts"
+import { hasPassed } from "./last-day"
 import type { JobsState } from "./model"
 import { askOwner } from "./voice-forms"
 
@@ -256,10 +258,11 @@ function awaitingDay(state: JobsState): ReadonlyArray<WaitingAsk> {
   })
 }
 
-/** Every ask that waits on me, or awaits a day, the soonest first. */
+/** Every ask that waits on me, or awaits a day, the soonest first, but one whose last day has gone by on `today` (`hasPassed`). */
 export function asksOf(
   state: JobsState,
-  drafts: FormDrafts
+  drafts: FormDrafts,
+  today: string
 ): ReadonlyArray<Ask> {
   const briefs = standingBriefs(state.briefs)
   const later = savedForLater(state.log)
@@ -306,7 +309,9 @@ export function asksOf(
     ...awaitingDay(state)
       .map((w) => ask(w, "awaiting"))
       .filter((a) => concernOf(a.step) === "interview"),
-  ].sort(soonest)
+  ]
+    .filter((a) => !hasPassed(state, a.id, today))
+    .sort(soonest)
 }
 
 /** Those of `asks` that `level` lists. */

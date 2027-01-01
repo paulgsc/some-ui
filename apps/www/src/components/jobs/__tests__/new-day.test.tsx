@@ -1,0 +1,164 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * A Jobs screen left open past midnight (JT10, HS1): nothing moves while it is
+ * read, what has passed is off it once I come back, and what I typed stays.
+ */
+import type { JSX } from "react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+import { withReadableLink } from "@/test-support/router-stubs"
+import type { phoneJobs } from "@/lib/jobs"
+
+type Jobs = ReturnType<typeof phoneJobs>
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+  vi.doMock("@tanstack/react-router", async (importOriginal) =>
+    withReadableLink(await importOriginal())
+  )
+  vi.doMock("@/lib/build-profile", () => ({ hasAudience: (): boolean => true }))
+  vi.doMock("@/lib/jobs", async () => {
+    const { createJobsRuntime } = await import("@/lib/jobs/runtime")
+    const { ports } = await import("@/lib/jobs/__tests__/fixture")
+    const runtime = createJobsRuntime(ports({ now: () => new Date() }))
+    return { phoneJobs: (): typeof runtime => runtime }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.doUnmock("@tanstack/react-router")
+  vi.doUnmock("@/lib/build-profile")
+  vi.doUnmock("@/lib/jobs")
+  vi.resetModules()
+})
+
+/** The phone's record: one company's asks, `mail-c2` due on the 30th. */
+async function seeded(): Promise<Jobs> {
+  const { phoneJobs } = await import("@/lib/jobs")
+  const { seedCompany } = await import("@/test-support/jobs-company")
+  seedCompany(phoneJobs())
+  return phoneJobs()
+}
+
+/** The asks the links on screen open, in order. */
+const opens = (): ReadonlyArray<string> =>
+  [...document.querySelectorAll("a")].flatMap(
+    (a) =>
+      /"outcomeId":"([^"]+)"/.exec(a.getAttribute("params") ?? "")?.[1] ?? []
+  )
+
+/** Another day comes while the screen is read, and the record is read again. */
+const pastMidnight = (jobs: Jobs, now = "2026-12-31T17:00:00Z"): void => {
+  vi.setSystemTime(new Date(now))
+  act(() => {
+    jobs.keeping.merged([], true, 0)
+  })
+}
+const comeBack = (): void => {
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+}
+
+it("an ask's page drops its job's other request once its day has gone", async () => {
+  const jobs = await seeded()
+  // The day `mail-c4` is due.
+  vi.setSystemTime(new Date("2026-12-28T17:00:00Z"))
+  const { BriefScreen } = await import("@/components/jobs/brief")
+  render(<BriefScreen outcomeId="mail-c2" card={0} onCard={vi.fn()} />)
+  expect(opens()).toEqual(["mail-c4"])
+  pastMidnight(jobs, "2026-12-29T17:00:00Z")
+  expect(opens()).toEqual(["mail-c4"])
+  comeBack()
+  expect(opens()).toEqual([])
+})
+
+it("the page of one that has passed stands alone, as one I answered does (C1896)", async () => {
+  await seeded()
+  const { BriefScreen } = await import("@/components/jobs/brief")
+  // Its job still waits on me for `mail-c2`.
+  render(<BriefScreen outcomeId="mail-c4" card={0} onCard={vi.fn()} />)
+  expect(opens()).toEqual([])
+})
+
+it("Coming up drops a step once its day has gone", async () => {
+  const jobs = await seeded()
+  jobs.answerOutcome("mail-c6", { answer: "scheduled", on: "2026-12-30" })
+  const { ComingUp } = await import("@/components/jobs/brief-links")
+  render(<ComingUp />)
+  expect(opens()).toEqual(["mail-c6", "mail-c7"])
+  pastMidnight(jobs)
+  expect(opens()).toEqual(["mail-c6", "mail-c7"])
+  comeBack()
+  expect(opens()).toEqual(["mail-c7"])
+})
+
+it("Record gains it then, and never says the day passed of one set for later meanwhile", async () => {
+  const jobs = await seeded()
+  const { EarlierAsks } = await import("@/components/jobs/earlier-asks")
+  render(<EarlierAsks />)
+  const before = opens()
+  expect(before).not.toContain("mail-c2")
+  act(() => {
+    jobs.answerOutcome("mail-c5", { answer: "scheduled", on: "2027-01-08" })
+  })
+  pastMidnight(jobs)
+  expect(opens()).toEqual(before)
+  comeBack()
+  const { BRIEF_WORDS } = await import("@/lib/jobs/brief-words")
+  const row = (id: string): string =>
+    [...document.querySelectorAll("li")].find((li) =>
+      li.querySelector("a")?.getAttribute("params")?.includes(`"${id}"`)
+    )?.textContent ?? ""
+  expect(row("mail-c2")).toContain(BRIEF_WORDS.said.passed)
+  expect(row("mail-c5")).not.toBe("")
+  expect(row("mail-c5")).not.toContain(BRIEF_WORDS.said.passed)
+})
+
+it("an application's card in Record holds still till then", async () => {
+  const jobs = await seeded()
+  const { JobsRecord } = await import("@/components/jobs/record")
+  render(<JobsRecord />)
+  const before = document.body.textContent
+  pastMidnight(jobs)
+  expect(document.body.textContent).toBe(before)
+  comeBack()
+  expect(document.body.textContent).not.toBe(before)
+})
+
+it("Today drops it from its count, and keeps what I was typing under it", async () => {
+  const jobs = await seeded()
+  const { digest } = await import("@/lib/jobs/__tests__/fixture")
+  jobs.keeping.fetched([digest("2026-12-29")])
+  const { JobsToday } = await import("@/components/jobs/today")
+  const Today = (): JSX.Element => (
+    <JobsToday level={{ at: "concerns" }} onToday={vi.fn()} />
+  )
+  render(<Today />)
+  const press = (name: RegExp | string): void => {
+    fireEvent.click(screen.getByRole("button", { name }))
+  }
+  press("Go on to new picks")
+  press(/^Show the postings left out/)
+  press("I’d have picked this")
+  const note = (): HTMLTextAreaElement =>
+    screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: "Why Software Engineer II",
+    })
+  fireEvent.change(note(), { target: { value: "Close to home" } })
+  const links = (): number => document.querySelectorAll("a").length
+  const count = (): string =>
+    screen.getByRole("heading", { name: /New requests/ }).parentElement
+      ?.textContent ?? ""
+  const [shown, had] = [links(), count()]
+  pastMidnight(jobs)
+  expect([links(), count()]).toEqual([shown, had])
+  comeBack()
+  expect(count()).not.toBe(had)
+  expect(note().value).toBe("Close to home")
+})

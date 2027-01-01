@@ -8,22 +8,14 @@ import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 
 export const Reasons = ({
   onPick,
-  of,
   disabled = false,
 }: {
   onPick: (reason: NextStepReason) => void
-  /** The id of what names the ask, where a screen has several. */
-  of?: string
   disabled?: boolean
 }): JSX.Element => (
   <>
     <p className="text-sm font-medium">{W.whyAsk}</p>
-    <div
-      role="group"
-      aria-label={W.whyAsk}
-      aria-describedby={of}
-      className="flex flex-wrap gap-2"
-    >
+    <div role="group" aria-label={W.whyAsk} className="flex flex-wrap gap-2">
       {NEXT_STEP_REASONS.map((reason) => (
         <Button
           key={reason}

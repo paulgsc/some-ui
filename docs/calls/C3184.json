@@ -1,0 +1,22 @@
+{
+  "id": "C3184",
+  "made": "2027-01-01",
+  "by": "owner",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/companies.ts",
+    "some-ui:apps/www/src/components/jobs/company.tsx"
+  ],
+  "moves": "C3180",
+  "chose": "A company's card and the part of its page that waits hold only what can still be met: the soonest first under Do next, then the rest. One whose last day has gone by isn't shown as late, has no \"Let this one go\", and isn't counted; it is under Earlier, as passed with nothing said, and the card goes when fewer than two are left. The owner asked that what has passed leave the screen by itself (C3183). The rest of C3180 stands: one card and one page a company, each request with its job where there are several, each earlier one with how it ended, nothing that only a turned-down job would explain, and Needs clarification only for an email that could be about two jobs.",
+  "options": [
+    "only what can still be met (chosen)",
+    "the late ones after it, each with a way to let it go, as before"
+  ],
+  "gray": "C3180 kept late requests in sight because the owner hadn't said what becomes of them. Now they have.",
+  "undo": "Give the page back its late part from `hasPassed`, and let `asksOf` keep what has passed.",
+  "refs": [
+    "#4548",
+    "#4720",
+    "#4769"
+  ]
+}

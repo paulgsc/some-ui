@@ -15,7 +15,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { CompatAsked } from "@/lib/home-link/compat-read"
 import type { Answer, JobEvent, Outcome } from "@/lib/jobs/model"
@@ -628,6 +628,11 @@ describe("a next step's deck (JOBMAIL-STEP)", () => {
 })
 
 describe("an exact request's slides (JC4)", () => {
+  // The inbox's own day: a request whose day has gone by is no more on Today.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+  })
   async function showAsk(message: string, card: number): Promise<void> {
     mockJobs()
     const { phoneJobs } = await import("@/lib/jobs")
@@ -1072,7 +1077,7 @@ describe("an exact request's slides (JC4)", () => {
   })
 
   it("lets go of its word that it was kept after a while, each time anew, and never of one that wasn't (#4645)", async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ now: Date.now() })
     await showAsk("05", 3)
     const kept = (): boolean =>
       screen.queryByText("Kept. It’s in your record.") !== null
@@ -1100,7 +1105,7 @@ describe("an exact request's slides (JC4)", () => {
   })
 
   it("says once where a request went when I open their page, and not of one in my work already (#4643)", async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ now: Date.now() })
     await showAsk("05", 3)
     const says = "It’s under In progress on Today now, till you answer it."
     const open = (): void => {
@@ -1120,7 +1125,9 @@ describe("an exact request's slides (JC4)", () => {
     const { phoneJobs } = await import("@/lib/jobs")
     const { asksOf } = await import("@/lib/jobs/concerns")
     const { state, drafts } = phoneJobs().getSnapshot()
-    const at = asksOf(state, drafts).find((a) => a.id.endsWith("05"))?.at
+    const at = asksOf(state, drafts, "2026-12-29").find((a) =>
+      a.id.endsWith("05")
+    )?.at
     expect(at).toBe("started")
   })
 
@@ -1196,7 +1203,7 @@ describe("an exact request's slides (JC4)", () => {
   )
 
   it("lets go of its word that one is put aside too", async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ now: Date.now() })
     await showAsk("09", 3)
     const says = "Saved for later. It’s on Today, under your work."
     fireEvent.click(screen.getByRole("button", { name: "Later" }))
@@ -1208,7 +1215,7 @@ describe("an exact request's slides (JC4)", () => {
   })
 
   it("keeps saying that it closed only some of a job's requests", async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ now: Date.now() })
     await showAsk("04", 3)
     const { phoneJobs } = await import("@/lib/jobs")
     const { answerOutcome } = phoneJobs()

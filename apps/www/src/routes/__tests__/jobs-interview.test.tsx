@@ -57,9 +57,5 @@ it("shows my appointments first, and with none the week alone", async () => {
   const { seedAppointments } = await import("@/test-support/jobs-asks")
   act(() => seedAppointments(phoneJobs()))
   render(<Interview />)
-  expect(headings()).toEqual([
-    "Your appointments",
-    "Their day has passed",
-    "The week",
-  ])
+  expect(headings()).toEqual(["Your appointments", "The week"])
 })

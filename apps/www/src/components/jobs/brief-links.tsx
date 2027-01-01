@@ -4,12 +4,11 @@
  */
 import type { JSX } from "react"
 import { useId, useState } from "react"
-import { pacificDay } from "@some-ui/job-desk"
 import { Button, Notice } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
 import { hasAudience } from "@/lib/build-profile"
-import { useMinuteClock } from "@/lib/clock"
+import { useOpenedDay } from "@/lib/clock"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
@@ -139,12 +138,20 @@ const BookedRow = ({
   )
 }
 
+type ComingUpProps = {
+  /** Those Today lists as awaiting a day, so not here too. */
+  elsewhere?: ReadonlySet<string>
+  only?: "all" | "appointments"
+  /** Those of one company alone, on its own page. */
+  of?: ReadonlySet<string>
+}
+
 /**
  * Each step I scheduled and haven't said is done, soonest first, with the way
  * back into its deck for their page: the calls and interviews alone over
  * Interview's practice, every one on Today. A step I
- * scheduled no longer waits on me to decide, so this is where it is. One
- * whose day has gone by is under its own heading, never as still ahead. The
+ * scheduled no longer waits on me to decide, so this is where it is, until
+ * its day has gone by (#4769). The
  * rows shown as it opened hold still while it is open (HS1, C1961); one
  * leaves when I say it's done or not for me.
  */
@@ -152,18 +159,17 @@ export const ComingUp = ({
   elsewhere = NONE,
   only = "all",
   of,
-}: {
-  /** Those Today lists as awaiting a day, so not here too. */
-  elsewhere?: ReadonlySet<string>
-  only?: "all" | "appointments"
-  /** Those of one company alone, on its own page. */
-  of?: ReadonlySet<string>
-}): JSX.Element | null => {
+}: ComingUpProps): JSX.Element | null => {
   const { state } = useJobs()
-  const today = pacificDay(useMinuteClock())
+  const day = useOpenedDay()
   // Read once, as it opens: the rows this visit shows, each as it stood. No
-  // news and no midnight moves one; my own answer takes it off.
-  const [shown] = useState(() => booked(state, today))
+  // news and no midnight moves one; my own answer takes it off. Come back to
+  // on another day, it is read again.
+  const [{ day: readOn, rows: shown }, setShown] = useState(() => ({
+    day,
+    rows: booked(state, day),
+  }))
+  if (readOn !== day) setShown({ day, rows: booked(state, day) })
   // One that awaited a day while I looked comes here, after those, once it has
   // one, and is held for nothing else.
   const [awaited, setAwaited] = useState<ReadonlySet<string>>(NONE)
@@ -171,12 +177,12 @@ export const ComingUp = ({
     setAwaited(new Set([...awaited, ...elsewhere]))
   const listed = [
     ...shown.filter((b) => !awaited.has(b.outcomeId)),
-    ...(awaited.size === 0 ? [] : booked(state, today)).filter((b) =>
+    ...(awaited.size === 0 ? [] : booked(state, day)).filter((b) =>
       awaited.has(b.outcomeId)
     ),
   ]
   const [notKept, setNotKept] = useState(false)
-  const answers = answersOn(state, today)
+  const answers = answersOn(state, day)
   const rows = listed.filter((b) => {
     const mine = answers.get(b.outcomeId)
     return (
@@ -187,13 +193,6 @@ export const ComingUp = ({
     )
   })
   if (!hasAudience("apk") || rows.length === 0) return null
-  const lists = [
-    {
-      heading: only === "all" ? W.comingUp : W.appointments,
-      of: rows.filter((b) => b.standing !== "passed"),
-    },
-    { heading: W.passed, of: rows.filter((b) => b.standing === "passed") },
-  ].filter(({ of }) => of.length > 0)
   return (
     <>
       {notKept && (
@@ -201,16 +200,16 @@ export const ComingUp = ({
           {W.notKept}
         </Notice>
       )}
-      {lists.map(({ heading, of }) => (
-        <section key={heading} className="flex flex-col gap-2">
-          <h2 className={sectionHeading}>{heading}</h2>
-          <ul className="flex flex-col gap-2">
-            {of.map((row) => (
-              <BookedRow key={row.outcomeId} row={row} onNotKept={setNotKept} />
-            ))}
-          </ul>
-        </section>
-      ))}
+      <section className="flex flex-col gap-2">
+        <h2 className={sectionHeading}>
+          {only === "all" ? W.comingUp : W.appointments}
+        </h2>
+        <ul className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <BookedRow key={row.outcomeId} row={row} onNotKept={setNotKept} />
+          ))}
+        </ul>
+      </section>
     </>
   )
 }

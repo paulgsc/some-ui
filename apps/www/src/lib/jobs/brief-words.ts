@@ -12,7 +12,8 @@ import type {
   StepAct,
 } from "@some-ui/job-desk"
 
-import type { AnsweredAsk } from "./briefs"
+import type { EarlierAsk } from "./briefs"
+import type { Answered } from "./course"
 
 /**
  * A kind of step: its name and what they ask,
@@ -69,7 +70,7 @@ const ANEW: Readonly<
 }
 
 /** What an ask is before a deck says: a screen may be a call or a test. */
-const ASKED: Readonly<Record<AnsweredAsk["event"], string>> = {
+const ASKED: Readonly<Record<EarlierAsk["event"], string>> = {
   reply: "A reply",
   screen: "A screen or a test",
   interview: "An interview",
@@ -81,11 +82,24 @@ export const askedSays = ({
   kind,
   event,
   on,
-}: Pick<AnsweredAsk, "kind" | "event" | "on">): string =>
+}: Pick<EarlierAsk, "kind" | "event" | "on">): string =>
   `${kind === null ? ASKED[event] : STEP[kind].name}, asked ${formatDay(on)}.`
 
+/** How an ask ended with nothing said of how it went. */
+export const unsaidSays = (
+  unsaid: NonNullable<EarlierAsk["unsaid"]>
+): string => {
+  const { said } = BRIEF_WORDS
+  return {
+    passed: said.passed,
+    lapsed: said.lapsed,
+    done: said.mailDone,
+    "called-off": said.cancelled,
+  }[unsaid]
+}
+
 /** My answer, in a row: what follows from it, its own page says. */
-export function answerSays(answer: AnsweredAsk["answer"]): string {
+export function answerSays(answer: Answered): string {
   switch (answer.answer) {
     case "done": {
       return BRIEF_WORDS.said.done
@@ -239,13 +253,20 @@ export const BRIEF_WORDS = {
     mailDone: "Your mail said it’s done.",
     cancelled: "Your mail said they called it off.",
     lapsed: "Its day passed, and nothing in your mail showed it was done.",
+    /** The same by its days alone, before my mail says (#4769). */
+    passed: "Its day passed, and nothing says how it went.",
   },
   /** Over the requests I answered, in Record (#4642). */
-  answered: "Requests you answered",
-  /** One of them: what it asked and when, then what I said of it. */
-  answeredSays: (
-    ask: Pick<AnsweredAsk, "kind" | "event" | "on" | "answer">
-  ): string => `${askedSays(ask)} ${answerSays(ask.answer)}`,
+  earlier: "Earlier requests",
+  /** One of them: what it asked and when, then what I said of it, or that its day went by. */
+  earlierSays: (
+    ask: Pick<EarlierAsk, "kind" | "event" | "on" | "answer" | "unsaid">
+  ): string =>
+    [
+      askedSays(ask),
+      ...(ask.answer === null ? [] : [answerSays(ask.answer)]),
+      ...(ask.unsaid === null ? [] : [unsaidSays(ask.unsaid)]),
+    ].join(" "),
   /** The way back to it. */
   openAnswered: "Open it",
   /** The older ones, which the list leaves out until asked. */
@@ -270,8 +291,6 @@ export const BRIEF_WORDS = {
   comingUp: "Coming up",
   /** The calls and interviews among them, over Interview's practice. */
   appointments: "Your appointments",
-  /** Those whose day has gone by, with nothing said of how it went. */
-  passed: "Their day has passed",
   /** A row my mail says is off, in place of its day. */
   calledOff: "They called it off.",
   /** Beside my own answer, which stands: what my mail says otherwise. */

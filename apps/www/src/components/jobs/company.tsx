@@ -4,19 +4,17 @@
  * the way to it from each company that asks more than one thing.
  */
 import type { JSX, ReactNode } from "react"
-import { useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { cn, pacificDay } from "@some-ui/core-utils"
-import { Button, CardLink, FigureCard, Notice } from "@some-ui/shared"
+import { CardLink, FigureCard } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 import { Clock } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
-import { useMinuteClock } from "@/lib/clock"
-import { phoneJobs } from "@/lib/jobs"
-import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
+import { useMinuteClock, useOpenedDay } from "@/lib/clock"
 import { answersOn, goingThrough } from "@/lib/jobs/briefs"
 import type { CompanyPage, Earlier, Several } from "@/lib/jobs/companies"
-import { companyPage, earlierNow, inOrder, isLate } from "@/lib/jobs/companies"
+import { companyPage, earlierNow } from "@/lib/jobs/companies"
 import type { Company } from "@/lib/jobs/company-graph"
 import { COMPANY_WORDS as W } from "@/lib/jobs/company-words"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
@@ -28,7 +26,6 @@ import { sectionHeading } from "@/components/job-reading"
 import { ComingUp } from "./brief-links"
 import { Dates, To, Trail } from "./concerns"
 import { Problem, useJobs } from "./parts"
-import { Reasons } from "./reasons"
 
 /** Each company that asks two or more things, and what to do first. */
 export const SeveralFrom = ({
@@ -73,72 +70,39 @@ const AskCard = ({
   ask,
   which,
   today,
-  canLetGo,
-  onAnswer,
 }: {
   ask: Ask
   /** The job it is about, where the company has several. */
   which: string | null
   today: string
-  /** Whether its day has gone by, so it may be let go from here. */
-  canLetGo: boolean
-  /** That it was let go, or couldn't be. */
-  onAnswer: (isKept: boolean) => void
-}): JSX.Element => {
-  const id = useId()
-  const [isLetting, setIsLetting] = useState(false)
-  return (
-    <li className="flex flex-col gap-2">
-      <CardLink asChild>
-        <To page={`ask:${ask.id}`}>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span id={id} className="text-sm font-semibold break-words">
-              {CONCERN_WORDS.step[ask.step]}
-            </span>
-            {which !== null && <span className="text-xs">{which}</span>}
-            {ask.at !== "new" && (
-              <span className="text-xs">{CONCERN_WORDS.work[ask.at]}</span>
-            )}
-            <span
-              className={cn(
-                "flex items-center gap-1 text-xs",
-                ask.day !== null && isNear(ask.day, today)
-                  ? "font-semibold"
-                  : "text-muted-foreground"
-              )}
-            >
-              {ask.day !== null && <Clock aria-hidden className="size-3.5" />}
-              {CONCERN_WORDS.when(ask, today)}
-            </span>
+}): JSX.Element => (
+  <li>
+    <CardLink asChild>
+      <To page={`ask:${ask.id}`}>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-semibold break-words">
+            {CONCERN_WORDS.step[ask.step]}
           </span>
-        </To>
-      </CardLink>
-      {canLetGo && (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground self-start"
-          aria-describedby={id}
-          aria-expanded={isLetting}
-          onClick={() => setIsLetting((is) => !is)}
-        >
-          {W.letGo}
-        </Button>
-      )}
-      {isLetting && (
-        <Reasons
-          of={id}
-          onPick={(reason) =>
-            onAnswer(
-              phoneJobs().answerOutcome(ask.id, { answer: "no-go", reason })
-            )
-          }
-        />
-      )}
-    </li>
-  )
-}
+          {which !== null && <span className="text-xs">{which}</span>}
+          {ask.at !== "new" && (
+            <span className="text-xs">{CONCERN_WORDS.work[ask.at]}</span>
+          )}
+          <span
+            className={cn(
+              "flex items-center gap-1 text-xs",
+              ask.day !== null && isNear(ask.day, today)
+                ? "font-semibold"
+                : "text-muted-foreground"
+            )}
+          >
+            {ask.day !== null && <Clock aria-hidden className="size-3.5" />}
+            {CONCERN_WORDS.when(ask, today)}
+          </span>
+        </span>
+      </To>
+    </CardLink>
+  </li>
+)
 
 const Part = ({
   heading,
@@ -182,21 +146,25 @@ export const CompanyScreen = ({
 }: {
   askId: string
 }): JSX.Element | null => {
+  const day = useOpenedDay()
+  return <CompanyOn key={day} initialDay={day} askId={askId} />
+}
+
+const CompanyOn = ({
+  askId,
+  initialDay,
+}: {
+  askId: string
+  initialDay: string
+}): JSX.Element | null => {
   const { state, drafts } = useJobs()
   const today = pacificDay(useMinuteClock())
   const find = (): CompanyPage | null =>
-    companyPage(state, drafts, today, askId)
+    companyPage(state, drafts, initialDay, askId)
   const [opened, setOpened] = useState(find)
   // A phone still reading home's record may have it a moment later.
   const page = opened ?? find()
   if (opened === null && page !== null) setOpened(page)
-  const [isNotKept, setIsNotKept] = useState(false)
-  const title = useRef<HTMLHeadingElement>(null)
-  const onAnswer = (isKept: boolean): void => {
-    setIsNotKept(!isKept)
-    // The row I was on is gone.
-    if (isKept) title.current?.focus()
-  }
   const hasAll = state.home.recordRead && state.home.recordLacks === 0
   // Once said, it stays while I look, whatever is read since.
   const [hasLacked, setHasLacked] = useState(!hasAll)
@@ -216,17 +184,15 @@ export const CompanyScreen = ({
       </div>
     )
   }
-  const { company, day, mine, ahead } = page
+  const { company, mine, ahead } = page
   const answers = answersOn(state, today)
   const waits = (id: string): boolean => {
     const answer = answers.get(id)
     return answer === undefined || goingThrough(answer)
   }
   const given = standingAnswers(state.log)
-  const order = inOrder(
-    mine.filter((a) => !given.has(a.id)),
-    day
-  )
+  const open = mine.filter((a) => !given.has(a.id))
+  const then = open.slice(1)
   const earlier = earlierNow(state, page, today)
   const why = W.why(company)
   const card = (ask: Ask): JSX.Element => (
@@ -235,25 +201,14 @@ export const CompanyScreen = ({
       ask={ask}
       which={W.which(company, ask.id)}
       today={today}
-      canLetGo={isLate(ask, day)}
-      onAnswer={onAnswer}
     />
   )
   return (
     <div className="flex flex-col gap-4">
       <Trail under={[]} here={company.name} />
       <Problem />
-      {isNotKept && (
-        <Notice tone="warning" onDismiss={() => setIsNotKept(false)}>
-          {BRIEF_WORDS.notKept}
-        </Notice>
-      )}
       <div>
-        <h1
-          ref={title}
-          tabIndex={-1}
-          className="text-xl font-bold tracking-tight break-words outline-none"
-        >
+        <h1 className="text-xl font-bold tracking-tight break-words">
           {company.name}
         </h1>
         {W.jobs(company).map((job) => (
@@ -262,20 +217,12 @@ export const CompanyScreen = ({
           </p>
         ))}
       </div>
-      {order === null ? (
-        ![...ahead].some(waits) && (
-          <p className="text-muted-foreground text-sm">{W.nothing}</p>
-        )
-      ) : (
-        <>
-          <Part heading={W.next}>{card(order.next)}</Part>
-          {order.late.length > 0 && (
-            <Part heading={W.late}>{order.late.map(card)}</Part>
-          )}
-          {order.then.length > 0 && (
-            <Part heading={W.then}>{order.then.map(card)}</Part>
-          )}
-        </>
+      {open.length > 0 && (
+        <Part heading={W.next}>{open.slice(0, 1).map(card)}</Part>
+      )}
+      {then.length > 0 && <Part heading={W.then}>{then.map(card)}</Part>}
+      {open.length === 0 && ![...ahead].some(waits) && (
+        <p className="text-muted-foreground text-sm">{W.nothing}</p>
       )}
       <ComingUp of={ahead} />
       {earlier.length > 0 && (
