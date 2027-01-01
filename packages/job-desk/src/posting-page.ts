@@ -12,7 +12,6 @@ import {
   type PagePosting,
   type Reading,
 } from "./boards"
-import { countryNamed, stateName } from "./place-names"
 import { postingInText, saysEnded } from "./posting-text"
 
 /**
@@ -98,23 +97,6 @@ const named = many(
   return z.NEVER
 })
 
-const AddressSchema = z.union([
-  part,
-  z.object({
-    addressLocality: part.nullish().catch(null),
-    addressRegion: part.nullish().catch(null),
-    addressCountry: z
-      .union([part, z.object({ name: part }).transform((o) => o.name)])
-      .nullish()
-      .catch(null),
-  }),
-])
-
-const PlaceSchema = z.object({
-  name: part.nullish().catch(null),
-  address: many(AddressSchema).nullish().catch(null),
-})
-
 /** A section some sites keep apart: a text, or a list of them. */
 const section = many(z.string())
   .transform((said) =>
@@ -138,13 +120,9 @@ const JobPostingSchema = z.object({
   datePosted: words.refine((at) => !Number.isNaN(new Date(at).getTime())),
   validThrough: z.string().nullish().catch(null),
   hiringOrganization: named,
-  /** Where a remote job is open to, which some sites give in place of a location. */
-  applicantLocationRequirements: many(
-    z.object({ name: part }).nullable().catch(null)
-  )
-    .nullish()
-    .catch(null),
-  jobLocation: many(PlaceSchema.nullable().catch(null)).nullish(),
+  /** Where it is, and where a remote one is open to: read by `placesIn`, whatever their shape. */
+  applicantLocationRequirements: z.unknown().optional(),
+  jobLocation: z.unknown().optional(),
   jobLocationType: many(z.string()).nullish().catch(null),
   employmentType: many(z.string()).nullish().catch(null),
   baseSalary: z
@@ -217,28 +195,64 @@ function said(html: string): string {
   return textOf(html.replaceAll("\n", "<br>")).trim()
 }
 
-/** A country by its name: the code "CA" would read as California. */
-const countryName = (said: string): string => countryNamed(said) ?? said
+/** How deep a place is read: no site nests one further. */
+const MAX_DEEP = 8
 
-function placesOf(place: z.infer<typeof PlaceSchema>): ReadonlyArray<string> {
-  const said = (place.address ?? []).flatMap((address) => {
-    if (typeof address === "string") return [address]
-    const { addressLocality, addressRegion } = address
-    const addressCountry =
-      address.addressCountry == null
-        ? null
-        : countryName(address.addressCountry)
-    const near =
-      addressLocality == null
-        ? // The state alone, which its name would say as the city's.
-          addressRegion == null
-          ? []
-          : [`State of ${stateName(addressRegion) ?? addressRegion}`]
-        : [addressLocality, ...(addressRegion == null ? [] : [addressRegion])]
-    const all = [...near, ...(addressCountry == null ? [] : [addressCountry])]
-    return all.length === 0 ? [] : [all.join(", ")]
-  })
-  return said.length > 0 || place.name == null ? said : [place.name]
+/** The things of a list, cut with a word that more were said. */
+const someOf = (list: ReadonlyArray<unknown>): ReadonlyArray<unknown> =>
+  list.length > MAX_MANY
+    ? [...list.slice(0, MAX_MANY), "and more places"]
+    : list
+
+/** Every word and number in `value`, but for what says only what kind of thing it is. */
+function wordsIn(value: unknown, deep = 0): ReadonlyArray<string> {
+  if (deep > MAX_DEEP) return ["and more"]
+  if (Array.isArray(value))
+    return someOf(value).flatMap((v) => wordsIn(v, deep + 1))
+  if (isRecord(value))
+    return Object.entries(value).flatMap(([key, v]) =>
+      key.startsWith("@") ? [] : wordsIn(v, deep + 1)
+    )
+  const said =
+    value == null ? "" : oneLine(textOf(String(value).slice(0, MAX_PART)))
+  return said === "" ? [] : [said]
+}
+
+const AddressSchema = z.strictObject({
+  "@type": z.unknown().optional(),
+  streetAddress: z.unknown().optional(),
+  postalCode: z.unknown().optional(),
+  addressLocality: part,
+  addressRegion: part,
+  addressCountry: z
+    .union([part, z.object({ name: part }).transform((o) => o.name)])
+    .nullish(),
+})
+
+/**
+ * Every place or limit `value` holds, in the page's own words: none is dropped
+ * for its shape, so one that isn't understood shows as what it says. A city,
+ * its state and its country are put as a person writes them, but for a
+ * country's code, which would read as a state's: "Toronto, CA".
+ */
+function placesIn(value: unknown, deep = 0): ReadonlyArray<string> {
+  if (deep <= MAX_DEEP && Array.isArray(value))
+    return someOf(value).flatMap((v) => placesIn(v, deep + 1))
+  if (deep <= MAX_DEEP && isRecord(value) && value["address"] != null) {
+    const { address, geo: _, ...beside } = value
+    return [...placesIn(address, deep + 1), ...placesIn(beside, deep + 1)]
+  }
+  const read = AddressSchema.safeParse(value)
+  if (!read.success) {
+    const said = wordsIn(value, deep)
+    return said.length === 0 ? [] : [said.join(" / ")]
+  }
+  const { addressLocality, addressRegion, addressCountry } = read.data
+  const near = `${addressLocality}, ${addressRegion}`
+  if (addressCountry == null) return [near]
+  return /^(?:us|usa|united states)$/i.test(addressCountry)
+    ? [`${near}, United States`]
+    : [`${near}, in ${addressCountry}`]
 }
 
 /** A day alone is that day in Pacific time, not the evening before. */
@@ -277,18 +291,14 @@ function payOf({ baseSalary }: JobPosting): string | null {
 }
 
 function postingOf(job: JobPosting, url: string): PagePosting {
-  const at = (job.jobLocation ?? []).flatMap((p) =>
-    p === null ? [] : placesOf(p)
-  )
   const isRemote = (job.jobLocationType ?? []).some((t) =>
     /^telecommute$/i.test(t)
   )
-  // Where the office is and where a remote job is open to can be two countries.
-  const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
-    p === null ? [] : [`${isRemote ? "Remote - " : ""}${countryName(p.name)}`]
-  )
   const places = [
-    ...new Set(isRemote || at.length === 0 ? [...at, ...openTo] : at),
+    ...new Set([
+      ...placesIn(job.jobLocation),
+      ...placesIn(job.applicantLocationRequirements),
+    ]),
   ]
   const description = said(job.description)
   const sections = [
@@ -308,6 +318,7 @@ function postingOf(job: JobPosting, url: string): PagePosting {
     company: companyName(job.hiringOrganization),
     description: [description, ...sections].join("\n\n"),
     places,
+    isInWords: false,
     remote: isRemote || saysRemote(null, places),
     jobType: job.employmentType?.join(", ") ?? null,
     pay: payOf(job),

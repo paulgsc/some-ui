@@ -29,8 +29,9 @@ import { IdSchema, parseWith, type Parsed } from "./shared"
  * with `searchesFor`, hands back every link that may be the job, and
  * `findSuggested` reads them and decides by code whether one is that job.
  *
- * It never guesses: a posting that may be another job, or that isn't whole,
- * leaves the suggestion unread, which is never the same as poor.
+ * It never guesses: a posting whose title or company may be another's, or that
+ * isn't whole, leaves the suggestion unread, which is never the same as poor.
+ * Where the job is, when its page isn't plain, is the run's to read: `place`.
  */
 
 /** The most links read for one suggestion; the first are the session's likeliest. */
@@ -143,6 +144,12 @@ export type Found = { readonly id: string } & (
       /** `copy` is another site's: the employer's own page wasn't found. */
       readonly from: "hiring-system" | "copy"
       readonly link: string
+      /**
+       * `unsure`: the posting's `places` hold something other than the place
+       * suggested, or nothing. Whether it is that job, and where I may work it
+       * from, is to be read in the posting first.
+       */
+      readonly place: "same" | "unsure"
       readonly posting: Posting
       readonly tried: ReadonlyArray<Tried>
     }
@@ -162,6 +169,7 @@ export type Found = { readonly id: string } & (
 
 type Match = {
   readonly link: string
+  readonly place: "same" | "unsure"
   readonly posting: Posting
   readonly from: "hiring-system" | "copy"
 }
@@ -200,7 +208,7 @@ const isPageOfHiringSystem = (link: string): boolean =>
   URL.canParse(link) && PAGE_HIRING_SYSTEMS.includes(new URL(link).hostname)
 
 /** Where a match is from: a board by its name, since one may have two hosts. */
-const placeOf = ({ link, posting }: Match): string =>
+const sourceOf = ({ link, posting }: Match): string =>
   posting.source === "page" ? siteOf(link) : posting.source
 
 /**
@@ -211,7 +219,7 @@ function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
   const isSplit = matches.some((a) =>
     matches.some(
       (b) =>
-        placeOf(a) === placeOf(b) &&
+        sourceOf(a) === sourceOf(b) &&
         plain(a.posting.description) !== plain(b.posting.description)
     )
   )
@@ -301,7 +309,8 @@ function outcomeOf(
       if (parts === null)
         return { is: "unknown", why: "it names no job of its own" }
       const verdict = sameJob(parts)
-      if (verdict !== "same") {
+      const { place } = parts
+      if (verdict !== "same" || place === "other") {
         const which = Object.entries(parts)
           .filter(([, is]) => is === verdict)
           .map(([part]) => part)
@@ -315,6 +324,9 @@ function outcomeOf(
           ? "hiring-system"
           : "copy"
       if (reading.kind === "ended") {
+        // Another city's opening may have ended, and this one not.
+        if (place === "unsure")
+          return { is: "unknown", why: "it ended, and its place isn't plain" }
         if (isEndOf(job, from, reading)) return { is: "its-end", link }
         // A page's words can be another job's, or mean something else.
         return reading.on === null
@@ -323,7 +335,7 @@ function outcomeOf(
       }
       return from === "copy" && !isWhole(posting.description)
         ? { is: "unknown", why: "it is a part of the posting" }
-        : { is: "the-job", link, posting, from }
+        : { is: "the-job", link, place, posting, from }
     }
     default: {
       return assertNever(reading)
@@ -348,17 +360,30 @@ async function find(
     outcomes.push({ ...outcomeOf(job, link, await read(link)), link })
   }
   const tried = outcomes.flatMap((o) =>
-    "why" in o ? [{ link: o.link, why: o.why }] : []
+    o.is === "the-job"
+      ? []
+      : [
+          {
+            link: o.link,
+            why:
+              o.is === "its-end"
+                ? "the employer's own page says it ended"
+                : o.why,
+          },
+        ]
   )
-  const matches = outcomes.filter((o) => o.is === "the-job")
+  const all = outcomes.filter((o) => o.is === "the-job")
+  // One plainly where it was suggested, before any that may be another city's.
+  const there = all.filter((m) => m.place === "same")
+  const matches = there.length > 0 ? there : all
   const own = matches.filter((m) => m.from === "hiring-system")
   const best = pick(own.length > 0 ? own : matches)
   if (best === "several") {
     return { id: job.id, kind: "unreadable", why: "several-are", tried }
   }
   if (best !== null) {
-    const { link, posting, from } = best
-    return { id: job.id, kind: "read", from, link, posting, tried }
+    const { link, place, posting, from } = best
+    return { id: job.id, kind: "read", from, link, place, posting, tried }
   }
   const end = outcomes.find((o) => o.is === "its-end")
   if (end !== undefined && outcomes.every((o) => IS_SURELY_NOT_OPEN[o.is])) {

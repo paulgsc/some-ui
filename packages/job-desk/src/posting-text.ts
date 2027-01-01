@@ -30,7 +30,7 @@ function namedIn(html: string): (Named & { said: string }) | null {
   return null
 }
 
-/** Lines a page puts beside a posting's place, which are none. */
+/** Lines a page puts beside a posting's place, which say nothing of it. */
 const NOT_A_PLACE =
   /^(?:(?:full|part)[- ]?time|contract(?:or)?|temporary|permanent|internship|freelance|(?:entry|junior|mid|senior|lead|staff)(?:[- ]level)?|posted\b.*|apply\b.*|.*\bago)$|\$|\d{3}/i
 
@@ -59,10 +59,6 @@ const ENDED =
 /** Where a page stops being about its job. */
 const FOOTER =
   /^(?:(?:similar|related|recommended|more|other|browse|explore)\b.{0,30}\b(?:jobs?|roles|positions|openings)\b|jobs by\b|privacy policy\b|©)/i
-
-/** A place as a page's head gives it: names, set off by commas, and no sentence or label. */
-const PLACE =
-  /^\p{Lu}[\p{L}.'’ -]*(?:,\s*[\p{L}.'’ -]+){0,2}(?:\s*\([^()]*\))?$/u
 
 /** How many lines after a posting's title may say where it is, and since when. */
 const HEAD_LINES = 12
@@ -119,10 +115,9 @@ export function postingInText(
   // The facts are short lines, up to when it was posted or the first prose.
   const until = head.findIndex((l) => /^posted\b/i.test(l) || l.length > 60)
   const facts = until === -1 ? head : head.slice(0, until)
-  // The first alone: a later one may be an office, or another job's.
-  const place = facts.find(
+  // Any of them may be a place or a limit on it, so none is left out for its words.
+  const places = facts.filter(
     (l) =>
-      PLACE.test(l) &&
       !/^(?:fully )?remote$/i.test(l) &&
       l.toLowerCase() !== named.company.toLowerCase() &&
       !NOT_A_PLACE.test(l)
@@ -137,7 +132,8 @@ export function postingInText(
         .join("\n")
         .replace(/\n{3,}/g, "\n\n")
         .trim(),
-      places: place === undefined ? [] : [place],
+      places,
+      isInWords: true,
       remote: [named.said.split(" | ")[0] ?? "", ...facts].some(
         (l, i) =>
           (i === 0 ? /\bremote\b/i : /^(?:fully |100% )?remote\b/i).test(l) &&

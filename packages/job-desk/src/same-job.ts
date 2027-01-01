@@ -1,23 +1,25 @@
-import { NOT_STATED } from "./application"
 import { companyName, type Posting } from "./boards"
-import { countryNamed, stateName } from "./place-names"
+import { stateName } from "./place-names"
 
 /**
- * Whether a posting is the job a board suggested, as one table (#4721): its
- * title, its company and its place, each `same`, `other` or `unknown`.
+ * Whether a posting is the job a board suggested (#4721). Its title and its
+ * company decide; its place only refuses one that is plainly elsewhere.
  *
  * SJ1 (promise, Change-Kind: story):
- * - Claim: `sameJob` says `same` only when all three are, `other` when any is
- *   known to differ, and `unknown` of anything else. A place not understood is
- *   `unknown`, and never one at home.
- * - Family: each part as same, other or unknown, in every mix; a place as a
- *   city, a state, a country, a code that is two of them, a word for anywhere,
- *   or words that are no place.
- * - Tolerance: two openings that share all three are told apart elsewhere
+ * - Claim: `sameJob` says `same` only when the title and the company are, and
+ *   the place isn't `other`; its place is then `same` only when every place and
+ *   limit the page gives is understood and is the one wanted, or a wider one
+ *   that holds it. Anything else is `unsure`, for whoever reads the posting.
+ * - Family: each of title and company as same, other or unknown, with each
+ *   place; a place or a limit in any words or shape, alone or among others.
+ * - Tolerance: a limit said only in a posting's prose isn't seen here. Two
+ *   openings that share a title and a company are told apart elsewhere
  *   (`./suggested`), or not at all.
  * - Proof: `__tests__/same-job.test.ts`.
  */
 export type Is = "same" | "other" | "unknown"
+/** `unsure`: what the page says of where isn't surely the place wanted. */
+export type Place = "same" | "other" | "unsure"
 
 export type Wanted = {
   readonly company: string
@@ -82,151 +84,75 @@ function companyIs(wanted: string, said: string): Is {
 
 // --- The place ---------------------------------------------------------------
 
-const HOME = /^(?:us|usa|u s|u s a|(?:the )?united states(?: of america)?)$/
-const isHome = (said: string): boolean => HOME.test(plain(said))
+const HOME = /^(?:us|usa|u s|u s a|united states(?: of america)?)$/
+/** What a place says beside itself: its post code, and how the job is worked. */
+const BESIDE = [
+  /\s\d{5}(?:-\d{4})?\b/g,
+  /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:\s+work)?(?:\s+in\s+|\s*[-–,]\s*)/i,
+  /\s*(?:[-–,]\s*(?:hybrid|on-?site|remote)|\((?:hybrid|on-?site|remote)\))\s*$/i,
+]
 
-/** Cities a posting names with no state, that no other is meant by. */
-const ALONE: ReadonlySet<string> = new Set([
-  "san francisco",
-  "new york",
-  "los angeles",
-  "chicago",
-  "seattle",
-])
+type Spot = "home" | { readonly city: string; readonly state: string }
 
-/** The names of a place, its country last: letters set off by commas, and nothing else. */
-function namesIn(place: string): ReadonlyArray<string> | null {
-  const bare = place
-    .replace(/\s\d{5}(?:-\d{4})?\b/g, "")
-    .replace(/\(\s*(?:remote|hybrid|on-?site)\s*\)/gi, "")
-    .replace(
-      /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:\s+work)?(?:\s+(?:in|within|from)\s+|\s*[-–:|,]\s*)/i,
-      ""
-    )
-    .replace(/\s*[-–|,]\s*(?:hybrid|on-?site|remote)\s*$/i, "")
-    // "Washington DC", with no comma.
-    .replace(/([^,\s])\s+([A-Z]{2})\s*$/, (said, end: string, code: string) =>
-      stateName(code) === null ? said : `${end}, ${code}`
-    )
-    .trim()
-  const names = bare
+/** A place understood whole: this country, or a city and its state; null for anything else. */
+function spotIn(said: string): Spot | null {
+  let bare = said
+  for (const beside of BESIDE) bare = bare.replace(beside, "")
+  const [city = "", region, country, ...more] = bare
     .split(",")
     .map((name) => name.trim())
-    // A street comes before its city.
-    .filter((name, i, all) => !(i === 0 && all.length > 2 && /^\d/.test(name)))
-  // Some boards write the country first: "US, CA, Oakland".
-  const ordered =
-    names.length > 2 && isHome(names[0] ?? "") ? [...names].reverse() : names
-  return ordered.every((name) => /^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(name)) &&
-    // "OR" is Oregon; " or " is a choice.
-    !/\s(?:or|and|et)\s|\b(?:[Oo]nly|[Ll]ocations?|[Oo]ffices?)\b/.test(bare)
-    ? ordered
+  if (region === undefined) return HOME.test(plain(city)) ? "home" : null
+  const state = stateName(region.replaceAll(".", ""))
+  return state !== null &&
+    more.length === 0 &&
+    (country === undefined || HOME.test(plain(country))) &&
+    /^\p{L}[\p{L}\p{M}.'’ -]*$/u.test(city) &&
+    !/\s(?:or|and)\s/i.test(city)
+    ? { city: plain(city), state }
     : null
 }
-
-/** A state by its name or its code, "US-NJ" and "N.J." among the ways to write one. */
-const stateIn = (name: string): string | null =>
-  stateName(name.replaceAll(".", "").replace(/^US[- ](?=[A-Z]{2}$)/i, ""))
-
-const cityKey = (name: string): string =>
-  plain(name)
-    .replace(/^st (?=.)/, "saint ")
-    .replace(/^new york city$/, "new york")
-
-/** Whether a place is in the country the suggestions are in. */
-function atHome(place: string): Is {
-  const bare = place.replace(/\b(?:anywhere|worldwide)\b/gi, "").trim()
-  if (bare === "" && place.trim() !== "") return "same"
-  const names = namesIn(place)
-  if (names === null) return "unknown"
-  if (names.some(isHome)) return "same"
-  const last = names.at(-1) ?? ""
-  const named = last.replace(/^state of /i, "")
-  const state = stateIn(named)
-  const country = countryNamed(named)
-  // "Berlin, DE", "Toronto, CA" and "Tbilisi, Georgia" are not in a state.
-  if (state !== null && country === null) return "same"
-  if (state === null && country !== null) return "other"
-  if (ALONE.has(cityKey(names[0] ?? ""))) return "same"
-  return "unknown"
-}
-
-/** Whether one place a posting gives is the city wanted. */
-function cityIs(wanted: ReadonlyArray<string>, place: string): Is {
-  const names = namesIn(place)
-  if (names === null || /^state of /i.test(names[0] ?? "")) return "unknown"
-  // "Milan, MI, Italy" is not in Michigan, though its first two names agree.
-  const last = wanted.at(-1) ?? ""
-  const namesCountry = countryNamed(last) !== null && stateIn(last) === null
-  if (!namesCountry && atHome(place) === "other") return "other"
-  const regionOf = (of: ReadonlyArray<string>): string | null => {
-    const region = of.slice(1).find((name) => !isHome(name))
-    return region === undefined ? null : (stateIn(region) ?? plain(region))
-  }
-  const [mine, theirs] = [cityKey(wanted[0] ?? ""), cityKey(names[0] ?? "")]
-  const [myRegion, region] = [regionOf(wanted), regionOf(names)]
-  if (mine !== theirs) {
-    // A name alone that is a state's or a country's says no city.
-    const says = names.length > 1 || !isWide(names[0] ?? "")
-    return says ? "other" : "unknown"
-  }
-  if (myRegion !== null && region !== null)
-    return myRegion === region ? "same" : "other"
-  return ALONE.has(mine) ? "same" : "unknown"
-}
-
-const isWide = (name: string): boolean =>
-  /\b(?:remote|hybrid|anywhere|worldwide)\b/i.test(name) ||
-  isHome(name) ||
-  stateIn(name) !== null ||
-  countryNamed(name) !== null
-
-/** One verdict of a posting's several places: one that is the place is enough. */
-const any = (places: ReadonlyArray<Is>): Is =>
-  places.includes("same")
-    ? "same"
-    : places.length === 0 || places.includes("unknown")
-      ? "unknown"
-      : "other"
 
 /** The most places of a posting that are looked at. */
 const MAX_PLACES = 100
 
 function placeIs(
   location: string,
-  posting: { places: ReadonlyArray<string>; remote: boolean }
-): Is {
-  const places = posting.places.slice(0, MAX_PLACES)
-  const wanted = location === NOT_STATED ? null : namesIn(location)
+  posting: Exclude<Posting, { source: "hackerNews" }>
+): Place {
   const isRemote =
     /\bremote\b/i.test(location) && !/^\s*hybrid\b/i.test(location)
-  if (isRemote || (wanted?.length === 1 && isHome(wanted[0] ?? ""))) {
-    // The email's own "Remote in …" must be at home too, or say no more.
-    if (
-      isRemote &&
-      atHome(location) !== "same" &&
-      !/^\s*remote\s*$/i.test(location)
-    )
-      return "unknown"
-    // "New York, NY; Remote - Germany" is remote from Germany alone.
-    const from = places.filter(
-      (p) =>
-        /\b(?:remote|anywhere|worldwide|work from home|wfh)\b/i.test(p) &&
-        !/^[\s(),.–-]*remote[\s(),.–-]*$/i.test(p)
-    )
-    const home = any((from.length > 0 ? from : places).map(atHome))
-    if (home !== "same" || posting.remote) return home
-    // "United States" on both is one place, whatever else is left unsaid.
-    return !isRemote && places.some(isHome) ? "same" : "unknown"
+  const wanted = isRemote ? "home" : spotIn(location)
+  const spots = posting.places.slice(0, MAX_PLACES).map(spotIn)
+  const isAllRead =
+    spots.length > 0 &&
+    posting.places.length <= MAX_PLACES &&
+    !spots.includes(null) &&
+    !("isInWords" in posting && posting.isInWords)
+  const cities = spots.flatMap((s) => (s === null || s === "home" ? [] : [s]))
+  if (wanted === null) return "unsure"
+  if (wanted === "home") {
+    const isHome = isAllRead && cities.length === 0
+    return isHome && (!isRemote || posting.remote) ? "same" : "unsure"
   }
-  if (wanted === null || (wanted.length === 1 && isWide(wanted[0] ?? "")))
-    return "unknown"
-  return any(places.map((place) => cityIs(wanted, place)))
+  if (
+    isAllRead &&
+    cities.some((c) => c.city === wanted.city && c.state === wanted.state)
+  )
+    return "same"
+  // Plainly elsewhere: every place given is a city, and none is in its state.
+  return isAllRead &&
+    !posting.remote &&
+    cities.length === spots.length &&
+    cities.every((c) => c.state !== wanted.state)
+    ? "other"
+    : "unsure"
 }
 
 // --- The table ---------------------------------------------------------------
 
-export type Sameness = Readonly<Record<"title" | "company" | "place", Is>>
+export type Sameness = Readonly<Record<"title" | "company", Is>> & {
+  readonly place: Place
+}
 
 /** Each part of the table; null for a post that names no job of its own. */
 export function sameness(wanted: Wanted, posting: Posting): Sameness | null {
@@ -238,9 +164,9 @@ export function sameness(wanted: Wanted, posting: Posting): Sameness | null {
   }
 }
 
-/** The one verdict of the three parts (SJ1). */
-export function sameJob(parts: Sameness): Is {
-  const all = Object.values(parts)
+/** The one verdict of the three parts (SJ1): an `unsure` place says nothing against it. */
+export function sameJob({ title, company, place }: Sameness): Is {
+  const all: ReadonlyArray<Is | Place> = [title, company, place]
   if (all.includes("other")) return "other"
-  return all.includes("unknown") ? "unknown" : "same"
+  return title === "same" && company === "same" ? "same" : "unknown"
 }

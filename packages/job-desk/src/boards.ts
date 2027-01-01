@@ -37,7 +37,10 @@ export type PagePosting = Omit<Said, "postedAt" | "postedOn"> & {
   source: "page"
   title: string
   company: string
+  /** Every place, and every limit on where from, in the page's own words. */
   places: ReadonlyArray<string>
+  /** Told by the page's words alone, so a place or a limit may be missed. */
+  isInWords: boolean
   remote: boolean
   jobType: string | null
   pay: string | null

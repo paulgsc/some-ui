@@ -15,29 +15,3 @@ const NAMES: ReadonlyMap<string, string> = new Map(
 /** A state's name from its name or postal letters, any case, or null for neither. */
 export const stateName = (said: string): string | null =>
   NAMES.get(said.trim().toLowerCase()) ?? null
-
-const COUNTRIES = new Intl.DisplayNames(["en"], {
-  type: "region",
-  fallback: "none",
-})
-/** A country's name by its two letters, or undefined for letters that are none's. */
-const byCode = (code: string): string | undefined =>
-  /^[a-z]{2}$/i.test(code) ? COUNTRIES.of(code.toUpperCase()) : undefined
-
-const LETTERS = Array.from({ length: 26 }, (_, i) =>
-  String.fromCodePoint(65 + i)
-)
-const COUNTRY_NAMES: ReadonlySet<string> = new Set(
-  LETTERS.flatMap((a) => LETTERS.map((b) => byCode(a + b)?.toLowerCase()))
-    .filter((name) => name !== undefined)
-    // ICU names a few groups and placeholders too; those are no one's state.
-    .concat("uk", "england", "scotland", "wales")
-)
-
-/**
- * The country a name or two letters may mean, or null. Some are a state's too:
- * CA is Canada and California, and Georgia is both.
- */
-export const countryNamed = (said: string): string | null =>
-  byCode(said.trim()) ??
-  (COUNTRY_NAMES.has(said.trim().toLowerCase()) ? said.trim() : null)

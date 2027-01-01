@@ -1,5 +1,5 @@
 import type { PagePosting } from "@job-desk/boards"
-import type { Is, Sameness } from "@job-desk/same-job"
+import type { Is, Place, Sameness } from "@job-desk/same-job"
 import { sameJob, sameness } from "@job-desk/same-job"
 import { describe, expect, it } from "vitest"
 
@@ -14,6 +14,7 @@ const POSTING: PagePosting = {
   company: "Quill Harbor LLC",
   description: "",
   places: ["Oakland, California, United States"],
+  isInWords: false,
   remote: false,
   jobType: null,
   pay: null,
@@ -26,19 +27,19 @@ const POSTING: PagePosting = {
 const IS: ReadonlyArray<Is> = ["same", "other", "unknown"]
 
 describe("the same job (SJ1)", () => {
-  it("is all three the same; one other makes it another, and else it is unknown", () => {
+  it("goes by its title and company, and by its place only when that is another", () => {
+    const places: ReadonlyArray<Place> = ["same", "other", "unsure"]
     const mixes = IS.flatMap((title) =>
       IS.flatMap((company) =>
-        IS.map((place): Sameness => ({ title, company, place }))
+        places.map((place): Sameness => ({ title, company, place }))
       )
     )
     expect(mixes).toHaveLength(27)
     for (const mix of mixes) {
-      const all = Object.values(mix)
-      const is = all.every((a) => a === "same")
-        ? "same"
-        : all.some((a) => a === "other")
-          ? "other"
+      const is = [mix.title, mix.company, mix.place].includes("other")
+        ? "other"
+        : mix.title === "same" && mix.company === "same"
+          ? "same"
           : "unknown"
       expect([mix, sameJob(mix)]).toEqual([mix, is])
     }
@@ -120,9 +121,9 @@ describe("its place", () => {
   const is = (
     location: string,
     places: ReadonlyArray<string>,
-    remote: boolean
-  ): Is | undefined =>
-    sameness({ ...WANTED, location }, { ...POSTING, places, remote })?.place
+    more: Partial<PagePosting> = {}
+  ): Place | undefined =>
+    sameness({ ...WANTED, location }, { ...POSTING, places, ...more })?.place
 
   it.each([
     ["Oakland, CA", ["Oakland, California"]],
@@ -130,124 +131,84 @@ describe("its place", () => {
     ["Hybrid work in Oakland, CA 94601", ["Oakland, CA"]],
     ["Hybrid remote in Oakland, CA", ["Oakland, CA"]],
     ["Hybrid - Oakland, CA", ["Oakland, CA (Hybrid)"]],
-    ["Oakland, CA", ["US, CA, Oakland"]],
-    ["Oakland, CA", ["1 Pier Rd, Oakland, CA 94601"]],
-    ["Oakland, NJ", ["Oakland, US-NJ"]],
     ["Oakland, NJ", ["Oakland, N.J."]],
-    ["Washington DC", ["Washington, DC"]],
-    ["Saint Louis, MO", ["St. Louis, Missouri"]],
-    ["New York City, NY", ["New York"]],
-    ["San Francisco, CA", ["San Francisco"]],
-    ["Portland, OR", ["Portland, OR"]],
-    ["Portland, OR", ["Portland, Oregon, United States"]],
-  ])("%s is in %j", (location, places) => {
-    expect(is(location, places, false)).toBe("same")
+    ["Portland, OR", ["Portland, Oregon, USA"]],
+    ["Oakland, CA", ["Oakland, CA", "United States"]],
+    ["United States", ["USA"]],
+  ])("%s is surely in %j", (location, places) => {
+    expect(is(location, places)).toBe("same")
   })
 
   it.each([
-    ["Oakland, CA", ["Berkeley, CA"], "other"],
-    ["Oakland, CA", ["Oakland, NJ"], "other"],
-    ["Oakland, CA", ["Oakland, Canada"], "other"],
-    ["Paris, TX", ["Paris, France"], "other"],
-    ["Milan, MI", ["Milan, MI, Italy"], "other"],
-    ["Salem, TN", ["Salem, TN, India"], "other"],
-    ["Como, CO", ["Como, CO, Italy"], "other"],
-    ["Los Angeles", ["Los Angeles, Chile"], "other"],
-    ["Cambridge, MA", ["Cambridge"], "unknown"],
-    ["Cambridge", ["Cambridge, MA"], "unknown"],
-    ["Washington, DC", ["State of Washington, United States"], "unknown"],
-    ["Oakland, CA", ["California"], "unknown"],
-    ["Oakland, CA", ["United States"], "unknown"],
-    ["Oakland, CA", ["Location: Oakland, CA"], "unknown"],
-    ["Oakland, CA", ["Berkeley or Oakland, CA"], "unknown"],
-    ["Oakland, CA", [], "unknown"],
-    ["Not stated", ["Oakland, CA"], "unknown"],
-    ["California", ["California"], "unknown"],
-  ])("%s against %j: %s", (location, places, verdict) => {
-    expect(is(location, places, false)).toBe(verdict)
+    ["Oakland, CA", ["Oakland, NJ"]],
+    ["Oakland, CA", ["Oakland, NJ", "Austin, TX"]],
+  ])("%s is plainly not in %j", (location, places) => {
+    expect(is(location, places)).toBe("other")
+    // Words may leave a place out, and a remote job may be worked from there.
+    expect(is(location, places, { isInWords: true })).toBe("unsure")
+    expect(is(location, places, { remote: true })).toBe("unsure")
   })
 
-  const HOME = [
-    "Remote",
-    "United States",
-    "Remote in United States",
-    "Remote in Austin, TX",
-  ]
   it.each([
-    ["USA"],
-    ["U.S."],
-    ["Remote - United States"],
-    ["Remote, US"],
-    ["US - Remote"],
-    ["Remote - US", "Remote - Canada"],
-    ["Anywhere"],
-    ["Austin, Texas"],
-    ["Brooklyn, NY"],
-    ["San Francisco, CA"],
-    ["Portland, OR"],
-    ["Austin, TX", "Remote"],
-    ["Toronto, Canada", "Oakland, CA, United States"],
-    ["State of Georgia, United States"],
-  ])("a remote job in %j is at home", (...places) => {
-    for (const location of HOME)
-      expect([location, is(location, places, true)]).toEqual([location, "same"])
+    ["Oakland, CA", ["Berkeley, CA"]],
+    ["Oakland, CA", ["Oakland, NJ", "Germany"]],
+    ["Oakland, CA", ["Oakland, CA", "Germany"]],
+    ["Oakland, CA", ["Oakland, CA, Canada"]],
+    ["Oakland, CA", ["Oakland, CA, United States, EMEA"]],
+    ["Oakland, CA", ["Berkeley or Oakland, CA"]],
+    ["Oakland, CA", ["Location: Oakland, CA"]],
+    ["Oakland, CA", ["Oakland"]],
+    ["Oakland, CA", ["California"]],
+    ["Oakland, CA", ["United States"]],
+    ["Oakland, CA", ["US, CA, Oakland"]],
+    ["Oakland, CA", ["NYC"]],
+    ["Oakland, CA", []],
+    ["Saint Louis, MO", ["St. Louis, MO"]],
+    ["Milan, MI", ["Milano, MI"]],
+    ["Cambridge", ["Cambridge, MA"]],
+    ["Not stated", ["Oakland, CA"]],
+    ["California", ["California"]],
+    ["United States", ["Oakland, CA"]],
+  ])("%s may or may not be in %j", (location, places) => {
+    expect(is(location, places)).toBe("unsure")
   })
-  it.each([
-    [["Germany"], "other"],
-    [["Remote - Germany"], "other"],
-    [["Toronto, Canada"], "other"],
-    [["London, UK"], "other"],
-    [["New York, NY", "Remote - Germany"], "other"],
-    [["Austin, TX", "Remote - Canada"], "other"],
-    [["Los Angeles, Chile"], "other"],
-    [["Austin, TX", "Remote 🇩🇪"], "unknown"],
-    [["Austin, TX", "Anywhere in Germany"], "unknown"],
-    [["Austin, TX", "Work from home - Canada"], "unknown"],
-    [["Location: Germany"], "unknown"],
-    [["🇩🇪 Germany"], "unknown"],
-    [["Europe / EMEA"], "unknown"],
-    [["EMEA only, CET ±2h"], "unknown"],
-    [["Latin America"], "unknown"],
-    [["Berlin, DE"], "unknown"],
-    [["Bangalore, IN"], "unknown"],
-    [["Toronto, CA"], "unknown"],
-    [["Georgia"], "unknown"],
-    [["Tbilisi, Georgia"], "unknown"],
-    [["DE"], "unknown"],
-    [["Remote"], "unknown"],
-    [["Berlin"], "unknown"],
-    [[], "unknown"],
-  ])("a remote job in %j is %s", (places, verdict) => {
-    for (const location of HOME)
-      expect([location, is(location, places, true)]).toEqual([
-        location,
-        verdict,
+
+  it.each([["Remote"], ["Remote in United States"], ["Remote in Austin, TX"]])(
+    "%s is surely open to me only where all it says is this country",
+    (location) => {
+      const at = (...places: ReadonlyArray<string>): Place | undefined =>
+        is(location, places, { remote: true })
+      for (const home of ["USA", "U.S.", "Remote - US", "Remote, US"])
+        expect([home, at(home)]).toEqual([home, "same"])
+      // Each was once taken for home, or could be.
+      for (const places of [
+        ["Germany"],
+        ["Remote - Germany"],
+        ["United States", "Germany"],
+        ["San Francisco, CA", "Remote - Germany"],
+        ["Anywhere", "Europe only"],
+        ["Anywhere"],
+        ["Remote"],
+        ["Perth, WA"],
+        ["Milano, MI"],
+        ["San Francisco, Cordoba"],
+        ["Salem, TN, IND"],
+        ["Toronto, CA"],
+        ["🇩🇪"],
+        ["Any shape nobody thought of"],
+        [],
       ])
-  })
-  it("knows every state by its name and its code, and no code that is a country's too", () => {
-    const isCountry = new Intl.DisplayNames(["en"], {
-      type: "region",
-      fallback: "none",
-    })
-    for (const code of "AL AK AZ AR CA CO CT DE FL HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(
-      " "
-    )) {
-      expect([code, is(`Salem, ${code}`, [`Salem, ${code}`], false)]).toEqual([
-        code,
-        "same",
-      ])
-      expect([code, is("Remote", [`Salem, ${code}`], true)]).toEqual([
-        code,
-        isCountry.of(code) === undefined ? "same" : "unknown",
-      ])
+        expect([places, at(...places)]).toEqual([places, "unsure"])
+      expect(is(location, ["United States"])).toBe("unsure")
+      expect(is(location, ["US"], { remote: true, isInWords: true })).toBe(
+        "unsure"
+      )
     }
-  })
-  it("isn't remote because the page doesn't say so", () => {
-    expect(is("Remote", ["United States"], false)).toBe("unknown")
-    expect(is("United States", ["USA"], false)).toBe("same")
-    expect(is("United States", ["Oakland, CA"], false)).toBe("unknown")
-    expect(is("Remote in Berlin, Germany", ["United States"], true)).toBe(
-      "unknown"
-    )
+  )
+
+  it("is unsure past the most places it reads", () => {
+    const many = Array.from({ length: 101 }, () => "Oakland, CA")
+    expect(is("Oakland, CA", many.slice(1))).toBe("same")
+    expect(is("Oakland, CA", many)).toBe("unsure")
   })
 })
