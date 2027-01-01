@@ -1,0 +1,21 @@
+{
+  "id": "C3190",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/ROUTINE.md",
+    "some-ui:packages/job-desk/src/suggestions.ts",
+    "some-ui:packages/job-desk/src/digest.ts"
+  ],
+  "chose": "A suggested job the run read whole and scored good takes a free place among the picks before any posting the run found itself. With no place free it waits and is tried again each day until it ages out. A run looks for at most ten, each in its turn. The limit of open picks stays what it was.",
+  "options": [
+    "suggestions first, then the run's own finds, within the same places",
+    "all ranked together by fit and odds",
+    "places of their own, beside the five there are"
+  ],
+  "gray": "The owner asked for an application to be written for each good one and didn't say what it should displace. Ranked together, a good suggestion could lose its place every day to a slightly better find and never be written for. Places of its own would bring back the backlog the five places are there to prevent.",
+  "undo": "Remove the paragraph on suggested jobs from ROUTINE.md section 5 and rank them with the rest.",
+  "refs": [
+    "#4721"
+  ]
+}

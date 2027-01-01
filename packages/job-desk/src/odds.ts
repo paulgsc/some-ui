@@ -17,6 +17,11 @@ const FactsSchema = z.strictObject({
   requiredYears: z.number().nonnegative().nullable(),
   /** The Pacific day it was posted, or null for an undated scout. */
   postedOn: z.iso.date().nullable(),
+  /**
+   * The day a board suggested it by email, and only for such a job: its age
+   * counts from here, since the board says it is open whenever it went up.
+   */
+  suggestedOn: z.iso.date().optional(),
   /** The `LOCATIONS` entry it matched, or null for a scout with no place. */
   location: text
     .refine((value) => LOCATIONS.some((l) => place(l) === place(value)), {
@@ -44,24 +49,30 @@ function ageWords(days: number, postedOn: string): string {
 
 /** The odds of one posting on the run's `today`, and what they rest on. */
 export function oddsOf(facts: OddsFacts, today: string): Odds {
-  const { id, requiredYears, postedOn, location, csDegreeRequired } = facts
+  const { id, requiredYears, postedOn, suggestedOn, location } = facts
+  const { csDegreeRequired } = facts
+  const from = suggestedOn ?? postedOn
   const why: Array<string> = []
   let odds: number = ODDS.start
 
-  if (postedOn === null) {
+  if (from === null) {
     why.push("posted date not shown")
   } else {
-    const days = Math.round((Date.parse(today) - Date.parse(postedOn)) / DAY_MS)
+    const days = Math.round((Date.parse(today) - Date.parse(from)) / DAY_MS)
     const band = ODDS.age.find(({ upToDays }) => days <= upToDays)
     if (band === undefined) {
       return {
         id,
         odds: null,
-        why: `posted ${days} days ago, past ${MAX_POSTING_AGE_DAYS}: set it aside (§4)`,
+        why: `${suggestedOn === undefined ? "posted" : "suggested"} ${days} days ago, past ${MAX_POSTING_AGE_DAYS}: set it aside (§4)`,
       }
     }
     odds += band.adds
-    why.push(ageWords(days, postedOn))
+    why.push(
+      suggestedOn === undefined
+        ? ageWords(days, from)
+        : `suggested ${suggestedOn}`
+    )
   }
   if (location !== null) {
     odds += ODDS.place

@@ -67,6 +67,7 @@
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
     "suggested": "node scripts/suggested.mjs",
+    "suggestions": "node scripts/suggestions.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "unread": "node scripts/unread.mjs"
