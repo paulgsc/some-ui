@@ -241,6 +241,105 @@ describe("the jobs suggested by email", () => {
     expect(filled.value.length).toBeLessThanOrEqual(filled.maxLength)
   })
 
+  it("is never named in the form for its posting once it is dealt with (C1896)", async () => {
+    await heard()
+    const { JobsScout } = await import("@/components/jobs/scout")
+    render(<JobsScout paste="mail-b" />)
+    expect(screen.queryByDisplayValue(/Birch Ledger/)).toBeNull()
+    expect(screen.getByText("Found one yourself?")).toBeTruthy()
+  })
+
+  it("takes one that waited too long as a posting to paste, and one that waits says until when", async () => {
+    await heard()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { digest } = await import("@/lib/jobs/__tests__/fixture")
+    phoneJobs().keeping.fetched([
+      {
+        ...digest("2026-10-20"),
+        scouts: [
+          {
+            scoutId: "mail-c",
+            verdict: "agree",
+            note: "Said waits.",
+            pickId: null,
+            rule: null,
+            review: null,
+            suggested: { end: "waits", read: null },
+          },
+        ],
+      },
+    ])
+    const { SuggestedList } = await import("@/components/jobs/suggested")
+    render(<SuggestedList at="waits" />)
+    expect(screen.getByText("Waits until Nov 16.")).toBeTruthy()
+    expect(screen.queryByText("Paste the posting")).toBeNull()
+    cleanup()
+    vi.setSystemTime(new Date("2026-11-20T22:00:00Z"))
+    render(<SuggestedList at="late" />)
+    expect(screen.queryByText(/Waits until/)).toBeNull()
+    expect(screen.getByRole("link", { name: "Paste the posting" })).toBeTruthy()
+  })
+
+  it("keeps both forms over a restart, and adding one leaves my own, its words and its voice", async () => {
+    await heard()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { createJobsRuntime } = await import("@/lib/jobs/runtime")
+    const { ports } = await import("@/lib/jobs/__tests__/fixture")
+    const { SCOUT_OWNER, scoutOwner } = await import("@/lib/jobs/voice-forms")
+    const { state } = phoneJobs().getSnapshot()
+    const p = ports()
+    const first = createJobsRuntime(p)
+    first.keeping.merged(state.log, false, 0)
+    const draft = {
+      form: "scout",
+      url: "https://jobs.example/1",
+      title: "Porter",
+      why: "Mine",
+      postingText: "",
+      location: "",
+      posted: "",
+      notShown: false,
+      track: "software",
+      family: "data",
+    } as const
+    first.draft(SCOUT_OWNER, draft)
+    first.draft(scoutOwner("mail-a"), { ...draft, why: "Theirs" })
+    const second = createJobsRuntime(p)
+    expect(second.getSnapshot().drafts).toMatchObject({
+      [SCOUT_OWNER]: { why: "Mine" },
+      [scoutOwner("mail-a")]: { why: "Theirs" },
+    })
+    second.addScout(
+      {
+        url: draft.url,
+        track: "software",
+        family: null,
+        title: "Porter",
+        why: "",
+        postingText: null,
+        suggestionId: "mail-a",
+      },
+      []
+    )
+    const third = createJobsRuntime(p).getSnapshot()
+    expect(Object.keys(third.drafts)).toEqual([SCOUT_OWNER])
+    expect(third.state.log.at(-1)).toMatchObject({
+      type: "scout",
+      scout: { suggestionId: "mail-a" },
+    })
+  })
+
+  it("has no place for a voice note in the form for a posting", async () => {
+    await heard()
+    const { JobsScout } = await import("@/components/jobs/scout")
+    const { sayWhyAloud } = await import("@/lib/jobs/words")
+    render(<JobsScout paste="mail-c" />)
+    expect(screen.queryByText(new RegExp(sayWhyAloud))).toBeNull()
+    cleanup()
+    render(<JobsScout />)
+    expect(screen.getByText(new RegExp(sayWhyAloud))).toBeTruthy()
+  })
+
   it("keeps what I had typed in either form while I look at a row, or paste", async () => {
     await heard()
     const { fireEvent } = await import("@testing-library/react")

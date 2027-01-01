@@ -8,7 +8,7 @@
 import { folded } from "./fingerprint"
 
 /** What a name may end with and be the same company's: its legal form, or what its hiring desk signs. */
-const ENDINGS: ReadonlySet<string> = new Set([
+export const ENDINGS: ReadonlySet<string> = new Set([
   "inc",
   "incorporated",
   "llc",

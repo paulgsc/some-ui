@@ -165,6 +165,13 @@ describe("a job a board suggested", () => {
     expect(at("2026-10-31")).toEqual(["waits"])
     expect(at("2026-11-01")).toEqual(["late"])
     expect(at("2026-11-01", "unread")).toEqual([])
+    expect(at("2026-11-30")).toEqual(["late"])
+    expect(at("2026-12-01")).toEqual([])
+    const digests = [answers("2026-10-20", ["mail-a", "waits"])]
+    const withScout = { log: [...log, pasting("mail-a")], digests }
+    // Once I paste it, it is a scout of mine, and is no longer asked for.
+    expect(suggestedJobs(withScout, "2026-11-01")).toEqual([])
+    expect(suggestedJobs(withScout, TODAY)[0].at).toBe("waits")
     expect(SUGGESTED_WORDS.until("2026-10-31")).toBe("Waits until Oct 31.")
   })
 

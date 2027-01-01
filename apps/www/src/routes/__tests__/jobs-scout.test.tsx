@@ -76,6 +76,11 @@ it("opens what it names, and never one whose answer isn't here", async () => {
     expect(screen.getByText("Not known on this phone")).toBeTruthy()
     expect(screen.queryByText(/Alder Freight/)).toBeNull()
   }
+  // Nor in the form for its posting, until its answer is here.
+  opened({ paste: "mail-a" })
+  expect(screen.queryByDisplayValue(/Alder Freight/)).toBeNull()
+  const { digest } = await import("@/lib/jobs/__tests__/fixture")
+  phoneJobs().keeping.fetched([digest("2026-10-17")])
   opened({ paste: "mail-a" })
   expect(
     screen.getByDisplayValue("Backend Engineer · Alder Freight")

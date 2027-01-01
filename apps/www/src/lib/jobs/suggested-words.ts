@@ -25,7 +25,7 @@ const AT: Readonly<Record<SuggestedAt, string>> = {
 const SAYS: Readonly<Record<SuggestedAt, string>> = {
   picked: "Each is one of your picks, with its cover letter ready to read.",
   waits: "Each gets a place as your picks are done, until the day it says.",
-  late: "Each was good, and its month went by first. Paste its posting to have it looked at again.",
+  late: "Each was good, and its month went by first. It stays here a month more. Paste its posting to have it looked at again.",
   unread:
     "No page that could be read was surely the job. That says nothing of the job itself. Paste a posting here if you want one looked at.",
   pasted: "Each is one of your scouts now, and its answer shows there.",

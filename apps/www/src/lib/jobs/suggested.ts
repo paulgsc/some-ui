@@ -4,7 +4,8 @@
  * the record; nothing here is kept.
  *
  * Each is shown for 30 days from its email, as long as the morning run tries
- * it, and then drops off by itself. None asks anything of me.
+ * it, and a good one no place came free for 30 more; then it drops off by
+ * itself. None asks anything of me.
  */
 import { addDays, assertNever } from "@some-ui/core-utils"
 import type { Board, Digest } from "@some-ui/job-desk"
@@ -120,7 +121,7 @@ function searchOf(board: Board): readonly [string, string, string] | null {
 }
 
 /** The suggestion with this id, however old; null for none. */
-export const suggestedJob = (
+const suggestedJob = (
   { log }: Pick<JobsState, "log">,
   id: string | undefined
 ): SuggestedEvent | null =>
@@ -163,8 +164,8 @@ export const lastDayOf = ({ on }: Pick<SuggestedEvent, "on">): string =>
 
 /**
  * Every suggestion of the last 30 days, newest first. A good one that waited
- * past them stays, as `late`, for as long as this phone holds its answer: none
- * goes without a word.
+ * past them stays 30 more, as `late`, unless I paste its posting: none goes
+ * without a word.
  */
 export function suggestedJobs(
   state: JobsState,
@@ -212,8 +213,9 @@ export function suggestedJobs(
         ? "picked"
         : "had"
     }
-    if (end === "waits" && lastDayOf(job) < today) return "late"
-    return end === "unread" && pasted.has(job.id) ? "pasted" : end
+    const isLate = end === "waits" && lastDayOf(job) < today
+    if ((isLate || end === "unread") && pasted.has(job.id)) return "pasted"
+    return isLate ? "late" : end
   }
   return state.log
     .filter((e): e is SuggestedEvent => e.type === "suggested")
@@ -223,7 +225,11 @@ export function suggestedJobs(
       const at = standsAt(job, answer)
       return { job, at, answer, search: boardSearch(job) }
     })
-    .filter(({ job, at }) => at === "late" || lastDayOf(job) >= today)
+    .filter(
+      ({ job, at }) =>
+        addDays(lastDayOf(job), at === "late" ? MAX_POSTING_AGE_DAYS : 0) >=
+        today
+    )
 }
 
 /** What a pick's page says of the suggestion it was made from. */

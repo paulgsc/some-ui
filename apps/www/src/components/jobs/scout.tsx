@@ -27,7 +27,7 @@ import type { ScoutFormDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import { eventJourney } from "@/lib/jobs/journey"
 import type { SuggestedEvent } from "@/lib/jobs/suggested"
-import { scoutTitleOf, suggestedJob } from "@/lib/jobs/suggested"
+import { isListedAt, scoutTitleOf } from "@/lib/jobs/suggested"
 import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
 import { draftVoice, SCOUT_OWNER, scoutOwner } from "@/lib/jobs/voice-forms"
 import {
@@ -52,7 +52,7 @@ import {
   useVoiceBusy,
   VoiceNotes,
 } from "./parts"
-import { LookFor, SuggestedRows } from "./suggested"
+import { LookFor, SuggestedRows, useSuggested } from "./suggested"
 
 const TRACK_LABELS: Readonly<Record<Track, string>> = {
   software: "Software",
@@ -129,7 +129,11 @@ export const JobsScout = ({
   const isKept = state.log.some(
     (e) => e.type === "scout" && e.scout.suggestionId === paste
   )
-  const from = isKept ? null : suggestedJob(state, paste)
+  // One that may have turned me down is never named, here either (C1896).
+  const named = useSuggested().find(
+    ({ job, at }) => job.id === paste && isListedAt(at)
+  )
+  const from = isKept || named === undefined ? null : named.job
   const owner = scoutOwner(from?.id)
   const draft = draftOf(drafts, owner, "scout") ?? startOf(from)
   const jobs = phoneJobs()

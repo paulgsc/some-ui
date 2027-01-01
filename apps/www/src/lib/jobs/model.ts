@@ -62,7 +62,7 @@ import {
   named,
   namedBy,
   pickOwner,
-  SCOUT_OWNER,
+  scoutOwner,
 } from "./voice-forms"
 
 export type PassReason = (typeof PASS_REASONS)[number]
@@ -662,7 +662,10 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
       }
     }
     case "scout": {
-      return { owner: SCOUT_OWNER, ref: event.scout.id }
+      return {
+        owner: scoutOwner(event.scout.suggestionId),
+        ref: event.scout.id,
+      }
     }
     case "answered": {
       return event.answer === "later"
