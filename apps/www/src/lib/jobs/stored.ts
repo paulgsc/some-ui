@@ -94,14 +94,16 @@ const KNOWN_TYPES: Readonly<Record<JobEvent["type"], true>> = {
 }
 
 /**
- * Whether `raw` is an event of a kind this build doesn't know (one a newer
+ * The kind of `raw`, an event, when this build doesn't know it (one a newer
  * home records): passed over on a read, where one of a known kind that
- * doesn't parse fails it (JOBMAIL-ACT, C2046).
+ * doesn't parse fails it (JOBMAIL-ACT, C2046). Null for any other.
  */
-export function isUnknownKind(raw: unknown): boolean {
-  if (typeof raw !== "object" || raw === null || !("type" in raw)) return false
+export function unknownKindOf(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null || !("type" in raw)) return null
   const { type } = raw
   return typeof type === "string" && !Object.hasOwn(KNOWN_TYPES, type)
+    ? type
+    : null
 }
 
 export const EventSchema: z.ZodType<JobEvent> = z.discriminatedUnion("type", [

@@ -42,6 +42,7 @@ const TRANSCRIPT_KEYS: ReadonlySet<string> = new Set([
   "heardAt",
   "words",
   "verdict",
+  "about",
 ])
 /** The keys of one heard word in a transcript's `words`; any other is refused. */
 const WORD_KEYS: ReadonlySet<string> = new Set([
@@ -164,7 +165,56 @@ const NOTE_OF: ReadonlySet<unknown> = new Set([
   "rust-round",
   "interview",
   "quickfire",
+  "soundbite",
 ])
+
+/**
+ * The wings a note said with Speak may name first in its `ref`
+ * (paulgsc/some-ui#4724), and whether one begun there is for a routine as it
+ * is. Begun in Self, in Clock, on the start page or in Settings, it is for one
+ * only once the owner said it is about the app (C3205). A soundbite from
+ * before Speak names none of them (`direct`), so it is for none.
+ */
+const SPOKEN_WINGS: ReadonlyMap<string, "routine" | "app-only"> = new Map([
+  ["practice", "routine"],
+  ["studio", "routine"],
+  ["jobs", "routine"],
+  ["cast", "routine"],
+  ["self", "app-only"],
+  ["clock", "app-only"],
+  ["start", "app-only"],
+  ["settings", "app-only"],
+])
+
+/** README, "What a put must satisfy": a note said with Speak, past its kind. */
+function spokenRefusal(
+  of: unknown,
+  ref: string,
+  about: unknown
+): string | null {
+  if (of !== "soundbite")
+    return about === undefined ? null : "about is a soundbite's alone"
+  if (about !== undefined && about !== "this" && about !== "app")
+    return "about must be this or app, or left out while nobody said"
+  const goes = SPOKEN_WINGS.get(ref.split(":")[0] ?? "")
+  if (goes === undefined) return "a soundbite's ref must start with its wing"
+  return goes === "app-only" && about !== "app"
+    ? "a note said there stays home, unless it is about the app"
+    : null
+}
+
+/**
+ * Whether a note is one taken back: begun where its words stay home, filed
+ * once as about the app, and said since not to be. It says only that, with no
+ * words and no verdict, so the routine drops what it was told.
+ */
+const isTakenBack = (body: Readonly<Record<string, unknown>>): boolean =>
+  body.of === "soundbite" &&
+  typeof body.ref === "string" &&
+  SPOKEN_WINGS.get(body.ref.split(":")[0] ?? "") === "app-only" &&
+  body.about === "this" &&
+  body.text === "" &&
+  body.verdict === null
 
 /**
  * README, "What a put must satisfy": a transcript is text, and only its own
@@ -195,10 +245,13 @@ export function transcriptRefusal(
     return "the name must carry the note's id"
   }
   if (!NOTE_OF.has(body.of))
-    return "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
+    return "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite"
   if (typeof body.ref !== "string" || !NOTE_REF.test(body.ref)) {
     return "ref must name what the note belongs to"
   }
+  const takenBack = isTakenBack(body)
+  const spoken = takenBack ? null : spokenRefusal(body.of, body.ref, body.about)
+  if (spoken !== null) return spoken
   if (!isInstant(body.at)) return "at must be when the note was recorded"
   if (body.verdict !== undefined) {
     const verdict = verdictRefusal(body.verdict)
@@ -208,9 +261,10 @@ export function transcriptRefusal(
   // text, no language and no words beside the verdict that says which, so no
   // routine waits on it (HEARD1, C2956).
   const silent =
-    body.text === "" &&
-    isRecord(body.verdict) &&
-    SILENT_KINDS.has(body.verdict.kind)
+    takenBack ||
+    (body.text === "" &&
+      isRecord(body.verdict) &&
+      SILENT_KINDS.has(body.verdict.kind))
   if (silent) {
     if (body.language !== null) {
       return "language must be null for a take home heard nothing in"
