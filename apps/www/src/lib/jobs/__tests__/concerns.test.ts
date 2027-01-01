@@ -778,7 +778,7 @@ describe("asksOf", () => {
       ["Larch Data", "send-back", "answer-by 2027-01-05"],
       ["Juniper Services", "take-online", "answer-by 2027-01-06"],
       ["Harbor Data", "answer", null],
-      ["Stonebridge Services", "which-job", null],
+      ["Stonebridge Services", "read-on-board", null],
       ["Juniper Services", "set-up", null],
     ])
   })
@@ -790,9 +790,8 @@ describe("asksOf", () => {
     expect(counts()).toEqual([
       ["interview", 4],
       ["assessment", 3],
-      ["question", 2],
+      ["question", 3],
       ["offer", 1],
-      ["clarify", 1],
     ])
     // Two asks of one email: answering one leaves the other.
     jobs.answerOutcome("mail-18f0000000000015", { answer: "done" })
@@ -803,8 +802,7 @@ describe("asksOf", () => {
     expect(counts()).toEqual([
       ["interview", 4],
       ["assessment", 2],
-      ["question", 2],
-      ["clarify", 1],
+      ["question", 3],
     ])
   })
 

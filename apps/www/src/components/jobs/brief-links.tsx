@@ -151,10 +151,13 @@ const BookedRow = ({
 export const ComingUp = ({
   elsewhere = NONE,
   only = "all",
+  of,
 }: {
   /** Those Today lists as awaiting a day, so not here too. */
   elsewhere?: ReadonlySet<string>
   only?: "all" | "appointments"
+  /** Those of one company alone, on its own page. */
+  of?: ReadonlySet<string>
 }): JSX.Element | null => {
   const { state } = useJobs()
   const today = pacificDay(useMinuteClock())
@@ -178,6 +181,7 @@ export const ComingUp = ({
     const mine = answers.get(b.outcomeId)
     return (
       !elsewhere.has(b.outcomeId) &&
+      (of === undefined || of.has(b.outcomeId)) &&
       (mine === undefined || goingThrough(mine)) &&
       (only === "all" || isMeeting(state, b))
     )

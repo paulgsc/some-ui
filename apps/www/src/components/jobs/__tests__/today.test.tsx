@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { withReadableLink } from "@/test-support/router-stubs"
 import { READING, UNPAIRED, type Pairing } from "@/lib/home-link/model"
 import type { Level } from "@/lib/jobs/concerns"
-import type { PickRef } from "@/lib/jobs/model"
+import type { JobEvent, PickRef } from "@/lib/jobs/model"
 
 /** A runtime of its own for each test: a mock's factory runs once otherwise. */
 function mockJobs(): void {
@@ -611,7 +611,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     act(() => goTo({ at: "steps", concern: "assessment" }))
     expect(screen.getByText("Nothing new is left here.")).toBeTruthy()
     await reopenToday()
-    expect(links().map(([row]) => row)[0]).toMatch(/^Assessments/)
+    expect(links().map(([row]) => row)[1]).toMatch(/^Assessments/)
     // Picks open, one more comes: told of it, they stay; shown it, they close.
     fireEvent.click(screen.getByText("Go on to new picks"))
     act(() => {
@@ -624,6 +624,83 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
     expect(screen.queryByText("1 new request for you.")).toBeNull()
+  })
+
+  it("keeps each company's card where it stood for news, and counts what came once I ask for it (JC19, HS1)", async () => {
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { COMPANY_ASKS, COMPANY_JOB, seedCompany } =
+      await import("@/test-support/jobs-company")
+    seedCompany(phoneJobs())
+    const quillon = (n: number): JobEvent => ({
+      id: `mail-q${String(n)}`,
+      at: "2026-12-29T16:00:00Z",
+      type: "mail-waiting",
+      company: "Quillon",
+      event: "screen",
+      on: "2026-12-29",
+      note: "",
+      source: "mail",
+    })
+    phoneJobs().keeping.merged([quillon(1)], true, 0)
+    // The soonest is put aside: it still leads, as on the company's page.
+    phoneJobs().answerOutcome(COMPANY_ASKS.newTime, { answer: "later" })
+    await reopenToday()
+    const card = (): unknown =>
+      links().filter(([name]) => name.includes("Harrowgate"))[0]
+    const counted = (n: number): unknown =>
+      expect.arrayContaining([
+        expect.stringMatching(new RegExp(`^HHarrowgate.*, ${String(n)}$`)),
+      ])
+    expect(card()).toEqual(counted(5))
+    expect(card()).toEqual(
+      expect.arrayContaining([{ askId: COMPANY_ASKS.newTime }])
+    )
+    const job = {
+      fingerprint: COMPANY_JOB,
+      on: "2026-12-29",
+      note: "",
+      source: "mail",
+      type: "outcome",
+      at: "2026-12-29T16:00:00Z",
+    } as const
+    const was = card()
+    act(() => {
+      phoneJobs().keeping.merged(
+        [{ ...job, id: "mail-c20", event: "offer" }, quillon(2)],
+        true,
+        0
+      )
+    })
+    expect(card()).toEqual(was)
+    expect(screen.queryByText("Quillon")).toBeNull()
+    fireEvent.click(screen.getByText("Show them"))
+    expect(card()).toEqual(counted(6))
+    expect(screen.getByText("Quillon")).toBeTruthy()
+    act(() => {
+      phoneJobs().keeping.merged(
+        [{ ...job, id: "mail-c21", event: "rejected" }],
+        true,
+        0
+      )
+    })
+    expect(card()).toEqual(counted(6))
+  })
+
+  it("has a company's card with nothing new too, over my work (JC19)", async () => {
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"))
+    mockJobs()
+    const { phoneJobs } = await import("@/lib/jobs")
+    const { seedCompany } = await import("@/test-support/jobs-company")
+    seedCompany(phoneJobs())
+    for (const n of [2, 3, 4, 5, 6])
+      phoneJobs().answerOutcome(`mail-c${String(n)}`, { answer: "later" })
+    await reopenToday()
+    expect(links()[0]).toEqual([
+      expect.stringMatching(/^HHarrowgate.*, 5$/),
+      { askId: "mail-c2" },
+    ])
   })
 
   it("lists my own work under its own name, and never says a step is empty over it", async () => {
@@ -852,11 +929,19 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     seedRequests(phoneJobs())
     await reopenToday()
     expect(links()).toEqual([
+      // Over them, each company that asks more than one thing (JC19).
+      [
+        "TTallgrass FreightSoftware Engineer, Dispatch Tools. Next: Choose a time. Answer by Dec 31, 5:00 PM., with a date, 2",
+        { askId: "mail-18f0000000000010" },
+      ],
+      [
+        "JJuniper ServicesPlatform Engineer. Next: Take it on their page. Answer by Jan 6., with a date, 2",
+        { askId: "mail-18f0000000000015" },
+      ],
       ["Interviews2, 2 by tomorrow, 4", { concern: "interview" }],
       ["Assessments, with a date, 3", { concern: "assessment" }],
-      ["Recruiter requests, with a date, 2", { concern: "question" }],
+      ["Recruiter requests, with a date, 3", { concern: "question" }],
       ["Offers, with a date, 1", { outcomeId: "mail-18f0000000000008" }],
-      ["Needs clarification1", { outcomeId: "mail-18f0000000000013" }],
     ])
     // Every request of the five, over them.
     expect(screen.getByText("11")).toBeTruthy()
