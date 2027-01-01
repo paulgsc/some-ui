@@ -1,0 +1,17 @@
+{
+  "id": "C3167",
+  "made": "2026-12-31",
+  "by": "owner",
+  "moves": "C3083",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL.md",
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/src/over.ts"
+  ],
+  "chose": "The owner (2026-12-31, relayed by the coordinator on #4714): \"done means I no longer need to care what's in my Gmail because the job module folds everything in.\" And: \"the goal here is emails are trashed unless for some reason they must remain there, right? Usually because it's a follow-up or whatever reason. But they get trashed. Like, for example, let's say I had an assessment that I was supposed to schedule that was due yesterday. It's passed. I didn't do it. So my pipeline just records that metadata, I didn't do the assessment, and then just trashes the email.\" So the mail of a request that expired unanswered goes to the trash too, where C3083 kept it in the inbox.",
+  "undo": "A call by the owner that moves this one. Gmail keeps what is trashed 30 days.",
+  "refs": [
+    "#4548",
+    "#4714"
+  ]
+}

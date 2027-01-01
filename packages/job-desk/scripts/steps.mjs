@@ -3,8 +3,8 @@
 // <run dir> holds what `applications` reads, `outcome/` and `brief/`, each
 // the mailbox folder's live files as fetched, and `brief.json`, every name the `brief`
 // folder lists. <today> is today in America/Los_Angeles (YYYY-MM-DD).
-// Prints the replies I let pass, whose messages the pass trashes (MAIL.md
-// step 9), the steps due a look in mail (MAIL.md step 9), oldest first, and
+// Prints the messages with nothing left that waits on me, which the pass
+// trashes (MAIL.md step 9), the steps due a look in mail (MAIL.md step 9), oldest first, and
 // the steps a confirmation could be for (MAIL.md step 4). With <start>, the day
 // every message is accounted for from (MAIL-EVERY.md), <run dir> also
 // holds `run/`, and no unsettled message is in the trash.
@@ -29,13 +29,14 @@ if (
   )
 }
 const at = runDir(dir)
-const { recorded, since } = applicationsIn(at)
+const { picks, recorded, since } = applicationsIn(at)
 const held = namesIn(at, "brief")
 const result = stepWork({
   mail: parsedIn(at, "outcome", parseMailEvent).map((f) => f.file),
   recorded,
   since,
   held,
+  picks,
   briefs: parsedIn(at, "brief", parseJobBrief),
   today,
 })

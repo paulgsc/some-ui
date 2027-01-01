@@ -32,7 +32,7 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `MAIL.md` is the mail pass's instructions, a routine of its own on its own
   scheduled task: it reads my email for the jobs I applied to, records each
   reply it is sure of as that job's outcome (`some-ui.job-outcome/1`,
-  `src/outcome.ts`), and trashes promotions, rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
+  `src/outcome.ts`), and trashes promotions and takes out of the inbox (to a hidden label, `Jobs kept`, C3217) rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
   is one family, `MailEventSchema` (`src/mail.ts`, C1940): a reply, an application a
   board's confirmation records (`src/application.ts`), and a reply that waits on me
   but answers no application it can name (`src/waiting.ts`), and news that an
@@ -61,7 +61,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
   the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
   scheduled, done, declined or lapsed, my answer standing over what my mail
-  showed. The mail pass's step 9 trashes a reply I let pass, and settles a
+  showed. The mail pass's step 9 takes out of the inbox a reply that waits on me no more
+  (`src/over.ts`, C3168), and settles a
   step I left past its day from my mail (`some-ui.job-step/1`); code decides
   both (`pnpm --filter @some-ui/job-desk steps <run> <today>`,
   `src/step-work.ts`). What a message says of an appointment, booked or called off,

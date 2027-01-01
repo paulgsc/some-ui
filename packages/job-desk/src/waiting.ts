@@ -16,7 +16,7 @@ import {
  * application it can name, one member of the family of jobs events read from
  * mail (`./mail`; C1942). Home takes it into the record as a `mail-waiting`
  * event under `id`, and the phone says a reply from the company waits in
- * the inbox. Its message stays in the inbox, never trashed.
+ * the inbox. Its message goes once nothing in it waits (`./trash`).
  *
  * Never a rejection or a viewed: an unmatched rejection is left in the inbox
  * untouched, unread by anyone (C1896), and a viewed asks nothing. It names

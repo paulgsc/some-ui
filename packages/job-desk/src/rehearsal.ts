@@ -46,7 +46,7 @@ export type Rehearsal = Pick<Owed, "outcomeId" | "fingerprint"> & {
 }
 
 export function rehearsalsOwed(
-  input: StepWorkInput & {
+  input: Omit<StepWorkInput, "picks"> & {
     /** The outcome ids whose step already has a session. */
     readonly rehearsed: ReadonlySet<string>
   }
