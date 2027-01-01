@@ -30,6 +30,8 @@ import {
   bookingRefusal,
   outcomeRefusal,
   STEP_NAME,
+  SUGGESTION_NAME,
+  suggestionRefusal,
   stepRefusal,
   GOING_ON_NAME,
   goingOnRefusal,
@@ -473,6 +475,13 @@ const FOLDERS: {
         name: TIES_NAME,
         schema: "some-ui.job-ties/1",
         refuses: tiesRefusal,
+      },
+      {
+        // A job a board suggested by email, not applied to (#4721).
+        folder: "outcome",
+        name: SUGGESTION_NAME,
+        schema: "some-ui.job-suggestion/1",
+        refuses: suggestionRefusal,
       },
     ],
   },

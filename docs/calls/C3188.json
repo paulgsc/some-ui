@@ -1,0 +1,23 @@
+{
+  "id": "C3188",
+  "made": "2026-12-31",
+  "by": "claude",
+  "agreed": "2026-12-31",
+  "paths": [
+    "some-ui:packages/job-desk/src/suggestion.ts",
+    "some-ui:apps/mailbox/src/outcome-shapes.ts",
+    "some-ui:apps/mailbox/src/index-shapes.ts"
+  ],
+  "chose": "A job a board suggested by email leaves the mail as its company, title, place, pay, board and the day it was sent, one file a job, in the family of files the mail check already writes. Pay is taken only as sums and what they are for, by a closed pattern. No link and no other word of the email goes with it.",
+  "options": [
+    "the job as the email names it, with its pay as sums alone",
+    "the same without the pay",
+    "also the board's link, which is tracked and may carry the owner's own token",
+    "a scouts file, which only home may put and which needs a link"
+  ],
+  "gray": "The owner asked for these jobs to be read and drafted for (#4721), which needs them out of the mail, and hadn't said what may go. Asked by the coordinating session \"Want me to let your online mailbox carry the company, title, place, pay range, job board and email date for each suggested job?\", they answered \"yes for the questions\". Their yes named those six things. The file also holds the email's own id and the time it was sent, as every file of its family does, which the coordinating session told them of afterwards; the id of every email the check reads is in the mailbox already, in its run folder's lists. Most can't be read anywhere else, so the pay is often all there is to tell one by.",
+  "undo": "Stop writing the file and take its kind out of the mailbox and the index. Nothing writes one yet.",
+  "refs": [
+    "#4721"
+  ]
+}

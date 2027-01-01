@@ -173,6 +173,45 @@ describe("KL1: what leaves the kept label for the trash", () => {
       }
   })
 
+  it("lets one go that only suggested jobs, which add no job and no day to any other (#4721)", () => {
+    const job = (id: string, on = OLD): MailEvent => ({
+      schema: "some-ui.job-suggestion/1",
+      id,
+      company: "Acme",
+      title: "Clerk",
+      location: "Remote",
+      pay: null,
+      board: "indeed",
+      on,
+      sent: at(on),
+    })
+    const ties: MailEvent = {
+      schema: "some-ui.job-ties/1",
+      id: `ties-${ID}`,
+      on: OLD,
+      sent: at(OLD),
+      role: "Clerk",
+      cleaned: 1,
+      sender: null,
+      ties: [],
+    }
+    expect(goes({ mail: [job(ASK), job(`${ASK}-a2`)] })).toBe(true)
+    // What the email says is known, so its ties don't hold it.
+    for (const mail of [
+      [job(ASK), ties],
+      [ties, job(ASK)],
+    ])
+      expect(goes({ mail })).toBe(true)
+    // A new one, of the same job by another email, is no day of this one.
+    expect(
+      goes({ mail: [job(ASK), job("mail-18f00000000000b2", TODAY)] })
+    ).toBe(true)
+    for (const own of [ask(), ask("interview", ASK, TODAY)])
+      expect(goes({ mail: [own, job(`${ASK}-a2`, TODAY)] })).toBe(
+        goes({ mail: [own] })
+      )
+  })
+
   it("counts the days of each request of one email", () => {
     const second: StepAnswer = {
       ...answer("scheduled", OLD, addDays(TODAY, 1)),

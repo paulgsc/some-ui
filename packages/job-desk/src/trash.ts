@@ -20,8 +20,8 @@ import { type Seen, verdictsOf } from "./seen"
  *   notice of a known application, a confirmation, or news that an
  *   application goes on; an ask I let pass; or an ask or a booking that waits
  *   on me no more, with what I still need of it kept (`isOver`, TM3 in
- *   `./over`). Any other ask or booking, and an outcome I took back,
- *   hold it.
+ *   `./over`). Any other ask or booking, an outcome I took back, and a job a
+ *   board suggested, hold it.
  * - Family: every mix of up to three files of one message, over what each is
  *   and what I said of it, in any order, and an id that names the message in
  *   no form an ask has.
@@ -54,7 +54,8 @@ export function messageIn(e: MailEvent): From | null {
     case "some-ui.job-outcome/1":
     case "some-ui.job-waiting/1":
     case "some-ui.job-application/1":
-    case "some-ui.job-going-on/1": {
+    case "some-ui.job-going-on/1":
+    case "some-ui.job-suggestion/1": {
       const sure = messageOf(e.id)
       if (sure !== null) return { message: sure, isSure: true }
       const near = NEAR_ASK_ID.exec(e.id)?.[1]?.toLowerCase()
@@ -114,7 +115,8 @@ export function trashable(
         return isOver(e) ? "over" : null
       }
       case "some-ui.job-step/1":
-      case "some-ui.job-ties/1": {
+      case "some-ui.job-ties/1":
+      case "some-ui.job-suggestion/1": {
         return null
       }
       default: {

@@ -12,6 +12,11 @@ import { goingOnFileName, goingOnFindings, JobGoingOnSchema } from "./going-on"
 import { JobOutcomeSchema, outcomeFileName, outcomeFindings } from "./outcome"
 import { parseWith, type Parsed } from "./shared"
 import { JobStepSchema, stepFileName, stepFindings } from "./step"
+import {
+  JobSuggestionSchema,
+  suggestionFileName,
+  suggestionFindings,
+} from "./suggestion"
 import { JobTiesSchema, tiesFileName, tiesFindings } from "./ties"
 import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
 
@@ -38,6 +43,8 @@ import { JobWaitingSchema, waitingFileName, waitingFindings } from "./waiting"
  *   on, asking nothing; home's `going-on` event.
  * - `some-ui.job-ties/1` (`./ties`): what ties a message to others, as codes,
  *   `ties-<message id>` beside the message's own; home doesn't take it yet.
+ * - `some-ui.job-suggestion/1` (`./suggestion`): a job a board suggested,
+ *   which I didn't apply to (#4721); home's `suggested` event.
  *
  * A new kind of mail event is a new member here, never a pipeline of its
  * own: the Worker (`apps/mailbox/src/outcome-shapes.ts`) and home
@@ -51,6 +58,7 @@ export const MailEventSchema = z.discriminatedUnion("schema", [
   JobBookingSchema,
   JobGoingOnSchema,
   JobTiesSchema,
+  JobSuggestionSchema,
 ])
 
 export type MailEvent = z.infer<typeof MailEventSchema>
@@ -90,6 +98,9 @@ export function mailFileName(event: MailEvent): string {
     }
     case "some-ui.job-ties/1": {
       return tiesFileName(event.id)
+    }
+    case "some-ui.job-suggestion/1": {
+      return suggestionFileName(event.id)
     }
     default: {
       return assertNever(event)
@@ -139,6 +150,7 @@ const MAIL_FILE_NAMES = [
   applicationFileName,
   waitingFileName,
   goingOnFileName,
+  suggestionFileName,
 ]
 
 /** What is wrong with `event`, about to be put as `name`, beyond its schema. */
@@ -167,6 +179,9 @@ export function mailFindings(
     }
     case "some-ui.job-ties/1": {
       return tiesFindings(event, name)
+    }
+    case "some-ui.job-suggestion/1": {
+      return [...askIdFindings(event.id), ...suggestionFindings(event, name)]
     }
     default: {
       return assertNever(event)

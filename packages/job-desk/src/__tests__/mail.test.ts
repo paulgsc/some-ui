@@ -33,6 +33,7 @@ describe("the family of jobs events read from mail", () => {
       "some-ui.job-booking/1",
       "some-ui.job-going-on/1",
       "some-ui.job-ties/1",
+      "some-ui.job-suggestion/1",
     ])
   })
 
@@ -42,6 +43,7 @@ describe("the family of jobs events read from mail", () => {
     ["sample.waiting.json", "waiting-mail-18c2f0a9b3d4e5f8.json"],
     ["sample.going-on.json", "going-on-mail-18c2f0a9b3d4e5f9.json"],
     ["sample.ties.json", "ties-18c2f0a9b3d4e5fa.json"],
+    ["sample.suggestion.json", "suggestion-mail-18c2f0a9b3d4e5fa.json"],
   ])("reads %s as its member, under its own name, ready", (file, name) => {
     const parsed = parseMailEvent(sample(file))
     if (!parsed.ok) throw new Error(parsed.problem)
@@ -54,6 +56,7 @@ describe("the family of jobs events read from mail", () => {
     "sample.application.json",
     "sample.waiting.json",
     "sample.going-on.json",
+    "sample.suggestion.json",
   ])("holds %s under an id that names no message to be wrong", (file) => {
     const parsed = parseMailEvent(sample(file))
     if (!parsed.ok) throw new Error(parsed.problem)
@@ -95,6 +98,7 @@ describe("an id a message's file has used already (C3113)", () => {
     "sample.application.json",
     "sample.waiting.json",
     "sample.going-on.json",
+    "sample.suggestion.json",
   ]
   const ID = "mail-18c2f0a9b3d4e5f0"
   /** Each kind's sample as a file of one message, its id `id`. */
