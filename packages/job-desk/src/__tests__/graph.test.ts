@@ -917,6 +917,8 @@ describe("company names", () => {
     ["Pinewell.ai, Inc.", "Pinewell Recruiting Team"],
     ["Pinewell.ai GmbH", "Pinewell"],
     ["(Pinewell)", "(Pinewell)"],
+    ["Pinewell (US)", "Pinewell"],
+    ["Pinewell (US) (Remote)", "Pinewell"],
     ["Pinewell Inc - Careers", "Pinewell"],
     ["Pinewell.ai | Hiring", "Pinewell"],
     ["Café Sorrél", "The Cafe Sorrel Co."],
@@ -929,6 +931,8 @@ describe("company names", () => {
     ["Northgate Health", "Northgate Robotics"],
     ["Northgate", "Northgate Health"],
     ["The Company", "The Team"],
+    // A bracket never closed takes nothing out.
+    ["Pinewell (US", "Pinewell"],
     ["-", "!"],
   ])("%s and %s are not, by the names alone", (a, b) => {
     expect(isOne(a, b)).toBe(false)

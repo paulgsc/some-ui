@@ -181,6 +181,14 @@ const roleKey = (role: string): string =>
     .map((word) => LEVELS[word] ?? word)
     .join(" ")
 
+/** Whether two name one job at one company, as the graph reads names. */
+export const isSameJob = (
+  a: { readonly company: string; readonly role: string },
+  b: { readonly company: string; readonly role: string }
+): boolean =>
+  roleKey(a.role) === roleKey(b.role) &&
+  isSameName(nameForms(a.company), nameForms(b.company))
+
 /** `Remote, US` is `Remote`, and `New York, NY` is `New York`. */
 const placeKey = (place: string): string => {
   const [first = ""] = place.split(",")
