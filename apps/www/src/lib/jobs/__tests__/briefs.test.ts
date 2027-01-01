@@ -3,9 +3,9 @@ import { sampleBrief, sampleRequests } from "@some-ui/job-desk/sample"
 import { describe, expect, it } from "vitest"
 
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
-import type { AnsweredAsk, Booked } from "@/lib/jobs/briefs"
+import type { EarlierAsk, Booked } from "@/lib/jobs/briefs"
 import {
-  answeredAsks,
+  earlierAsks,
   booked,
   briefView,
   goingBriefs,
@@ -618,12 +618,14 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
     answer: "no-go",
     reason: "timing",
   })
-  const all = (...log: ReadonlyArray<JobEvent>): ReadonlyArray<AnsweredAsk> =>
-    answeredAsks(
+  const all = (...log: ReadonlyArray<JobEvent>): ReadonlyArray<EarlierAsk> =>
+    earlierAsks(
       { ...EMPTY, log: [outcome("s1", "interview"), ...log] },
+      FIRST,
       Infinity
     ).asks
   const [T1, T2] = ["2026-12-10T10:00:00Z", "2026-12-11T10:00:00Z"]
+  const FIRST = "2026-12-10"
   const later: JobEvent = {
     id: "l1",
     at: T2,
@@ -696,11 +698,13 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
       ],
     ],
   ])("is there or not when %s", (_, log, says) => {
-    expect(all(...log).map((a) => [a.outcomeId, a.answer.answer])).toEqual(says)
+    expect(all(...log).map((a) => [a.outcomeId, a.answer?.answer])).toEqual(
+      says
+    )
   })
 
   it("says whose it is and what it asked by its deck, and lists the newest first, as many as asked", () => {
-    const [one] = answeredAsks(
+    const [one] = earlierAsks(
       {
         ...EMPTY,
         log: [outcome("s1", "screen"), no("a1", "s1", T1)],
@@ -712,6 +716,7 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
           }),
         ],
       },
+      FIRST,
       1
     ).asks
     expect(one).toMatchObject({
@@ -726,7 +731,7 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
       no("a2", "s2", T2),
     ]
     const some = (most: number): unknown => {
-      const { asks, hasMore } = answeredAsks({ ...EMPTY, log }, most)
+      const { asks, hasMore } = earlierAsks({ ...EMPTY, log }, FIRST, most)
       return [asks.map((a) => a.outcomeId), hasMore]
     }
     expect(some(1)).toEqual([["s2"], true])
@@ -744,7 +749,7 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
 
   it("says each answer as I gave it, and a screen no deck told apart as either", () => {
     const says = (event: "screen" | "interview", a: Answer): string => {
-      const [row] = answeredAsks(
+      const [row] = earlierAsks(
         {
           ...EMPTY,
           log: [
@@ -752,9 +757,10 @@ describe("JT6: the way back to a request I answered (#4642)", () => {
             { id: "a1", at: T1, type: "answered", outcomeId: "s1", ...a },
           ],
         },
+        FIRST,
         1
       ).asks
-      return BRIEF_WORDS.answeredSays(row)
+      return BRIEF_WORDS.earlierSays(row)
     }
     expect(says("screen", { answer: "scheduled", on: "2026-12-20" })).toBe(
       "A screen or a test, asked Dec 9. You scheduled it for Dec 20."
@@ -902,7 +908,7 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
     expect(booked(twice, "2026-12-14")).toMatchObject([
       { outcomeId: "s1", standing: "called-off" },
     ])
-    // By the day they wrote, not today: its day has passed since.
+    // It goes sooner once the day it was for has gone (#4769).
     const near = {
       ...EMPTY,
       log: [
@@ -912,9 +918,10 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
         booking("b2", at("2026-12-13"), null),
       ],
     }
-    expect(booked(near, "2026-12-16")).toMatchObject([
+    expect(booked(near, "2026-12-14")).toMatchObject([
       { outcomeId: "s1", standing: "called-off" },
     ])
+    expect(booked(near, "2026-12-15")).toEqual([])
   })
 
   it("JT9: lets a done stand over a call-off that came once it was really done", () => {
@@ -1194,12 +1201,12 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
     })
   })
 
-  it("reads one whose day went by as passed, never as still ahead", () => {
+  it("leaves one whose day went by out, never as still ahead (#4769)", () => {
     const standing = (today: string): string | undefined =>
       rowOf(today, mine("2026-12-15"))?.standing
     expect([standing("2026-12-15"), standing("2026-12-16")]).toEqual([
       "ahead",
-      "passed",
+      undefined,
     ])
     expect(rowOf("2027-02-01", mine())?.standing).toBe("ahead")
     // One mail has moved is past only when both days are.
@@ -1208,7 +1215,7 @@ describe("what my mail says of a booked step (#4555, gates 7 and 8)", () => {
         ?.standing
     expect([moved("2026-12-18"), moved("2026-12-19")]).toEqual([
       "ahead",
-      "passed",
+      undefined,
     ])
   })
 

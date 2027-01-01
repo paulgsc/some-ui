@@ -20,10 +20,10 @@ import { UNPAIRED } from "@/lib/home-link/model"
 import { phoneJobs } from "@/lib/jobs"
 import type { Level } from "@/lib/jobs/concerns"
 import { askOwner } from "@/lib/jobs/voice-forms"
-import { AnsweredAsks } from "@/components/jobs/answered-asks"
 import { BriefScreen } from "@/components/jobs/brief"
 import { ComingUp } from "@/components/jobs/brief-links"
 import { CompanyScreen } from "@/components/jobs/company"
+import { EarlierAsks } from "@/components/jobs/earlier-asks"
 import { KeptOnHome } from "@/components/jobs/parts"
 import { JobsToday } from "@/components/jobs/today"
 
@@ -172,7 +172,7 @@ const seedAnswered = (): void => {
 /** Record's way back to what I answered (#4642). */
 const Answered = (): JSX.Element => {
   seedAnswered()
-  return <AnsweredAsks />
+  return <EarlierAsks />
 }
 
 /** The sample's last card, where I answer: past every page there is. */

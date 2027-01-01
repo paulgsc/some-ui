@@ -12,20 +12,19 @@
  * - Family: a company spelt two ways, unnamed, or writing of two jobs; an ask
  *   matched or not; new, begun, put aside or booked; due before, on or after
  *   today, or with no day; answered each way, before its day or after, lapsed,
- *   called off this week or before, done by mail or replaced; each with and
+ *   its day gone by with nothing said (JT10), called off this week or before, done by mail or replaced; each with and
  *   without a rejection of its job after it.
  * - Proof: `__tests__/companies.test.ts`.
  */
 import type { NextStepKind } from "@some-ui/job-desk"
-import { stepState } from "@some-ui/job-desk"
 
 import {
   answersOn,
   booked,
   goingThrough,
   overAsks,
-  settledSteps,
   stepKindOf,
+  unsaidIn,
 } from "./briefs"
 import type { Company } from "./company-graph"
 import { companiesOf } from "./company-graph"
@@ -36,50 +35,14 @@ import { isYours, replacedAsks, standingAnswers } from "./course"
 import type { FormDrafts } from "./drafts"
 import type { JobsState } from "./model"
 
-/** Some of one company's asks that wait on me, in the order to take them. */
-type InOrder = {
-  /** The one to do first: the soonest that can still be met, else the first late. */
-  readonly next: Ask
-  /** Those whose day has gone by, the oldest first. */
-  readonly late: ReadonlyArray<Ask>
-  /** The rest, the soonest first and those with no day last. */
-  readonly then: ReadonlyArray<Ask>
-}
-
-/** Whether the day an ask names has gone by. */
-export const isLate = ({ day }: Ask, today: string): boolean =>
-  day !== null && day.day < today
-
-/** `asks`, in Today's order, as a company's page takes them; null with none. */
-export function inOrder(
-  asks: ReadonlyArray<Ask>,
-  today: string
-): InOrder | null {
-  const late = asks.filter((a) => isLate(a, today))
-  const ahead = asks.filter((a) => !isLate(a, today))
-  const next = ahead.at(0) ?? late.at(0)
-  return next === undefined
-    ? null
-    : {
-        next,
-        late: late.filter((a) => a !== next),
-        then: ahead.filter((a) => a !== next),
-      }
-}
-
 /** Those of `asks` that are `company`'s. */
 const asksFrom = (
   company: Company,
   asks: ReadonlyArray<Ask>
 ): ReadonlyArray<Ask> => asks.filter((a) => company.asks.has(a.id))
 
-/**
- * What Today's list of companies holds as it opens, so that no news and no
- * midnight moves it (HS1): past midnight it may lead with another than the
- * page opened from it, until Today is opened again.
- */
+/** What Today's list of companies holds as it opens, so that no news moves it (HS1). */
 export type Front = {
-  readonly day: string
   /** Mine begun or put aside then: each stays while I look, till I answer it. */
   readonly work: ReadonlyArray<Ask>
   /** Each company two or more are from, as it was told then, in the order shown. */
@@ -87,14 +50,9 @@ export type Front = {
 }
 
 /** Today's list of companies as it opens, from every ask of the record. */
-export function frontOf(
-  state: JobsState,
-  asks: ReadonlyArray<Ask>,
-  day: string
-): Front {
+export function frontOf(state: JobsState, asks: ReadonlyArray<Ask>): Front {
   const waits = asks.filter((a) => a.at !== "awaiting")
   return {
-    day,
     work: waits.filter((a) => a.at !== "new"),
     several: companiesOf(state)
       .map((company) => ({ company, own: asksFrom(company, waits) }))
@@ -104,7 +62,7 @@ export function frontOf(
   }
 }
 
-/** One company that asks several things, as Today's card of it says. */
+/** One company that asks several things, as Today's card of it says: the soonest first. */
 export type Several = {
   readonly company: Company
   readonly asks: ReadonlyArray<Ask>
@@ -129,17 +87,14 @@ export function severalIn(
   const asks = [...waits.values()].sort(soonest)
   return front.several.flatMap((company) => {
     const own = asksFrom(company, asks)
-    const order = inOrder(own, front.day)
-    return own.length < 2 || order === null
-      ? []
-      : [{ company, asks: own, next: order.next }]
+    return own.length < 2 ? [] : [{ company, asks: own, next: own[0] }]
   })
 }
 
-/** How an ask ended: what I said of it, or what my mail showed while I said nothing. */
+/** How an ask ended: what I said of it, what my mail showed while I said nothing, or that its day went by. */
 type Ending =
   | { readonly how: "answered"; readonly answer: Answered }
-  | { readonly how: "lapsed" | "done" | "called-off" | "replaced" }
+  | { readonly how: "lapsed" | "passed" | "done" | "called-off" | "replaced" }
 
 /** An ask that waits on no one now. */
 export type Earlier = {
@@ -154,9 +109,7 @@ export type Earlier = {
 /** One company's page: what it asks of me now, and what it asked before. */
 export type CompanyPage = {
   readonly company: Company
-  /** The day it was opened: what is late, and the order, are as of then. */
-  readonly day: string
-  /** Those that wait on me, in Today's order. */
+  /** Those that wait on me, in Today's order, the soonest first. */
   readonly mine: ReadonlyArray<Ask>
   /** What I booked, or my mail did, by id: `booked` has each. */
   readonly ahead: ReadonlySet<string>
@@ -172,7 +125,7 @@ function standingAt(
   company: Company
 ): Pick<CompanyPage, "mine" | "ahead"> {
   return {
-    mine: asksFrom(company, asksOf(state, drafts)).filter(
+    mine: asksFrom(company, asksOf(state, drafts, today)).filter(
       (a) => a.at !== "awaiting"
     ),
     ahead: new Set(
@@ -222,7 +175,7 @@ export function companyPage(
         : [{ ...ask, ending }]
     }
   )
-  return { company, day: today, mine, ahead, earlier: earlier.sort(newest) }
+  return { company, mine, ahead, earlier: earlier.sort(newest) }
 }
 
 /** `page`'s earlier asks, and those of it I have answered since it was opened. */
@@ -274,16 +227,15 @@ function endingsIn(
   state: JobsState,
   today: string
 ): (id: string) => Ending | null {
-  const answers = answersOn(state, today)
-  const settled = settledSteps(state)
+  const answers = standingAnswers(state.log)
+  const unsaidOf = unsaidIn(state, today)
   const over = overAsks(state)
   return (id) => {
     const answer = answers.get(id)
     if (answer !== undefined && !goingThrough(answer))
       return { how: "answered", answer }
     if (over.has(id)) return { how: "replaced" }
-    const { state: step } = stepState(null, settled.get(id) ?? null)
-    if (step === "lapsed" || step === "done") return { how: step }
-    return step === "cancelled" ? { how: "called-off" } : null
+    const how = unsaidOf(id)
+    return how === null ? null : { how }
   }
 }

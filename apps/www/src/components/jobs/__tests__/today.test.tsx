@@ -653,7 +653,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       expect.arrayContaining([
         expect.stringMatching(new RegExp(`^HHarrowgate.*, ${String(n)}$`)),
       ])
-    expect(card()).toEqual(counted(5))
+    expect(card()).toEqual(counted(3))
     expect(card()).toEqual(
       expect.arrayContaining([{ askId: COMPANY_ASKS.newTime }])
     )
@@ -676,7 +676,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     expect(card()).toEqual(was)
     expect(screen.queryByText("Quillon")).toBeNull()
     fireEvent.click(screen.getByText("Show them"))
-    expect(card()).toEqual(counted(6))
+    expect(card()).toEqual(counted(4))
     expect(screen.getByText("Quillon")).toBeTruthy()
     act(() => {
       phoneJobs().keeping.merged(
@@ -685,7 +685,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
         0
       )
     })
-    expect(card()).toEqual(counted(6))
+    expect(card()).toEqual(counted(4))
   })
 
   it("has a company's card with nothing new too, over my work (JC19)", async () => {
@@ -698,7 +698,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       phoneJobs().answerOutcome(`mail-c${String(n)}`, { answer: "later" })
     await reopenToday()
     expect(links()[0]).toEqual([
-      expect.stringMatching(/^HHarrowgate.*, 5$/),
+      expect.stringMatching(/^HHarrowgate.*, 3$/),
       { askId: "mail-c2" },
     ])
   })
@@ -828,7 +828,7 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
     expect(screen.queryByText("Coming up")).toBeNull()
   })
 
-  it("lists what is booked, moved, called off or gone by, each said as it is (#4555, gates 7 and 8)", async () => {
+  it("lists what is booked, moved or called off, each said as it is, and none gone by (#4555, gates 7 and 8; #4769)", async () => {
     vi.doMock("@/lib/build-profile", () => ({
       hasAudience: (): boolean => true,
     }))
@@ -849,10 +849,6 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
         "Infrastructure Engineer at Pine NetworkAn interview on Dec 31Thu, Dec 31, 10:00 AM PacificVideo callJoin the callRead the brief",
         "Software Engineer, Dispatch Tools at Tallgrass FreightA phone screen on Jan 4Your mail had it for Tue, Jan 5, 1:00 PM Pacific.Video callRead the brief",
         "Platform Engineer at Juniper ServicesThey called it off.Read the brief",
-      ],
-      [
-        "Their day has passed",
-        "Backend Engineer at Northline SystemsA phone screen on Dec 29Read the briefIt’s done",
       ],
     ])
     // The rows hold still while I look, whatever my mail says next; my own
@@ -877,9 +873,16 @@ describe("Today, while something waits on me (JOBMAIL-FIRST, JC4)", () => {
       )
     })
     expect(texts()).toEqual(before)
-    // Only one whose day came can be done (JT9).
+    expect(screen.queryByRole("button", { name: "It’s done" })).toBeNull()
+    // Opened on the day of one, it alone can be done (JT9).
+    cleanup()
+    vi.setSystemTime(new Date("2027-01-05T17:00:00Z"))
+    const later = render(<ComingUp only="appointments" />).container
+    expect(later.querySelectorAll("li")).toHaveLength(2)
     fireEvent.click(screen.getByRole("button", { name: "It’s done" }))
-    expect(texts()).toEqual(before.slice(0, -1))
+    expect(
+      [...later.querySelectorAll("li")].map((li) => li.textContent)
+    ).toEqual(before.slice(-1))
   })
 
   it("keeps in Coming up a call I said is done before its day, with no way to say so again (JT9)", async () => {

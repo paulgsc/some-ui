@@ -6,7 +6,7 @@
 import { assertNever, formatDay, pacificDay } from "@some-ui/core-utils"
 import type { Evidence } from "@some-ui/job-desk"
 
-import { answerSays, askedSays, BRIEF_WORDS } from "./brief-words"
+import { answerSays, askedSays, BRIEF_WORDS, unsaidSays } from "./brief-words"
 import type { Earlier, Several } from "./companies"
 import type { Company, Job } from "./company-graph"
 import { CONCERN_WORDS } from "./concern-words"
@@ -56,14 +56,11 @@ function endingSaid(ending: Earlier["ending"]): string {
     case "answered": {
       return `${answerSays(ending.answer)} Answered ${formatDay(pacificDay(new Date(ending.answer.at)))}.`
     }
-    case "lapsed": {
-      return BRIEF_WORDS.said.lapsed
-    }
-    case "done": {
-      return BRIEF_WORDS.said.mailDone
-    }
+    case "lapsed":
+    case "passed":
+    case "done":
     case "called-off": {
-      return BRIEF_WORDS.said.cancelled
+      return unsaidSays(ending.how)
     }
     case "replaced": {
       return BRIEF_WORDS.replaced
@@ -95,7 +92,6 @@ export const COMPANY_WORDS = {
   ],
   which: whichSaid,
   next: "Do next",
-  late: "Late, and still open",
   then: "Then",
   earlier: "Earlier",
   /** One that waits on no one now: what it was, and how it ended. */
@@ -108,7 +104,6 @@ export const COMPANY_WORDS = {
     ].join(" ")
   },
   openEarlier: "Open it",
-  letGo: "Let this one go",
   /** Nothing waits, and nothing is booked. */
   nothing: "Nothing here waits on you now.",
   /** On an address no company of the record has. */

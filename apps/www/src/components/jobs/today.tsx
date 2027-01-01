@@ -25,14 +25,14 @@ import { Link } from "@tanstack/react-router"
 import { Check } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
-import { useMinuteClock } from "@/lib/clock"
+import { useMinuteClock, useOpenedDay } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
 import { frontOf, severalIn } from "@/lib/jobs/companies"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
 import { asksAt, asksOf, newOf } from "@/lib/jobs/concerns"
-import { standingAnswers } from "@/lib/jobs/course"
+import { standingAnswers, withoutSlippedPlans } from "@/lib/jobs/course"
 import { currentDigest, disagreed, kitOf, placesFull } from "@/lib/jobs/digests"
 import type { JobsState } from "@/lib/jobs/model"
 import { morningOf, offersDrive } from "@/lib/jobs/morning"
@@ -619,10 +619,13 @@ const Today = ({
   /** Asks for the concerns themselves, from a level under them. */
   onToday: () => void
 }): JSX.Element => {
-  const { state } = useJourneyContext()
+  const { state: record } = useJourneyContext()
   // Pacific, as each ask's day is.
   const today = pacificDay(useMinuteClock())
-  const asks = asksOf(state, useJobs().drafts)
+  const day = useOpenedDay()
+  const state = withoutSlippedPlans(record, day)
+  // By the day it was opened: none leaves for its day gone by while I look.
+  const asks = asksOf(state, useJobs().drafts, day)
   // What I began is mine to go back to, shown as it is now; only what is new
   // to me holds its place.
   const news = newOf(asks)
@@ -647,10 +650,20 @@ const Today = ({
   const [hasLacked, setHasLacked] = useState(!hasAll)
   if (!hasAll && !hasLacked) setHasLacked(true)
   const [onward, setOnward] = useState(false)
-  const [front, setFront] = useState(() => frontOf(state, asks, today))
+  const [front, setFront] = useState(() => frontOf(state, asks))
+  // Come back to on another day, it is a new visit: listed again, with what I
+  // typed below it left as it was.
+  const [listedOn, setListedOn] = useState(day)
+  if (listedOn !== day) {
+    setListedOn(day)
+    // Picks that were up with nothing over them stay up under what waits now.
+    if (now.listed.length === 0) setOnward(true)
+    setListing(opened(news))
+    setFront(frontOf(state, asks))
+  }
   const show = (): void => {
     setListing(opened(news))
-    setFront(frontOf(state, asks, today))
+    setFront(frontOf(state, asks))
     setOnward(false)
     onToday()
   }

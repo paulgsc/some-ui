@@ -7,15 +7,15 @@
 import type { JSX } from "react"
 import { dayOf, median } from "@some-ui/core-utils"
 
-import { useMinuteClock } from "@/lib/clock"
+import { useOpenedDay } from "@/lib/clock"
 import { applicationsOf, courseOf } from "@/lib/jobs/course"
 import { kindJourney } from "@/lib/jobs/journey"
 import { rowOf } from "@/lib/jobs/record-view"
 import { lastDelivered } from "@/lib/jobs/sent"
 import { FILE_NAMES } from "@/lib/jobs/words"
 
-import { AnsweredAsks } from "./answered-asks"
 import { Applications } from "./applications"
+import { EarlierAsks } from "./earlier-asks"
 import {
   FileProblem,
   JourneyCard,
@@ -36,7 +36,7 @@ export const JobsRecord = (): JSX.Element => {
   )
   const last = lastDelivered(state, "decisions")
   const journey = kindJourney(useJourneyContext(), "decisions")
-  const today = dayOf(useMinuteClock())
+  const today = useOpenedDay()
   return (
     <div className="flex flex-col gap-5">
       <section className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-sm tabular-nums">
@@ -66,7 +66,7 @@ export const JobsRecord = (): JSX.Element => {
       </JourneyCard>
       <Problem />
       {/* Over the cards, so nothing they leave out moves it. */}
-      <AnsweredAsks />
+      <EarlierAsks />
       {applications.length > 0 && (
         <Applications
           today={today}

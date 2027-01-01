@@ -10,7 +10,7 @@ import {
 } from "@/test-support/jobs-company"
 import { BRIEF_WORDS } from "@/lib/jobs/brief-words"
 import type { CompanyPage } from "@/lib/jobs/companies"
-import { companyPage, frontOf, inOrder, severalIn } from "@/lib/jobs/companies"
+import { companyPage, frontOf, severalIn } from "@/lib/jobs/companies"
 import { companiesOf } from "@/lib/jobs/company-graph"
 import { COMPANY_WORDS } from "@/lib/jobs/company-words"
 import { asksOf } from "@/lib/jobs/concerns"
@@ -67,12 +67,11 @@ describe("a company's page (JG2)", () => {
       ],
       alsoAs: ["Harrowgate.io"],
     })
-    const order = inOrder(page.mine, TODAY)
-    expect(order?.next.id).toBe(A.newTime)
-    expect(order?.late.map((a) => a.id)).toEqual([A.test, A.form])
-    expect(order?.then.map((a) => a.id)).toEqual([A.samples, A.office])
+    expect(page.mine.map((a) => a.id)).toEqual([A.newTime, A.samples, A.office])
     expect([...page.ahead]).toEqual([A.call])
     expect(page.earlier.map(({ id, ending }) => [id, ending.how])).toEqual([
+      [A.form, "passed"],
+      [A.test, "passed"],
       [A.told, "answered"],
       [A.first, "replaced"],
       [A.lapsed, "lapsed"],
@@ -82,17 +81,6 @@ describe("a company's page (JG2)", () => {
       expect(pageOf(jobs, id).company).toBe(page.company)
   })
 
-  it("leads with a late one only when nothing else can still be met", () => {
-    const { mine } = pageOf(seeded(), A.test)
-    const late = mine.filter((a) => a.id === A.test || a.id === A.form)
-    expect(inOrder(late, TODAY)).toMatchObject({
-      next: { id: A.test },
-      late: [{ id: A.form }],
-      then: [],
-    })
-    expect(inOrder([], TODAY)).toBeNull()
-  })
-
   it("has every ask Today has on one page, in one part, on any day", () => {
     for (const seed of [seedCompany, seedRequests]) {
       const jobs = fresh()
@@ -100,7 +88,8 @@ describe("a company's page (JG2)", () => {
       for (const days of [-20, 0, 1, 9]) {
         const today = addDays(TODAY, days)
         const { state, drafts } = jobs.getSnapshot()
-        for (const ask of asksOf(state, drafts)) {
+        // Every one it ever had, as on the day the first came.
+        for (const ask of asksOf(state, drafts, "2026-12-01")) {
           expect(
             companiesOf(state).filter((c) => c.asks.has(ask.id))
           ).toHaveLength(1)
@@ -124,7 +113,7 @@ describe("a company's page (JG2)", () => {
     expect(page.earlier.map((e) => e.id)).toEqual(
       expect.arrayContaining([A.newTime, A.test, A.lapsed])
     )
-    expect(inOrder(page.mine, TODAY)?.next.id).toBe(A.samples)
+    expect(page.mine[0].id).toBe(A.samples)
   })
 
   it("shows nothing that only a rejection would explain (C1896)", () => {
@@ -153,7 +142,7 @@ describe("a company's page (JG2)", () => {
     const after = pageOf(jobs, A.test)
     expect(after.company).toEqual(before.company)
     const { state, drafts } = jobs.getSnapshot()
-    const today = new Set(asksOf(state, drafts).map((a) => a.id))
+    const today = new Set(asksOf(state, drafts, TODAY).map((a) => a.id))
     // What Today leaves out is left out, and never given an ending.
     expect(after.mine).toEqual(before.mine.filter((a) => today.has(a.id)))
     expect(after.mine.length).toBeLessThan(before.mine.length)
@@ -205,16 +194,17 @@ describe("a company's page (JG2)", () => {
 })
 
 describe("the companies that ask several things", () => {
+  /** While everything it asks can still be met. */
+  const DAY = "2026-12-22"
   const cardsOf = (
     jobs: Jobs,
     front = frontOf(
       jobs.getSnapshot().state,
-      asksOf(jobs.getSnapshot().state, jobs.getSnapshot().drafts),
-      TODAY
+      asksOf(jobs.getSnapshot().state, jobs.getSnapshot().drafts, DAY)
     )
   ): ReturnType<typeof severalIn> => {
     const { state, drafts } = jobs.getSnapshot()
-    const asks = asksOf(state, drafts)
+    const asks = asksOf(state, drafts, DAY)
     return severalIn(
       state,
       front,
@@ -233,21 +223,20 @@ describe("the companies that ask several things", () => {
       ["Juniper Services", 2],
     ])
     expect(COMPANY_WORDS.card(several[0], TODAY)).toBe(
-      "Backend Engineer. Next: Choose a new time. Answer by tomorrow."
+      "Backend Engineer. Next: Take it on their page. Answer was due Dec 26."
     )
   })
 
   it("count and lead with what their page does, whatever I put aside or booked", () => {
     const jobs = seeded()
-    jobs.answerOutcome(A.newTime, { answer: "later" })
+    jobs.answerOutcome(A.test, { answer: "later" })
     // Booked with no day: it waits on no one, so it is in neither count.
     jobs.answerOutcome(A.office, { answer: "scheduled" })
     const [card] = cardsOf(jobs)
-    const { mine } = pageOf(jobs, A.test)
+    const { mine } = pageOf(jobs, A.test, DAY)
     expect(card.asks.map((a) => a.id)).toEqual(mine.map((a) => a.id))
     expect(mine).toHaveLength(4)
-    expect(card.next.id).toBe(A.newTime)
-    expect(inOrder(mine, TODAY)?.next.id).toBe(A.newTime)
+    expect(card.next.id).toBe(A.test)
   })
 
   it("holds still for news while I look, put aside or not, and lets go of what I answer (HS1)", () => {
@@ -255,7 +244,7 @@ describe("the companies that ask several things", () => {
     for (const id of [A.newTime, A.test, A.form, A.samples])
       jobs.answerOutcome(id, { answer: "later" })
     const { state, drafts } = jobs.getSnapshot()
-    const front = frontOf(state, asksOf(state, drafts), TODAY)
+    const front = frontOf(state, asksOf(state, drafts, DAY))
     jobs.keeping.merged([rejection], true, 0)
     const idsOf = (): ReadonlyArray<ReadonlyArray<string>> =>
       cardsOf(jobs, front).map((c) => c.asks.map((a) => a.id))
@@ -267,7 +256,7 @@ describe("the companies that ask several things", () => {
   it("is told apart as it was when the list opened, whatever comes since (HS1)", () => {
     const jobs = seeded()
     const { state, drafts } = jobs.getSnapshot()
-    const front = frontOf(state, asksOf(state, drafts), TODAY)
+    const front = frontOf(state, asksOf(state, drafts, DAY))
     const [was] = cardsOf(jobs, front)
     jobs.keeping.merged(
       [
@@ -288,15 +277,31 @@ describe("the companies that ask several things", () => {
       true,
       0
     )
-    expect(COMPANY_WORDS.card(cardsOf(jobs, front)[0], TODAY)).toBe(
-      COMPANY_WORDS.card(was, TODAY)
-    )
+    const [is] = cardsOf(jobs, front)
+    expect([is.company, is.asks.length]).toEqual([was.company, 5])
+  })
+
+  it("counts none whose day has gone by, and goes once one is left (#4769)", () => {
+    const jobs = seeded()
+    const { state, drafts } = jobs.getSnapshot()
+    const shown = (day: string): ReadonlyArray<number> => {
+      const asks = asksOf(state, drafts, day)
+      const listed = asks.filter((a) => a.at === "new")
+      return severalIn(state, frontOf(state, asks), listed, []).map(
+        (c) => c.asks.length
+      )
+    }
+    // Due Dec 26, 28 and 30 and Jan 6, and one with no day.
+    expect(
+      ["2026-12-26", "2026-12-27", "2026-12-29", "2027-01-06"].map(shown)
+    ).toEqual([[5], [4], [3], [2]])
+    expect(shown("2027-01-07")).toEqual([])
   })
 
   it("keeps in its count one I put aside while I look", () => {
     const jobs = seeded()
     const { state, drafts } = jobs.getSnapshot()
-    const front = frontOf(state, asksOf(state, drafts), TODAY)
+    const front = frontOf(state, asksOf(state, drafts, DAY))
     jobs.answerOutcome(A.test, { answer: "later" })
     expect(cardsOf(jobs, front)[0].asks).toHaveLength(5)
   })
@@ -335,7 +340,7 @@ describe("a company with two jobs of mine", () => {
   }
   const stepsOf = (jobs: Jobs): ReadonlyMap<string, string> => {
     const { state, drafts } = jobs.getSnapshot()
-    return new Map(asksOf(state, drafts).map((a) => [a.id, a.step]))
+    return new Map(asksOf(state, drafts, TODAY).map((a) => [a.id, a.step]))
   }
 
   it("is one page with all it asks, each with its job, or saying it could be about either", () => {

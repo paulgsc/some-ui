@@ -604,15 +604,30 @@ export const passes = (
 })
 
 /**
+ * The day the made-up inbox of Jobs is read on (`seedRequests`,
+ * `seedCompany`): a request whose day has gone by leaves its lists (JT10), so
+ * on the real clock its screens would empty by themselves.
+ */
+export const INBOX_CLOCK = Date.parse("2026-12-29T17:00:00Z")
+
+/**
  * Each of `fixtures` on the phone page at each of `PHONE_VIEWPORTS`, one
  * test apiece: it loads without an error, shows what `ready` names (a
  * paragraph, unless a screen says everything in its links), and fits the
- * phone (`expectFitsPhone`).
+ * phone (`expectFitsPhone`). `clock` is the time it is read at, or else the
+ * real one, and `shows` what each is there to measure, so none passes empty.
  */
 export function fitsEachPhone(
   title: string,
   fixtures: ReadonlyArray<string>,
-  ready: "p" | "a" = "p"
+  ready: "p" | "a" = "p",
+  {
+    clock,
+    shows = {},
+  }: {
+    readonly clock?: number
+    readonly shows?: Readonly<Record<string, ReadonlyArray<string>>>
+  } = {}
 ): void {
   test.describe(title, () => {
     const PAGE = servePhonePage()
@@ -629,10 +644,15 @@ export function fitsEachPhone(
           })
           const errors: Array<string> = []
           page.on("pageerror", (error) => errors.push(error.message))
+          if (clock !== undefined) await page.clock.setFixedTime(clock)
           await page.goto(PAGE.url(fixture), { waitUntil: "load" })
           await expect(
             page.locator(`[data-fit-slot] ${ready}`).first()
           ).toBeVisible()
+          for (const words of shows[fixture] ?? [])
+            await expect(
+              page.locator("[data-fit-slot]").getByText(words).first()
+            ).toBeVisible()
           expect(errors, errors.join("\n")).toEqual([])
           await expectFitsPhone(page, fixture)
         })

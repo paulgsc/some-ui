@@ -29,7 +29,9 @@ import {
   type Tap,
 } from "@tests/layout-invariants/stays-put"
 
-import { happens, tap, walkEachPhone } from "./harness"
+import { happens, INBOX_CLOCK, tap, walkEachPhone } from "./harness"
+
+const DAY_MS = 86_400_000
 
 /** The phone-full prompt: nothing to offer, then a session offered. */
 const STORAGE: ReadonlyArray<Tap> = [
@@ -252,34 +254,40 @@ walkEachPhone("a tap moves nothing it leaves on www's phone screens (HS1)", [
     ready: null,
   },
   { panel: "www-take-full", taps: TAKE_FULL, label: "take item, phone full" },
-  {
-    panel: "ask-action",
-    taps: REQUEST,
-    label: "a job's request, answered",
-    freshStorage: true,
-  },
-  {
-    panel: "ask-action",
-    taps: REQUEST_BEGUN,
-    label: "a job's request, opened with a form begun",
-    freshStorage: true,
-  },
-  {
-    panel: "ask-action",
-    taps: REQUEST_SAID,
-    label: "a job's request, let go aloud",
-    freshStorage: true,
-  },
-  {
-    panel: "ask-booked",
-    taps: BOOKED,
-    label: "a job's request, its call booked",
-    freshStorage: true,
-  },
   { panel: "www-keep", taps: KEEP, label: "keep on this account" },
   { panel: "www-keep", taps: KEEP_INVALID, label: "keep, invalid" },
   { panel: "www-keep", taps: KEEP_FULL, label: "keep, shelf full" },
   { panel: "www-home", taps: HOME, label: "settings, home" },
   { panel: "www-welcome", taps: WELCOME, label: "first run, welcome" },
   { panel: "www-scout", taps: SCOUT, label: "jobs, scout" },
+  // Last, since each holds the page's clock: on the real one their days go by.
+  {
+    panel: "ask-action",
+    taps: REQUEST,
+    label: "a job's request, answered",
+    freshStorage: true,
+    clock: INBOX_CLOCK,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_BEGUN,
+    label: "a job's request, opened with a form begun",
+    freshStorage: true,
+    clock: INBOX_CLOCK,
+  },
+  {
+    panel: "ask-action",
+    taps: REQUEST_SAID,
+    label: "a job's request, let go aloud",
+    freshStorage: true,
+    clock: INBOX_CLOCK,
+  },
+  {
+    panel: "ask-booked",
+    taps: BOOKED,
+    label: "a job's request, its call booked",
+    freshStorage: true,
+    // The call's own day: it can't be done before (JT9).
+    clock: INBOX_CLOCK + 2 * DAY_MS,
+  },
 ])

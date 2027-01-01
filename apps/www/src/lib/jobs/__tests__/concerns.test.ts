@@ -56,7 +56,7 @@ const inbox = (): ReturnType<typeof createJobsRuntime> => {
 const asksIn = (
   jobs: ReturnType<typeof createJobsRuntime>
 ): ReadonlyArray<Ask> =>
-  asksOf(jobs.getSnapshot().state, jobs.getSnapshot().drafts)
+  asksOf(jobs.getSnapshot().state, jobs.getSnapshot().drafts, TODAY)
 
 const said = (a: Ask): ReadonlyArray<string | null> => [
   a.company,
@@ -1029,7 +1029,8 @@ describe("asksOf", () => {
       name,
       []
     )
-    const older = asksIn(jobs).find((a) => a.id === id)
+    const { state, drafts } = jobs.getSnapshot()
+    const older = asksOf(state, drafts, "2026-12-10").find((a) => a.id === id)
     expect(older?.day).toMatchObject({ is: "theirs", minutes: null })
     jobs.keeping.merged(
       [

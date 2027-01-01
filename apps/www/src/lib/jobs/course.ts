@@ -10,6 +10,7 @@ import type { Board, Pick, AskSent } from "@some-ui/job-desk"
 import { noticeBoardOf, replacedIn, standingBriefs } from "@some-ui/job-desk"
 
 import { digestOf } from "./digests"
+import { hasPassed, isPlanSlipped } from "./last-day"
 import type { DebriefResult, JobEvent, JobsState, Outcome } from "./model"
 import type { Progress } from "./standing"
 import { byRecorded, debriefOf, progressOf } from "./standing"
@@ -279,7 +280,8 @@ const NO_REPLY_DAYS = 30
  *
  * `owed` is every ask of its job still open, oldest first (C3078): each
  * reply, screen, interview or offer that I haven't answered, my mail hasn't
- * settled, and nothing since ended (`openAsks`), whenever it came: before I
+ * settled, and nothing since ended (`openAsks`), until its last day has gone
+ * by (`hasPassed`), whenever it came: before I
  * said I had sent it, or while I still haven't (JT3). A posting picked twice
  * is two applications, and both show them.
  */
@@ -348,6 +350,48 @@ export function openAskIds(log: ReadonlyArray<JobEvent>): ReadonlySet<string> {
       openAsks(outcomesFor(standing, fingerprint)).map((o) => o.id)
     )
   )
+}
+
+const readOn = new WeakMap<
+  JobsState,
+  { readonly today: string; readonly state: JobsState }
+>()
+
+/**
+ * The record as its lists read it on `today`: without my answer to work they
+ * gave no day for, once the day I planned it has gone by, so it waits on me as
+ * it did before I planned it. A view: the record keeps what I said, and it
+ * reads as I said it where the ask is open no more, with no word of why
+ * (C1896).
+ */
+export function withoutSlippedPlans(
+  state: JobsState,
+  today: string
+): JobsState {
+  const known = readOn.get(state)
+  if (known?.today === today) return known.state
+  const open = openAskIds(state.log)
+  const unmatched = new Set(
+    state.log.flatMap((e) => (e.type === "mail-waiting" ? [e.id] : []))
+  )
+  const slipped = new Map(
+    [...standingAnswers(state.log).values()].flatMap((a) =>
+      (a.answer === "scheduled" || a.answer === "go") &&
+      (open.has(a.outcomeId) || unmatched.has(a.outcomeId)) &&
+      isPlanSlipped(state, a.outcomeId, today)
+        ? [[a.outcomeId, Date.parse(a.at)] as const]
+        : []
+    )
+  )
+  // What I put aside since stays so.
+  const log = state.log.filter(
+    (e) =>
+      e.type !== "answered" ||
+      Date.parse(e.at) > (slipped.get(e.outcomeId) ?? -Infinity)
+  )
+  const read = slipped.size === 0 ? state : { ...state, log }
+  readOn.set(state, { today, state: read })
+  return read
 }
 
 /** An ask that waits on me, and the job it is about: its fingerprint, or null when it matched none. */
@@ -454,11 +498,14 @@ export function courseOf(
 ): Course {
   const since = sentOn(state, application, dayOf)
   // Whatever day each came and wherever the application stands: only what was
-  // said of an ask ends it (JT3, as Today's `waitingAsks`).
-  const answered = stepsTaken(state.log)
+  // said of an ask ends it (JT3, as Today's `waitingAsks`), or its day gone by.
+  const answered = stepsTaken(withoutSlippedPlans(state, today).log)
   const replaced = replacedAsks(state)
   const owed = openAsks(application.outcomes).filter(
-    (o) => !answered.has(o.id) && !replaced.has(o.id)
+    (o) =>
+      !answered.has(o.id) &&
+      !replaced.has(o.id) &&
+      !hasPassed(state, o.id, today)
   )
   if (typeof since !== "string") return { ...since, owed }
   // Outcomes follow the posting, so one dated before this sending answered

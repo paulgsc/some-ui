@@ -170,7 +170,7 @@ const NOT_SHOWN: Readonly<Record<string, string>> = {
     ONE_ITEM,
   "apps/www/src/lib/pull-refresh/model.ts#MAX_PX": TIME,
   "apps/www/src/lib/tenant/transfer-lock/index.ts#LEASE_TTL_MS": TIME,
-  "apps/www/src/lib/jobs/briefs.ts#CALLED_OFF_DAYS": TIME,
+  "apps/www/src/lib/jobs/last-day.ts#CALLED_OFF_DAYS": TIME,
   "apps/www/src/lib/jobs/course.ts#NO_REPLY_DAYS": TIME,
   "apps/www/src/lib/jobs/voice-forms.ts#MAX_ANSWER_VOICE":
     "How many recordings one no names; any before them go home beside it.",

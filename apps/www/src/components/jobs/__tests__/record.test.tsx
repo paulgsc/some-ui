@@ -149,7 +149,7 @@ describe("Record's application cards", () => {
         event: "interview",
       })
       const list = (): HTMLElement | null =>
-        screen.queryByRole("region", { name: "Requests you answered" })
+        screen.queryByRole("region", { name: "Earlier requests" })
       const back = (): ReadonlyArray<string | null> =>
         screen
           .queryAllByRole("link", { name: "Open it" })
