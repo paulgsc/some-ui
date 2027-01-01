@@ -8,6 +8,7 @@
  *   `core.ts`' `serve` and `listen` check it.
  */
 
+import { FOLDER_NAMES, leaving } from "./stays"
 import type { Folder, Role } from "./store"
 
 /** The Worker secrets. An unset or empty one never authenticates anyone. */
@@ -26,6 +27,8 @@ export type Grant = {
   readonly put: ReadonlyArray<Folder>
   /** List archived items and ask for one back. */
   readonly ask: ReadonlyArray<Folder>
+  /** Say that a run has read a file (`receipts.ts`). */
+  readonly sign: ReadonlyArray<Folder>
   /** Archive items, put archived ones back, and list the asks. */
   readonly move: ReadonlyArray<Folder>
   /** Listen on the bell (`GET /v1/bell`) for its rings. */
@@ -33,45 +36,13 @@ export type Grant = {
 }
 
 /**
- * Every folder that holds records: all but `index`. Home's index is a view it
- * recomputes from records it keeps, so the mailbox keeps only the latest and
- * nothing archives it or asks for an old one (owner, 2026-10-31,
- * paulgsc/server#509).
+ * Every folder that holds records, which home archives: all but the views and
+ * those nothing archives (`stays.ts`).
  */
-const RECORDS: ReadonlyArray<Folder> = [
-  "brief",
-  "decisions",
-  "scout",
-  "scene",
-  "drama",
-  "run",
-  "opened",
-  "leetype",
-  "leetype-log",
-  "transcript",
-  "reflection",
-  "prompt",
-  "feedback",
-  "pickup",
-  "picked",
-  "outcome",
-  "quickfire-key",
-]
+const RECORDS = leaving("by-age", "once-read")
 
-/**
- * Every folder: the records, home's index, `snips`, a capture's list, which
- * nothing archives or asks back: home keeps no copy of what a capture can make
- * again (owner, 2026-11-21, #3114; `docs/calls/C946.json`), and the deploy
- * relay's `deploy` and `deployed`, which nothing archives either (README,
- * "The deploy relay").
- */
-const ALL: ReadonlyArray<Folder> = [
-  ...RECORDS,
-  "index",
-  "snips",
-  "deploy",
-  "deployed",
-]
+/** The folders whose files leave once the runs they are for have read them. */
+const SIGNED = leaving("once-read")
 
 /**
  * Every record but `reflection`, `prompt`, `feedback`, `pickup` and
@@ -113,7 +84,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
   routine: {
     role: "routine",
     token: (tokens) => tokens.routine,
-    get: ALL,
+    get: FOLDER_NAMES,
     put: [
       "brief",
       "scene",
@@ -126,6 +97,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "quickfire-key",
     ],
     ask: ASKED,
+    sign: SIGNED,
     move: [],
     listen: false,
   },
@@ -141,6 +113,7 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "opened",
       "leetype-log",
       "transcript",
+      "spoken",
       "index",
       "reflection",
       "prompt",
@@ -150,15 +123,17 @@ export const ROLES: { readonly [R in Role]: Grant & { readonly role: R } } = {
       "deployed",
     ],
     ask: [],
+    sign: [],
     move: [],
     listen: true,
   },
   archive: {
     role: "archive",
     token: (tokens) => tokens.archive,
-    get: ALL,
+    get: FOLDER_NAMES,
     put: [],
     ask: [],
+    sign: [],
     move: RECORDS,
     listen: false,
   },

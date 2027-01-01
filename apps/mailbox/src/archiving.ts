@@ -13,12 +13,14 @@ import type { FolderRules } from "./folders"
 import { kindOf } from "./folders"
 import { ring } from "./ring"
 import { SHA256_HEX } from "./shape-checks"
+import { stayOf } from "./stays"
 import { unreachable } from "./unreachable"
 
 /**
  * The youngest an item may be archived at, counted from when it went live.
  * Home waits at least an hour longer; this floor holds even if the archive token
- * leaks, and keeps an item just put back from going straight home again.
+ * leaks, and keeps an item just put back from going straight home again. One
+ * every run it is for has read goes sooner (`stays.ts`, `receipts.ts`).
  */
 export const ARCHIVE_MIN_AGE_DAYS = 30
 const DAY_MS = 86_400_000
@@ -99,7 +101,9 @@ export async function archive(
     case "too_young": {
       return refuse(
         422,
-        `an item is archived only after ${ARCHIVE_MIN_AGE_DAYS} days live`
+        stayOf(rules.folder).leaves === "once-read"
+          ? `an item is archived once everyone it is for has read it, or after ${ARCHIVE_MIN_AGE_DAYS} days live`
+          : `an item is archived only after ${ARCHIVE_MIN_AGE_DAYS} days live`
       )
     }
     default: {

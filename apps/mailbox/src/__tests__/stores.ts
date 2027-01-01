@@ -1,3 +1,4 @@
+import { READERS, viewStamp } from "@mailbox/stays"
 import type {
   ArchivedMeta,
   ArchiveResult,
@@ -6,12 +7,14 @@ import type {
   ItemMeta,
   PutResult,
   Putter,
+  ReadableMeta,
+  Receipt,
   RestoreResult,
+  SignResult,
   Store,
   StoredItem,
   WantedMeta,
 } from "@mailbox/store"
-import { isView, VIEWS } from "@mailbox/store"
 
 type Live = StoredItem & { readonly folder: Folder; readonly putBy: Putter }
 type Gone = ArchivedMeta & { readonly folder: Folder; readonly putBy: Putter }
@@ -32,6 +35,18 @@ export function memoryStore(): Store {
   const archived: Array<Gone> = []
   let wanted: Array<WantedMeta & { readonly folder: Folder }> = []
   let lastSeq = 0
+  const receipts: Array<Receipt> = []
+  /** When the last run a live copy is for read it (the adapter's `READ_AT`). */
+  const readAtOf = (seq: number): string | null => {
+    const held = receipts.filter((r) => r.seq === seq)
+    const needed = Math.max(...held.map((r) => r.readers))
+    return held.length > 0 && held.length >= needed
+      ? (held
+          .map((r) => r.readAt)
+          .sort()
+          .at(-1) ?? null)
+      : null
+  }
 
   const liveOf = (folder: Folder, name: string): Live | undefined =>
     live.find((i) => i.folder === folder && i.name === name)
@@ -50,6 +65,35 @@ export function memoryStore(): Store {
           .slice(0, limit)
           .map(metaOf)
       )
+    },
+    listReadable(folder, after, limit): Promise<ReadonlyArray<ReadableMeta>> {
+      return Promise.resolve(
+        live
+          .filter((item) => item.folder === folder && item.seq > after)
+          .sort((a, b) => a.seq - b.seq)
+          .slice(0, limit)
+          .map((item) => ({
+            ...metaOf(item),
+            readBy: READERS.filter((reader) =>
+              receipts.some((r) => r.seq === item.seq && r.reader === reader)
+            ),
+            readAt: readAtOf(item.seq),
+          }))
+      )
+    },
+    sign(folder, name, receipt): Promise<SignResult> {
+      const { seq, reader } = receipt
+      if (liveOf(folder, name)?.seq !== seq) {
+        return Promise.resolve({ change: "other_copy" })
+      }
+      if (receipts.some((r) => r.seq === seq && r.reader === reader)) {
+        return Promise.resolve({ change: "unchanged" })
+      }
+      receipts.push(receipt)
+      return Promise.resolve({
+        change: "read",
+        isReadByAll: readAtOf(seq) !== null,
+      })
     },
     get(folder, name): Promise<StoredItem | null> {
       const found = liveOf(folder, name)
@@ -82,10 +126,11 @@ export function memoryStore(): Store {
         putBy: item.putBy,
         bytes: item.bytes,
       })
-      if (isView(folder)) {
+      const stamp = viewStamp(folder)
+      if (stamp !== null) {
         // Every item of its kind but the newest goes (the adapter's
         // `DROP_OLDER_OF_KIND_SQL`); the kind is the name less its stamp.
-        const kind = (other: string): string => other.slice(0, -VIEWS[folder])
+        const kind = (other: string): string => other.slice(0, -stamp)
         const newest = live
           .filter((i) => i.folder === folder && kind(i.name) === kind(name))
           .map((i) => i.name)
@@ -130,7 +175,7 @@ export function memoryStore(): Store {
         })
       }
       if (item.sha256 !== sha256) return Promise.resolve({ change: "mismatch" })
-      if (item.liveSince > liveBefore) {
+      if (item.liveSince > liveBefore && readAtOf(item.seq) === null) {
         return Promise.resolve({ change: "too_young" })
       }
       archived.push({
@@ -204,6 +249,8 @@ export function memoryStore(): Store {
 function everyCall(call: () => Promise<never>): Store {
   return {
     list: call,
+    listReadable: call,
+    sign: call,
     get: call,
     put: call,
     archivedOf: call,

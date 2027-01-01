@@ -2,6 +2,7 @@
 
 import { answer, refuse } from "./answer"
 import type { Collection } from "./routes"
+import { stayOf } from "./stays"
 import type { Folder, Store } from "./store"
 import { unreachable } from "./unreachable"
 
@@ -40,7 +41,11 @@ export async function list(
   const { after, limit } = page
   switch (collection) {
     case "items": {
-      return answer(200, { items: await store.list(folder, after, limit) })
+      const items =
+        stayOf(folder).leaves === "once-read"
+          ? await store.listReadable(folder, after, limit)
+          : await store.list(folder, after, limit)
+      return answer(200, { items })
     }
     case "archived": {
       return answer(200, {
@@ -49,6 +54,10 @@ export async function list(
     }
     case "wanted": {
       return answer(200, { items: await store.listWanted(folder, limit) })
+    }
+    case "read": {
+      // No route lists receipts (`METHODS`): a listing of items says who read each.
+      return refuse(404, "not_found")
     }
     default: {
       return unreachable(collection)

@@ -2201,7 +2201,7 @@ describe("voice transcripts", () => {
       [{ ...HEARD, note: "k3v" }, "the name must carry the note's id"],
       [
         { ...HEARD, of: "diary" },
-        "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite",
+        "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire",
       ],
       [{ ...HEARD, ref: 7 }, "ref must name what the note belongs to"],
       [{ ...HEARD, at: "soon" }, "at must be when the note was recorded"],
@@ -4999,6 +4999,227 @@ describe("archiving", () => {
   })
 })
 
+describe("a file that leaves once it is read (C3223)", () => {
+  const SHA = (body: string): string =>
+    createHash("sha256").update(body).digest("hex")
+  const said = (ref: string, about?: "this" | "app"): string =>
+    JSON.stringify({
+      schema: "some-ui.voice-transcript/1",
+      note: "n1",
+      of: "soundbite",
+      ref,
+      at: "2026-10-21T14:40:00.000Z",
+      text: "Made-up words.",
+      language: "en",
+      model: "ggml-small-q5_1.bin",
+      heardAt: "2026-10-21T14:41:00.000Z",
+      ...(about === undefined ? {} : { about }),
+    })
+  const NAME = "spoken-n1-1.json"
+  const open = async (
+    body: string
+  ): Promise<{ d: Deps; rings: Array<Folder> }> => {
+    const rings: Array<Folder> = []
+    const d = deps(memoryStore(), [], rings)
+    expect((await put(d, "spoken", NAME, { token: HOME, body })).status).toBe(
+      201
+    )
+    return { d, rings }
+  }
+  const sign = (
+    d: Deps,
+    by: string,
+    { seq = "1", token = ROUTINE, name = NAME, folder = "spoken" } = {}
+  ): Promise<Response> =>
+    send(d, "PUT", `/v1/${folder}/read/${name}?by=${by}&seq=${seq}`, { token })
+  const archive = (d: Deps, body: string): Promise<Response> =>
+    send(d, "DELETE", `/v1/spoken/items/${NAME}`, {
+      token: ARCHIVE,
+      headers: { "if-match": `"${SHA(body)}"` },
+    })
+  const listed = async (d: Deps): Promise<unknown> =>
+    json(await send(d, "GET", "/v1/spoken/items"))
+
+  it.each([
+    ["jobs:company:a1", undefined, ["jobs"]],
+    ["jobs:company:a1", "this", ["jobs", "reflections"]],
+    ["jobs:company:a1", "app", ["jobs", "reflections"]],
+    ["practice", undefined, ["reflections"]],
+    ["studio", "this", ["reflections"]],
+    ["self:history", "app", ["reflections"]],
+  ] as const)(
+    "one begun in %s and said to be about %s goes home once %s read it, and not before",
+    async (ref, about, readers) => {
+      const body = said(ref, about)
+      const { d, rings } = await open(body)
+      for (const by of ["jobs", "reflections"] as const) {
+        if (readers.some((reader) => reader === by)) continue
+        const other = await sign(d, by)
+        expect([other.status, await json(other)]).toEqual([
+          403,
+          { error: "it is not for this run" },
+        ])
+      }
+      for (const by of readers) {
+        // Somebody it is for hasn't read it, so the archive token can't.
+        expect((await archive(d, body)).status).toBe(422)
+        expect(rings).toEqual([])
+        expect((await sign(d, by)).status).toBe(201)
+        expect((await sign(d, by)).status).toBe(200)
+      }
+      expect(rings).toEqual(["spoken"])
+      expect(await listed(d)).toMatchObject({
+        items: [{ name: NAME, readBy: readers, readAt: NOW.toISOString() }],
+      })
+      expect((await archive(d, body)).status).toBe(200)
+      expect(await listed(d)).toEqual({ items: [] })
+      expect((await sign(d, readers[0])).status).toBe(410)
+    }
+  )
+
+  it("what I took back goes no sooner than the words it takes back", async () => {
+    const { d } = await open(said("self:history", "app"))
+    const back = JSON.stringify({
+      schema: "some-ui.voice-transcript/1",
+      note: "n1",
+      of: "soundbite",
+      ref: "self:history",
+      about: "this",
+      at: "2026-10-21T14:40:00.000Z",
+      text: "",
+      language: null,
+      model: "ggml-small-q5_1.bin",
+      heardAt: "2026-10-21T14:41:00.000Z",
+      words: [],
+      verdict: null,
+    })
+    const name = "spoken-n1-10.json"
+    expect(
+      (await put(d, "spoken", name, { token: HOME, body: back })).status
+    ).toBe(201)
+    const early = await sign(d, "reflections", { name, seq: "2" })
+    expect([early.status, await json(early)]).toEqual([
+      409,
+      { error: "an earlier one of it is not read yet" },
+    ])
+    expect((await sign(d, "reflections")).status).toBe(201)
+    expect((await sign(d, "reflections", { name, seq: "2" })).status).toBe(201)
+  })
+
+  it("an earlier one holds back only its own note, and only the run it is for", async () => {
+    const { d } = await open(said("jobs"))
+    const again = said("jobs", "app")
+    const other = again.replace('"n1"', '"n1-2"')
+    for (const [name, body] of [
+      ["spoken-n1-2.json", again],
+      ["spoken-n1-2-3.json", other],
+    ] as const)
+      expect((await put(d, "spoken", name, { token: HOME, body })).status).toBe(
+        201
+      )
+    const by = async (
+      run: string,
+      name: string,
+      seq: string
+    ): Promise<number> => (await sign(d, run, { name, seq })).status
+    // The first was the Jobs run's alone.
+    expect(await by("reflections", "spoken-n1-2.json", "2")).toBe(201)
+    expect(await by("jobs", "spoken-n1-2.json", "2")).toBe(409)
+    expect(await by("jobs", "spoken-n1-2-3.json", "3")).toBe(201)
+    expect(await by("jobs", NAME, "1")).toBe(201)
+    expect(await by("jobs", "spoken-n1-2.json", "2")).toBe(201)
+  })
+
+  it("finds an earlier one by its number, past a page of others", async () => {
+    const { d } = await open(said("jobs"))
+    const puts = async (note: string, n: number): Promise<void> => {
+      const body = said("jobs").replace('"n1"', JSON.stringify(note))
+      const name = `spoken-${note}-${String(n)}.json`
+      expect((await put(d, "spoken", name, { token: HOME, body })).status).toBe(
+        201
+      )
+    }
+    for (let i = 0; i < LIST_LIMIT_MAX; i += 1) await puts(`o${String(i)}`, 1)
+    await puts("late", 9)
+    await puts("late", 10)
+    const late = async (n: number): Promise<number> =>
+      (
+        await sign(d, "jobs", {
+          name: `spoken-late-${String(n)}.json`,
+          seq: String(LIST_LIMIT_MAX + n - 7),
+        })
+      ).status
+    expect(await late(10)).toBe(409)
+    expect(await late(9)).toBe(201)
+    expect(await late(10)).toBe(201)
+  })
+
+  it("one nobody read goes at the age every file does", async () => {
+    const body = said("jobs")
+    const { d } = await open(body)
+    const later: Deps = {
+      ...d,
+      now: () => new Date(NOW.getTime() + ARCHIVE_MIN_AGE_DAYS * 86_400_000),
+    }
+    expect((await archive(d, body)).status).toBe(422)
+    expect((await archive(later, body)).status).toBe(200)
+  })
+
+  it("one asked back stays until it is read again, whatever was read before", async () => {
+    const body = said("jobs")
+    const { d, rings } = await open(body)
+    await sign(d, "jobs")
+    await archive(d, body)
+    expect((await send(d, "PUT", `/v1/spoken/wanted/${NAME}`)).status).toBe(202)
+    expect(rings).toEqual(["spoken", "spoken"])
+    expect(
+      (await put(d, "spoken", NAME, { token: ARCHIVE, body })).status
+    ).toBe(201)
+    expect(await listed(d)).toMatchObject({
+      items: [{ seq: 2, readBy: [], readAt: null }],
+    })
+    const stale = await sign(d, "jobs")
+    expect([stale.status, await json(stale)]).toEqual([
+      412,
+      { error: "the live copy is another one" },
+    ])
+    expect((await archive(d, body)).status).toBe(422)
+    expect((await sign(d, "jobs", { seq: "2" })).status).toBe(201)
+    expect((await archive(d, body)).status).toBe(200)
+  })
+
+  it("only the routine signs, by a run's name and a copy's number, in a folder whose files leave once read", async () => {
+    const { d } = await open(said("jobs"))
+    await put(d, "brief", DIGEST_NAME, { body: DIGEST })
+    for (const token of [HOME, ARCHIVE])
+      expect((await sign(d, "jobs", { token })).status).toBe(403)
+    for (const by of ["", "home", "Jobs", "jobs,reflections"])
+      expect((await sign(d, by)).status).toBe(422)
+    for (const seq of ["", "0", "-1", "1.0", "1e0", "99999999999999999999"])
+      expect((await sign(d, "jobs", { seq })).status).toBe(422)
+    expect((await sign(d, "jobs", { name: "spoken-n2-1.json" })).status).toBe(
+      404
+    )
+    expect((await sign(d, "jobs", { name: "x.json" })).status).toBe(404)
+    expect(
+      (await sign(d, "jobs", { folder: "brief", name: DIGEST_NAME })).status
+    ).toBe(403)
+    expect((await send(d, "GET", "/v1/spoken/read")).status).toBe(404)
+    expect((await send(d, "GET", `/v1/spoken/read/${NAME}`)).status).toBe(405)
+    expect(await listed(d)).toMatchObject({ items: [{ readBy: [] }] })
+  })
+
+  it("a listing says who read a file only where that lets one leave", async () => {
+    const d = deps()
+    await put(d, "brief", DIGEST_NAME, { body: DIGEST })
+    const listing = JSON.stringify(
+      await json(await send(d, "GET", "/v1/brief/items"))
+    )
+    expect(listing).toContain(DIGEST_NAME)
+    expect(listing).not.toContain("read")
+  })
+})
+
 describe("when storage fails", () => {
   it("answers 503 as JSON, tells the logger, and shows nothing of the failure", async () => {
     const reported: Array<unknown> = []
@@ -5631,6 +5852,12 @@ describe("what home puts (MB7)", () => {
       expect.stringContaining(why),
     ])
   }
+  /** The same note, where one said with Speak goes. */
+  const spokenItem: Filed = {
+    ...transcript,
+    folder: "spoken",
+    name: transcript.name.replace(/^transcript-/, "spoken-"),
+  }
   const SHAPE = "verdict must be what home made of it"
 
   it.each([
@@ -5675,7 +5902,7 @@ describe("what home puts (MB7)", () => {
     await refuses(
       silence,
       { ...silence.body, of: "diary" },
-      "of must be reflection, jobs, scene, studio, rust-round, interview, quickfire or soundbite"
+      "of must be reflection, jobs, scene, studio, rust-round, interview or quickfire"
     )
     const { verdict: _v, ...unjudged } = silence.body
     await refuses(silence, unjudged, "text must be what home heard")
@@ -5737,16 +5964,16 @@ describe("what home puts (MB7)", () => {
           ...(about === undefined ? {} : { about }),
         }
         if (home.includes(ref) && about !== "app")
-          await refuses(transcript, body, STAYS)
+          await refuses(spokenItem, body, STAYS)
         else {
-          const taken = await put(deps(), transcript.folder, transcript.name, {
+          const taken = await put(deps(), spokenItem.folder, spokenItem.name, {
             token: HOME,
             body: JSON.stringify(body),
           })
           expect([ref, about, taken.status]).toEqual([ref, about, 201])
         }
       }
-    const WING = "a soundbite's ref must start with its wing"
+    const WING = "ref must start with the note's wing"
     for (const ref of [
       "direct",
       "sessions",
@@ -5756,18 +5983,38 @@ describe("what home puts (MB7)", () => {
       "jobsy:record",
       ":jobs",
     ])
-      await refuses(transcript, { ...spoken, ref, about: "app" }, WING)
+      await refuses(spokenItem, { ...spoken, ref, about: "app" }, WING)
     for (const about of ["both", null])
       await refuses(
-        transcript,
+        spokenItem,
         { ...spoken, ref: "jobs", about },
         "about must be this or app, or left out while nobody said"
       )
+    await refuses(spokenItem, transcript.body, "of must be soundbite")
+    // Nor does the transcript folder take one, or the word on it.
+    await refuses(transcript, { ...spoken, ref: "jobs" }, "of must be")
     await refuses(
       transcript,
       { ...transcript.body, about: "app" },
-      "about is a soundbite's alone"
+      "about is not part of a transcript"
     )
+  })
+
+  it("takes no note said with Speak that home found silent or couldn't hear: it is for nobody", async () => {
+    for (const kind of ["nothing-said", "failed"]) {
+      const quiet = filed.find((item) => item.id === kind)
+      await refuses(
+        spokenItem,
+        {
+          ...quiet?.body,
+          note: transcript.body.note,
+          of: "soundbite",
+          ref: "jobs",
+          about: "app",
+        },
+        "text must be what home heard"
+      )
+    }
   })
 
   it("takes back a note said in Self that is not about the app after all, and never its words", async () => {
@@ -5781,22 +6028,22 @@ describe("what home puts (MB7)", () => {
       words: [],
       verdict: null,
     }
-    const taken = await put(deps(), transcript.folder, transcript.name, {
+    const taken = await put(deps(), spokenItem.folder, spokenItem.name, {
       token: HOME,
       body: JSON.stringify(back),
     })
     expect(taken.status).toBe(201)
     const STAYS = "a note said there stays home, unless it is about the app"
-    await refuses(transcript, { ...back, text: "a word" }, STAYS)
-    await refuses(transcript, { ...back, about: undefined }, STAYS)
-    await refuses(transcript, { ...back, verdict }, STAYS)
+    await refuses(spokenItem, { ...back, text: "a word" }, STAYS)
+    await refuses(spokenItem, { ...back, about: undefined }, STAYS)
+    await refuses(spokenItem, { ...back, verdict }, STAYS)
     await refuses(
-      transcript,
+      spokenItem,
       { ...back, words: [{ text: "x", startMs: 0, endMs: 1 }] },
       "words must be empty for a take home heard nothing in"
     )
     await refuses(
-      transcript,
+      spokenItem,
       { ...back, ref: "jobs" },
       "text must be what home heard"
     )
