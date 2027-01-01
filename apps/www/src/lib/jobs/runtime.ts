@@ -178,6 +178,11 @@ export type JobsRuntime = {
    */
   withdrawOutcome: (outcomeId: string) => boolean
   /**
+   * Puts aside, on this phone, that an email asking something of me is still
+   * in my inbox (`./ask-left`). False when it wasn't kept.
+   */
+  putAskLeftAside: () => boolean
+  /**
    * Answers the outcome or reply recorded as `outcomeId`: I did my part
    * (`done`, the default), I scheduled its next step, or not this one and
    * why, with my own words if I said some (JOBMAIL-STEP). False when nothing
@@ -670,11 +675,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
           true
         )
       },
-      fetched(digests, runs): void {
+      fetched(digests, runs, asksLeft = false): void {
         const action: JobsAction = {
           type: "fetched",
           digests,
           ...(runs === undefined ? {} : { runs }),
+          asksLeft,
           at: ports.now().toISOString(),
           drafted: draftedOf(drafts),
         }
@@ -822,6 +828,8 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
         event: { type: "outcome-withdrawn", outcomeId },
         stamp: stamp(),
       }),
+    putAskLeftAside: () =>
+      commit({ type: "ask-left-aside", at: ports.now().toISOString() }),
     answerOutcome: (outcomeId, answer = { answer: "done" }, note) =>
       record({
         type: "answered",

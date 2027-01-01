@@ -110,6 +110,14 @@ export const CONCERN_WORDS = {
   notAll:
     "This phone hasn’t read all of your Jobs record from home yet, so a request may be missing here.",
   nowAll: "This phone has now read all of your Jobs record from home.",
+  /** An email the mail check couldn't keep, of which nothing more is known here (C3221). */
+  left: "An email to read yourself",
+  leftWhy:
+    "It asks something of you and couldn’t be kept here. It’s still in your inbox, in the Gmail your job mail goes to. Reply to it or archive it there, and the next mail check clears this.",
+  leftAside: "Put aside",
+  /** Said once it is: how long for (`./ask-left`). */
+  leftGone: (days: number): string =>
+    `Put aside. It’s back in ${counted(days, "day")} if the email is still there.`,
   /** Said over Today when something waits on me that wasn't when it opened (C1961). */
   fresh: (n: number): string => `${counted(n, "new request")} for you.`,
   /** At the foot of the picks, once I let that go: a tap lists them. */

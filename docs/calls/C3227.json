@@ -1,0 +1,22 @@
+{
+  "id": "C3227",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/jobs/ask-left.ts",
+    "some-ui:apps/www/src/components/jobs/today.tsx"
+  ],
+  "chose": "Today has one card, under the new requests, while home says an email that asks something is still in the inbox. It is as home last said, no more than a day ago, and holds still while Today is open. It goes once a mail check finds the email replied to, archived, kept or past its day. One tap puts it aside on this phone for three days at most, while home goes on saying it; once home has stopped, the next one is told of at once. One with no day of its own that is let be ends by itself too: the mail check lists two weeks of the inbox (C3221), so an older one is said no more. Put aside each time, it is back four times at most.",
+  "options": [
+    "aside for three days at most (chosen)",
+    "aside until home stops saying it; rejected: home's one yes doesn't tell one email from another, so a second request behind the first could stay untold for two weeks",
+    "aside until the next mail check; rejected: an email already dealt with would be back three times a day",
+    "no way to put it aside; rejected: an email answered elsewhere would stay on Today until it is archived"
+  ],
+  "gray": "The card must leave once it's dealt with, and the phone isn't told which email it is.",
+  "undo": "Change `ASIDE_DAYS`, or drop the button.",
+  "refs": [
+    "#4548",
+    "#4714"
+  ]
+}

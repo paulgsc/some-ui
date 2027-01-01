@@ -355,6 +355,9 @@ const StoredSchema = z.object({
       refusedBy: z.string().nullable().default(null),
       // A record kept before the phone noted when home last answered has none.
       lookedAt: z.iso.datetime().nullable().default(null),
+      // A copy of home's word, as the runs are: one it can't read is no yes.
+      asksLeftAt: z.iso.datetime().nullable().default(null).catch(null),
+      asksLeftAside: z.iso.datetime().nullable().default(null).catch(null),
       // A record kept before the phone read the runs' records has none. Each
       // is a copy of home's, so one this build can't read is left out rather
       // than setting the whole record aside.
@@ -412,6 +415,8 @@ const StoredSchema = z.object({
       refusedFiles: [],
       refusedBy: null,
       lookedAt: null,
+      asksLeftAt: null,
+      asksLeftAside: null,
       runs: null,
       notice: NO_NOTICE,
       briefsAfter: null,

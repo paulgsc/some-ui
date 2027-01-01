@@ -22,12 +22,13 @@ import {
 import { useShelf } from "@some-ui/react-hooks"
 import { Badge, Button, CardLink, Notice, Textarea } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
-import { Check } from "lucide-react"
+import { Check, Mail } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock, useOpenedDay } from "@/lib/clock"
 import { usePlace } from "@/lib/engagement-places"
 import { phoneJobs } from "@/lib/jobs"
+import { ASIDE_DAYS, isAskLeft } from "@/lib/jobs/ask-left"
 import { frontOf, severalIn } from "@/lib/jobs/companies"
 import { CONCERN_WORDS } from "@/lib/jobs/concern-words"
 import type { Level } from "@/lib/jobs/concerns"
@@ -620,8 +621,9 @@ const Today = ({
   onToday: () => void
 }): JSX.Element => {
   const { state: record } = useJourneyContext()
+  const clock = useMinuteClock()
   // Pacific, as each ask's day is.
-  const today = pacificDay(useMinuteClock())
+  const today = pacificDay(clock)
   const day = useOpenedDay()
   const state = withoutSlippedPlans(record, day)
   // By the day it was opened: none leaves for its day gone by while I look.
@@ -649,6 +651,9 @@ const Today = ({
   const hasAll = recordRead && recordLacks === 0
   const [hasLacked, setHasLacked] = useState(!hasAll)
   if (!hasAll && !hasLacked) setHasLacked(true)
+  // Held while I look, as the list is: what home says since waits for the next visit.
+  const [isLeft, setIsLeft] = useState(() => isAskLeft(state, clock))
+  const [isPutAside, setIsPutAside] = useState(false)
   const [onward, setOnward] = useState(false)
   const [front, setFront] = useState(() => frontOf(state, asks))
   // Come back to on another day, it is a new visit: listed again, with what I
@@ -660,16 +665,23 @@ const Today = ({
     if (now.listed.length === 0) setOnward(true)
     setListing(opened(news))
     setFront(frontOf(state, asks))
+    setIsLeft(isAskLeft(state, clock))
   }
   const show = (): void => {
     setListing(opened(news))
     setFront(frontOf(state, asks))
+    setIsLeft(isAskLeft(state, clock))
     setOnward(false)
     onToday()
   }
   const notices = (
     <>
       <Problem />
+      {isPutAside && (
+        <Notice passing onDismiss={() => setIsPutAside(false)}>
+          {CONCERN_WORDS.leftGone(ASIDE_DAYS)}
+        </Notice>
+      )}
       {fresh > 0 && (
         <Notice
           onDismiss={() => setListing(letGo(now, news))}
@@ -732,6 +744,16 @@ const Today = ({
           lead={several}
         />
       )}
+      {isLeft && (
+        <AskLeft
+          onAside={() => {
+            // One that wasn't kept says so itself (`Problem`), and stays.
+            if (!phoneJobs().putAskLeftAside()) return
+            setIsLeft(false)
+            setIsPutAside(true)
+          }}
+        />
+      )}
       {lacking}
       {!first && several}
       <YourWork asks={work} today={today} />
@@ -765,6 +787,26 @@ const Today = ({
     </div>
   )
 }
+
+/** That an email asking something of me is in my inbox alone (C3221), put aside in one tap. */
+const AskLeft = ({ onAside }: { onAside: () => void }): JSX.Element => (
+  <section className="bg-card flex items-start gap-3 rounded-2xl border p-4">
+    <Mail aria-hidden className="text-primary mt-0.5 size-5 shrink-0" />
+    <div className="flex flex-col gap-1">
+      <h2 className="text-sm font-semibold">{CONCERN_WORDS.left}</h2>
+      <p className="text-muted-foreground text-sm">{CONCERN_WORDS.leftWhy}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="mt-2 self-start"
+        onClick={onAside}
+      >
+        {CONCERN_WORDS.leftAside}
+      </Button>
+    </div>
+  </section>
+)
 
 /** Today's picks: the morning's card, the one to go on with, and the rest. */
 const TodayPicks = (): JSX.Element => {

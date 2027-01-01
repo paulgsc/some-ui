@@ -404,6 +404,13 @@ type JobsHome = {
    * until a home that keeps them has answered.
    */
   runs: ReadonlyArray<JobsRun> | null
+  /**
+   * When home last said that an email asking something of me couldn't be kept
+   * and is still in my inbox (`./ask-left`), or null once it says no such thing.
+   */
+  asksLeftAt: string | null
+  /** When I put that aside here (`./ask-left`); null once home says it no more. */
+  asksLeftAside: string | null
   /** What home tells this phone of, per kind of notice (`./notice`). */
   notice: NoticeState
   /**
@@ -506,6 +513,8 @@ export const EMPTY: JobsState = {
     refusedBy: null,
     lookedAt: null,
     runs: null,
+    asksLeftAt: null,
+    asksLeftAside: null,
     notice: NO_NOTICE,
     briefsAfter: null,
     briefsUnread: [],
@@ -569,6 +578,7 @@ export type JobsAction =
       type: "fetched"
       digests: ReadonlyArray<Digest>
       runs?: ReadonlyArray<JobsRun>
+      asksLeft?: boolean
       at: string
       drafted?: ReadonlyArray<string>
     }
@@ -643,6 +653,8 @@ export type JobsAction =
        */
       lacks: number
     }
+  /** I put aside that an email is still in my inbox (`./ask-left`). */
+  | { type: "ask-left-aside"; at: string }
   /** Home said which version it runs: what another refused goes again (RFA1). */
   | { type: "home-is"; version: string }
   /** Home refused the file of this kind that said this (`./home`). */
@@ -1008,6 +1020,9 @@ export function step(state: JobsState, action: JobsAction): JobsState {
       const home = {
         ...state.home,
         lookedAt: action.at,
+        asksLeftAt: action.asksLeft === true ? action.at : null,
+        asksLeftAside:
+          action.asksLeft === true ? state.home.asksLeftAside : null,
         // Home answers its newest, so they replace what the phone held.
         ...(action.runs === undefined ? {} : { runs: newestRuns(action.runs) }),
       }
@@ -1125,6 +1140,10 @@ export function step(state: JobsState, action: JobsAction): JobsState {
           refused: [...before, ...refused],
         },
       }
+    }
+    case "ask-left-aside": {
+      if (state.home.asksLeftAt === null) return state
+      return { ...state, home: { ...state.home, asksLeftAside: action.at } }
     }
     case "home-is": {
       if (state.home.refusedBy === action.version) return state

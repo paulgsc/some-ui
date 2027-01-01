@@ -126,13 +126,15 @@ function keeping(
     },
     fetched: (
       digests: ReadonlyArray<Digest>,
-      runs?: ReadonlyArray<JobsRun>
+      runs?: ReadonlyArray<JobsRun>,
+      asksLeft = false
     ): void => {
       fetches.push(digests)
       k.current = step(k.current, {
         type: "fetched",
         digests,
         ...(runs === undefined ? {} : { runs }),
+        asksLeft,
         at: OPENED_AT,
       })
     },
@@ -434,6 +436,8 @@ describe("exchangeJobs", () => {
       refusedBy: null,
       lookedAt: null,
       runs: null,
+      asksLeftAt: null,
+      asksLeftAside: null,
       notice: NO_NOTICE,
       briefsAfter: null,
       briefsUnread: [],
@@ -1588,6 +1592,38 @@ describe("bringJobs, the runs' records home holds", () => {
     expect(await bringJobs(k, h.send)).toEqual({ kind: "synced" })
     expect(k.fetches.map((f) => f.map((d) => d.day))).toEqual([["2026-10-19"]])
     expect(k.current.home.runs).toBeNull()
+  })
+
+  it("takes home's yes that an ask is left in my inbox, and nothing else as one (C3221)", async () => {
+    const answers: ReadonlyArray<[object, string | null]> = [
+      [{ asksLeft: true }, OPENED_AT],
+      [{ asksLeft: false }, null],
+      [{}, null],
+      // An odd one is no yes, and keeps no run back.
+      [{ asksLeft: "yes" }, null],
+      [{ asksLeft: null }, null],
+      [{ asksLeft: 2 }, null],
+    ]
+    for (const [says, at] of answers) {
+      const k = keeping(withLog)
+      k.fetched([], [], true)
+      const h = home((call) =>
+        call.path === "/jobs/runs"
+          ? { status: 200, body: { runs: [held(DONE)], ...says } }
+          : holding()(call)
+      )
+      expect(await bringJobs(k, h.send)).toEqual({ kind: "synced" })
+      expect(k.current.home.asksLeftAt, JSON.stringify(says)).toBe(at)
+      expect(k.current.home.runs).toEqual([DONE])
+    }
+    // A home from before the runs were kept says no such thing.
+    const k = keeping(withLog)
+    k.fetched([], [], true)
+    const old = home((call) =>
+      call.path === "/jobs/runs" ? { status: 404, body: {} } : holding()(call)
+    )
+    expect(await bringJobs(k, old.send)).toEqual({ kind: "synced" })
+    expect(k.current.home.asksLeftAt).toBeNull()
   })
 
   it("fetches nothing on a 401, or an answer it can't read", async () => {
