@@ -65,6 +65,7 @@
     "queue": "node scripts/queue.mjs",
     "read": "node scripts/read.mjs",
     "replies": "node scripts/replies.mjs",
+    "spoken": "node scripts/spoken.mjs",
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
     "suggested": "node scripts/suggested.mjs",

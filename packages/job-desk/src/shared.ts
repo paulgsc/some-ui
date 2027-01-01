@@ -73,7 +73,7 @@ export const VoiceFileSchema = z
  * The phone's own id for a voice note, by home's rule for one (paulgsc/server
  * `voice_repo::is_name`; the mailbox's `NOTE_ID` holds the same).
  */
-const NoteIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/)
+export const NoteIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/)
 
 /**
  * Each voice note a file names, by its file name, to the phone's id for it:

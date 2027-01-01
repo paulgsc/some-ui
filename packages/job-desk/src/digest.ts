@@ -8,6 +8,7 @@ import {
   FingerprintSchema,
   HttpsUrlSchema,
   IdSchema,
+  NoteIdSchema,
   parseWith,
   text,
   TrackedSchema,
@@ -310,6 +311,23 @@ const DigestFields = z.object({
    * each shown on its request's card. Absent when there is none.
    */
   replies: z.array(ReplySchema).optional(),
+  /**
+   * The notes I said with Speak in Jobs (ROUTINE.md §2, "What I said with
+   * Speak"), by their ids. Absent when the run didn't read them, so the next
+   * looks further back for what stands.
+   */
+  spoken: z
+    .object({
+      /** Those this run took in, each with what it did with it, in its own words. */
+      took: z.array(z.object({ note: NoteIdSchema, ref: text, did: text })),
+      /**
+       * What I asked to go on from now on, in the run's words: each digest
+       * carries the list on, so a later run holds to it once the note has left
+       * the mailbox.
+       */
+      standing: z.array(z.object({ note: NoteIdSchema, says: text })),
+    })
+    .optional(),
   /** The Drive files this run read: decisions and scouts, by name. */
   read: z.array(text),
   /** The voice notes this run is done with, by file name (ROUTINE.md §2, "Home's transcripts"). */
