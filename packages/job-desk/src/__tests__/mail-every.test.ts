@@ -55,6 +55,70 @@ describe("MAIL-EVERY.md", () => {
       expect([name, existsSync(new URL(name, PACKAGE))]).toEqual([name, true])
   })
 
+  /**
+   * MR1 (promise, Change-Kind: defect, #4727):
+   * - Claim: the text has a check read and keep the mail, put its lists and
+   *   settle the steps past their day before it changes any message, and change
+   *   them one at a time. So a change nobody allows, which hangs the run,
+   *   costs the changes left and the end record. What code picked is picked
+   *   again by the next check, and home shows the one that hung as died.
+   * - Family: which change hangs (the label made, a move, a trash; the first
+   *   or a later one), and what was still to do.
+   * - Tolerance: a session that doesn't follow the text. A known confirmation
+   *   left behind stays in the inbox, since only the check that read it may
+   *   pick it. Home says "died" only after two hours, and tells the owner only
+   *   once no check has finished for two days (MI10).
+   * - Proof: this test holds the order of the text's own sentences; whether one
+   *   added to it changes mail elsewhere, or does other work after the
+   *   moves, is a review's to see.
+   */
+  it("MR1: changes mail last, one message at a time", () => {
+    const at = (words: string): number => {
+      const i = plain.indexOf(words)
+      if (i < 0) throw new Error(words)
+      return i
+    }
+    const plain = text.replace(/\s+/g, " ")
+    const order = [
+      "## 3. Read each one",
+      "## 6. Say it is settled",
+      "## 7. The exact request",
+      "## 8. The steps left past their day, then out of the inbox",
+      "So everything else comes first, and the moves come last",
+      "Put the last of today's lists first",
+      "--filter @some-ui/job-desk finish",
+      "**The steps in `due`** are settled now",
+      "waits for the next run, which prints it",
+      "**What leaves the inbox**",
+      "Choose the promotions now, and trash none before the moves",
+      "Write down every id that may leave before the first one goes",
+      "from there on nothing is read, kept or put but labels",
+      "**Find the label first.**",
+      "make it, hidden in both lists",
+      "Take them one at a time, never two calls at once",
+      "- else move that one message, never its thread, in one call",
+      "A new message in the thread of one moved",
+      "## 9. Say what the run did",
+    ].map(at)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // No step before then tells to change mail.
+    expect(
+      plain.slice(
+        at("## 1. Say the run began"),
+        at("**Find the label first.**")
+      )
+    ).not.toMatch(
+      /update_message_labels|\b(Trash|Move|Make) |trash (it|that|one|each)\b/
+    )
+    // Nor does any after it write a file before the end record.
+    expect(
+      plain.slice(
+        at("Take them one at a time"),
+        at("## 9. Say what the run did")
+      )
+    ).not.toMatch(/\b(Write|Put|put it|Copy|Settle)\b/)
+  })
+
   it("is on, from a day, and MAIL.md sends the pass here", () => {
     const day = /^\*\*Start day: (.+)\.\*\*$/m.exec(text)?.[1] ?? ""
     expect(new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10)).toBe(day)
