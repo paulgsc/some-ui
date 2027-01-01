@@ -88,6 +88,10 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   beside them (`src/mail-run.ts`): counts alone, with no count of rejections
   (C1896). `MAIL-EVERY.md` has the pass write both. The connector never returns Spam, so
   neither covers it.
+- Which emails and applications are one company's, and one application's, is
+  worked out by code (`graphOf`, `src/graph.ts`, C3177, #4720), with why. It is
+  a view, for what is shown together and never for what is trashed. How often
+  it is wrong is counted in its test, over made-up inboxes.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.

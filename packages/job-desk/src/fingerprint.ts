@@ -4,16 +4,16 @@
  * what it says about itself, normalized: company, title and location.
  */
 
-function part(value: string): string {
-  return (
-    value
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim() || "-"
-  )
-}
+/** `value`'s words, one space between: lower case, with no accent or punctuation. */
+export const folded = (value: string): string =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+
+const part = (value: string): string => folded(value) || "-"
 
 export type FingerprintInput = {
   company: string

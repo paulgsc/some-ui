@@ -1,0 +1,186 @@
+inbox	id	kind	day	company	role	place	domain	keys	employer	application
+plainThree	y001	application	0	Quillbrook	Data Analyst		quillbrook.example		quillbrook	quillbrook-analyst
+plainThree	y002	application	1	Vessimer Foods	Operations Coordinator		greenhost.example		vessimer	vessimer-ops
+plainThree	y003	message	6	Quillbrook			quillbrook.example	thread quil-11	quillbrook	quillbrook-analyst
+plainThree	y004	application	7	Dunhollow Optics	Technical Writer		dunhollow.example		dunhollow	dunhollow-writer
+plainThree	y005	message	9	Vessimer Foods			greenhost.example		vessimer	vessimer-ops
+plainThree	y006	message	13	Quillbrook			quillbrook.example	thread quil-11; meeting quil-ev1	quillbrook	quillbrook-analyst
+plainThree	y007	message	15	Dunhollow Optics	Technical Writer		dunhollow.example		dunhollow	dunhollow-writer
+plainShort	y008	application	0	Marrowgate Press	Production Editor		marrowgate.example		marrowgate	marrowgate-editor
+plainShort	y009	message	8	Marrowgate Press			marrowgate.example		marrowgate	marrowgate-editor
+plainShort	y010	message	21	Marrowgate Press	Production Editor		marrowgate.example		marrowgate	marrowgate-editor
+plainTypedByHand	y011	application	0	Pelthorne	Warehouse Supervisor				pelthorne	pelthorne-super
+plainTypedByHand	y012	application	0	Oskindle Studio	Motion Designer				oskindle	oskindle-motion
+plainTypedByHand	y013	application	2	Thrumley Council	Planning Assistant	Thrumley			thrumley	thrumley-planning
+plainTypedByHand	y014	message	5	Oskindle Studio			oskindle.example	link osk-30min	oskindle	oskindle-motion
+plainTypedByHand	y015	message	11	Thrumley Council	Planning Assistant		thrumley.example		thrumley	thrumley-planning
+plainTypedByHand	y016	message	12	Pelthorne			pelthorne.example		pelthorne	pelthorne-super
+plainHiringSystem	y017	application	0	Yarrowmint	Support Engineer		greenhost.example		yarrowmint	yarrowmint-support
+plainHiringSystem	y018	application	0	Calderisk	Support Engineer		greenhost.example		calderisk	calderisk-support
+plainHiringSystem	y019	application	1	Wexcomb Robotics	Customer Engineer		leverly.example		wexcomb	wexcomb-ce
+plainHiringSystem	y020	message	4	Calderisk			greenhost.example		calderisk	calderisk-support
+plainHiringSystem	y021	message	4	Yarrowmint			greenhost.example		yarrowmint	yarrowmint-support
+plainHiringSystem	y022	message	9	Wexcomb Robotics			leverly.example		wexcomb	wexcomb-ce
+plainHiringSystem	y023	message	10	Nimbrel	Solutions Engineer		leverly.example		nimbrel	nimbrel-se
+plainWithRecruiterReply	y024	application	0	Fenwhistle Bakery	Shop Manager		indeed.example		fenwhistle	fenwhistle-manager
+plainWithRecruiterReply	y025	application	3	Grunmoor Outdoor	Assistant Buyer		grunmoor.example		grunmoor	grunmoor-buyer
+plainWithRecruiterReply	y026	message	4	Fenwhistle Bakery			gmail.example	thread fen-a	fenwhistle	fenwhistle-manager
+plainWithRecruiterReply	y027	message	5	Fenwhistle Bakery			gmail.example	thread fen-a	fenwhistle	fenwhistle-manager
+plainWithRecruiterReply	y028	message	17	Grunmoor Outdoor			grunmoor.example		grunmoor	grunmoor-buyer
+plainRecordAndReceipt	y029	application	0	Larkhollow Health	Clinical Data Manager				larkhollow	larkhollow-cdm
+plainRecordAndReceipt	y030	application	0	Larkhollow Health	Clinical Data Manager		larkhollow.example	posting LH-2207	larkhollow	larkhollow-cdm
+plainRecordAndReceipt	y031	application	5	Zephandry	Payroll Officer				zephandry	zephandry-payroll
+plainRecordAndReceipt	y032	application	6	Zephandry Ltd	Payroll Officer		greenhost.example		zephandry	zephandry-payroll
+plainRecordAndReceipt	y033	message	14	Larkhollow Health			larkhollow.example		larkhollow	larkhollow-cdm
+plainRecordAndReceipt	y034	message	16	Zephandry			greenhost.example		zephandry	zephandry-payroll
+plainBusyWeek	y035	application	0	Ombrelane	Copywriter		ombrelane.example		ombrelane	ombrelane-copy
+plainBusyWeek	y036	application	0	Tidewhin Ferries	Marketing Executive		tidewhin.example		tidewhin	tidewhin-mktg
+plainBusyWeek	y037	application	1	Cobblerigg	Content Strategist		leverly.example		cobblerigg	cobblerigg-content
+plainBusyWeek	y038	application	2	Hushfield Audio	Brand Writer		linkedin.example		hushfield	hushfield-brand
+plainBusyWeek	y039	message	7	Tidewhin Ferries			tidewhin.example	meeting tide-m1	tidewhin	tidewhin-mktg
+plainBusyWeek	y040	message	7	Hushfield Audio	Brand Writer		hushfield.example		hushfield	hushfield-brand
+plainBusyWeek	y041	message	8	Ombrelane			ombrelane.example		ombrelane	ombrelane-copy
+plainBusyWeek	y042	message	8	Cobblerigg			leverly.example		cobblerigg	cobblerigg-content
+plainBusyWeek	y043	message	10	Tidewhin Ferries			tidewhin.example	meeting tide-m1	tidewhin	tidewhin-mktg
+spellings	y044	application	0	The Hallam-Reyk & Voss Company	Actuarial Analyst				hallamreykvoss	hrv-actuary
+spellings	y045	message	3	Hallam Reyk and Voss			hrvco.example		hallamreykvoss	hrv-actuary
+spellings	y046	message	8	HRV			hrvco.example	thread hrv-t1	hallamreykvoss	hrv-actuary
+spellings	y047	application	2	Søndervik Marine	Naval Architect		sondervik.example		sondervik	sondervik-naval
+spellings	y048	message	9	SONDERVIK MARINE GMBH			sondervik.example		sondervik	sondervik-naval
+spellings	y049	application	4	Plumb Line AI	ML Engineer		leverly.example		plumbline	plumbline-ml
+spellings	y050	message	10	PlumbLine.ai			plumbline.example		plumbline	plumbline-ml
+spellings	y051	message	12	Hallam-Reyk & Voss Co.	Actuarial Analyst		greenhost.example		hallamreykvoss	hrv-actuary
+beginAlike	y052	application	0	Norrick	Product Manager		norrick.example		norrick	norrick-pm
+beginAlike	y053	application	0	Norrick Vale Hospital	Service Manager		nvhospital.example		norrickvale	norrickvale-service
+beginAlike	y054	application	1	Norricksen Partners	Associate		greenhost.example		norricksen	norricksen-associate
+beginAlike	y055	application	2	Norrick & Daughters Joinery	Office Manager		indeed.example		norrickdaughters	norrickdaughters-office
+beginAlike	y056	message	6	Norrick Vale			nvhospital.example		norrickvale	norrickvale-service
+beginAlike	y057	message	6	Norrick			norrick.example		norrick	norrick-pm
+beginAlike	y058	message	7	Norrick & Daughters			gmail.example		norrickdaughters	norrickdaughters-office
+beginAlike	y059	message	9	Norricksen			greenhost.example		norricksen	norricksen-associate
+beginAlike	y060	message	11	Norrick Inc.	Product Manager		greenhost.example		norrick	norrick-pm
+threeRolesOneEmployer	y061	application	0	Skerrivane	Backend Engineer		skerrivane.example	posting SKV-101	skerrivane	skerrivane-backend
+threeRolesOneEmployer	y062	application	0	Skerrivane	Platform Engineer		skerrivane.example	posting SKV-117	skerrivane	skerrivane-platform
+threeRolesOneEmployer	y063	application	4	Skerrivane	Engineering Manager				skerrivane	skerrivane-em
+threeRolesOneEmployer	y064	message	7	Skerrivane			skerrivane.example	posting SKV-117; thread skv-t4	skerrivane	skerrivane-platform
+threeRolesOneEmployer	y065	message	8	Skerrivane	Engineering Manager		skerrivane.example		skerrivane	skerrivane-em
+threeRolesOneEmployer	y066	message	9	Skerrivane			skerrivane.example		skerrivane	
+threeRolesOneEmployer	y067	message	10	Skerrivane			skerrivane.example	thread skv-t4; meeting skv-cal2	skerrivane	skerrivane-platform
+threeRolesOneEmployer	y068	message	12	Skerrivane	Senior Backend Engineer		skerrivane.example		skerrivane	skerrivane-backend
+threeRolesOneEmployer	y069	message	14	Skerrivane			schedulo.example	meeting skv-cal2	skerrivane	skerrivane-platform
+boardsForMany	y070	application	0	Brackenfisk	Logistics Planner		indeed.example		brackenfisk	brackenfisk-planner
+boardsForMany	y071	application	0	Holtspur Tools	Logistics Planner		indeed.example		holtspur	holtspur-planner
+boardsForMany	y072	application	1	Confidential	Supply Chain Analyst		indeed.example	posting jb-88120	confidential-supplychain	confidential-sca
+boardsForMany	y073	application	1	Wrenlatch	Inventory Analyst		linkedin.example		wrenlatch	wrenlatch-inventory
+boardsForMany	y074	message	3	Holtspur Tools			indeed.example		holtspur	holtspur-planner
+boardsForMany	y075	message	5	Jobpigeon	Marketplace Analyst		jobpigeon.example		jobpigeon	jobpigeon-marketplace
+boardsForMany	y076	message	6	Confidential			indeed.example	posting jb-88120	confidential-supplychain	confidential-sca
+boardsForMany	y077	message	8	Brackenfisk			jobpigeon.example		brackenfisk	brackenfisk-planner
+boardsForMany	y078	message	9	Wrenlatch			linkedin.example		wrenlatch	wrenlatch-inventory
+boardsForMany	y079	message	11	Holtspur			holtspur-tools.example		holtspur	holtspur-planner
+agencyManyClients	y080	message	0	Tallowmere Talent	Finance Business Partner		tallowmere.example	thread tal-1	ivorcrest	ivorcrest-fbp
+agencyManyClients	y081	application	1	Ivorcrest Energy (via Tallowmere Talent)	Finance Business Partner				ivorcrest	ivorcrest-fbp
+agencyManyClients	y082	message	3	Tallowmere Talent	Financial Controller		tallowmere.example	thread tal-2	gadwick	gadwick-controller
+agencyManyClients	y083	application	3	Gadwick Homes	Financial Controller		tallowmere.example	thread tal-2	gadwick	gadwick-controller
+agencyManyClients	y084	message	5	Tallowmere			tallowmere.example	thread tal-1; meeting ivor-m1	ivorcrest	ivorcrest-fbp
+agencyManyClients	y085	application	6	Tallowmere Talent	Associate Recruitment Consultant		tallowmere.example	posting TT-INT-4	tallowmere	tallowmere-consultant
+agencyManyClients	y086	message	9	Tallowmere Talent			tallowmere.example	posting TT-INT-4	tallowmere	tallowmere-consultant
+agencyManyClients	y087	message	10	Ivorcrest Energy			ivorcrest.example		ivorcrest	ivorcrest-fbp
+agencyManyClients	y088	message	12	Tallowmere Talent	Interim Treasury Analyst		tallowmere.example		tallowmere	tallowmere-treasury
+agencyManyClients	y089	message	13	Gadwick			tallowmere.example		gadwick	gadwick-controller
+agencyOneClient	y090	application	0	Embervault Bank	Fraud Investigator		embervault.example		embervault	embervault-fraud
+agencyOneClient	y091	message	2	Embervault Resourcing by Hirepost			hirepost.example	link hp-emb-9	embervault	embervault-fraud
+agencyOneClient	y092	message	6	Hirepost on behalf of Embervault Bank	Fraud Investigator		hirepost.example		embervault	embervault-fraud
+agencyOneClient	y093	message	11	Embervault			embervault.example	meeting emb-panel	embervault	embervault-fraud
+agencyOneClient	y094	message	12	Hirepost for Embervault			hirepost.example	meeting emb-panel	embervault	embervault-fraud
+movedAndCancelled	y095	application	0	Jorvane Labs	QA Lead		jorvane.example		jorvane	jorvane-qa
+movedAndCancelled	y096	application	1	Tessaly Grid	Test Manager		tessalygrid.example		tessaly	tessaly-test
+movedAndCancelled	y097	message	6	Jorvane Labs			schedulo.example	link jor-intro; meeting jor-ev1	jorvane	jorvane-qa
+movedAndCancelled	y098	message	7	Tessaly Grid			schedulo.example	link tes-45; meeting tes-ev1	tessaly	tessaly-test
+movedAndCancelled	y099	message	8	Jorvane Labs			schedulo.example	meeting jor-ev1	jorvane	jorvane-qa
+movedAndCancelled	y100	message	9	Jorvane Labs			schedulo.example	link jor-intro; meeting jor-ev2	jorvane	jorvane-qa
+movedAndCancelled	y101	message	10	Tessaly Grid			gmail.example	meeting tes-ev1	tessaly	tessaly-test
+movedAndCancelled	y102	message	15	Jorvane			jorvane.example	thread jor-t1	jorvane	jorvane-qa
+threadsSplitAndLumped	y103	application	0	Corvidane	UX Researcher		corvidane.example	thread cor-main	corvidane	corvidane-ux
+threadsSplitAndLumped	y104	application	2	Corvidane	Service Designer		corvidane.example	thread cor-main	corvidane	corvidane-service
+threadsSplitAndLumped	y105	message	5	Corvidane	UX Researcher		corvidane.example	thread cor-main	corvidane	corvidane-ux
+threadsSplitAndLumped	y106	message	6	Corvidane	Service Designer		corvidane.example	thread cor-main	corvidane	corvidane-service
+threadsSplitAndLumped	y107	message	7	Corvidane			corvidane.example	thread cor-main	corvidane	
+threadsSplitAndLumped	y108	application	3	Bellwether Moss	Design Researcher		bellwethermoss.example	thread bel-1	bellwethermoss	bellwethermoss-research
+threadsSplitAndLumped	y109	message	8	Bellwether Moss			bellwethermoss.example	thread bel-2	bellwethermoss	bellwethermoss-research
+threadsSplitAndLumped	y110	message	9	Bellwether Moss			gmail.example	thread bel-3	bellwethermoss	bellwethermoss-research
+threadsSplitAndLumped	y111	message	13	Corvidane	Service Designer		corvidane.example	thread cor-new	corvidane	corvidane-service
+hiringSystemLumpedThread	y112	application	0	Mistlebank	Data Engineer		leverly.example	thread lev-thanks	mistlebank	mistlebank-de
+hiringSystemLumpedThread	y113	application	0	Rookhampton Data	Data Engineer		leverly.example	thread lev-thanks	rookhampton	rookhampton-de
+hiringSystemLumpedThread	y114	message	4	Rookhampton Data			leverly.example	thread lev-thanks	rookhampton	rookhampton-de
+hiringSystemLumpedThread	y115	message	5	Mistlebank			leverly.example	thread lev-thanks	mistlebank	mistlebank-de
+hiringSystemLumpedThread	y116	message	9	Rookhampton			rookhampton.example		rookhampton	rookhampton-de
+outOfOrder	y117	message	9	Stavelgate			stavelgate.example	meeting stv-1	stavelgate	stavelgate-legal
+outOfOrder	y118	message	2	Stavelgate			stavelgate.example		stavelgate	stavelgate-legal
+outOfOrder	y119	application	0	Stavelgate	Legal Counsel		stavelgate.example		stavelgate	stavelgate-legal
+outOfOrder	y120	message	12	Oxmarl	Contracts Manager		greenhost.example		oxmarl	oxmarl-contracts
+outOfOrder	y121	message	4	Oxmarl			greenhost.example		oxmarl	oxmarl-contracts
+outOfOrder	y122	application	15	Oxmarl Group	Contracts Manager				oxmarl	oxmarl-contracts
+outOfOrder	y123	message	8	Stavelgate			stavelgate.example	meeting stv-1	stavelgate	stavelgate-legal
+neverConfirmed	y124	message	0	Hexabrine	Sales Engineer		linkedin.example		hexabrine	hexabrine-sales
+neverConfirmed	y125	message	5	Hexabrine			hexabrine.example		hexabrine	hexabrine-sales
+neverConfirmed	y126	message	3	Pondersby School	Science Technician		pondersby.example		pondersby	pondersby-tech
+neverConfirmed	y127	message	10	Pondersby School	Exams Officer		pondersby.example		pondersby	pondersby-exams
+neverConfirmed	y128	message	14	Pondersby School			pondersby.example		pondersby	
+neverConfirmed	y129	message	16	Quenlow	Account Manager		greenhost.example		quenlow	quenlow-am
+neverConfirmed	y130	message	19	Quenlow			greenhost.example		quenlow	quenlow-am
+longBacklog	y131	application	0	Umberlyn Museums	Collections Registrar		umberlyn.example		umberlyn	umberlyn-registrar
+longBacklog	y132	application	12	Archivale Trust	Archivist				archivale	archivale-archivist
+longBacklog	y133	application	30	Fossgrave Library	Cataloguer		indeed.example		fossgrave	fossgrave-cataloguer
+longBacklog	y134	application	61	Dovetrace	Records Manager		greenhost.example		dovetrace	dovetrace-records
+longBacklog	y135	application	95	Kettlemarsh University	Research Archivist		kettlemarsh.example		kettlemarsh	kettlemarsh-archivist
+longBacklog	y136	message	101	Kettlemarsh University			kettlemarsh.example		kettlemarsh	kettlemarsh-archivist
+longBacklog	y137	message	148	The Archivale Trust			archivale.example		archivale	archivale-archivist
+longBacklog	y138	message	176	Umberlyn Museums			umberlyn.example		umberlyn	umberlyn-registrar
+longBacklog	y139	message	183	Dovetrace	Records Manager		greenhost.example		dovetrace	dovetrace-records
+longBacklog	y140	message	190	Fossgrave Public Library			fossgrave.example		fossgrave	fossgrave-cataloguer
+applyingAgain	y141	application	0	Glintmoor	Network Engineer		glintmoor.example	posting GM-310	glintmoor	glintmoor-net-1
+applyingAgain	y142	message	7	Glintmoor			glintmoor.example	thread gli-old	glintmoor	glintmoor-net-1
+applyingAgain	y143	application	210	Glintmoor	Network Engineer		glintmoor.example	posting GM-588	glintmoor	glintmoor-net-2
+applyingAgain	y144	application	211	Glintmoor	Network Engineer				glintmoor	glintmoor-net-2
+applyingAgain	y145	message	218	Glintmoor			glintmoor.example	posting GM-588	glintmoor	glintmoor-net-2
+applyingAgain	y146	message	225	Glintmoor	Network Engineer		glintmoor.example		glintmoor	glintmoor-net-2
+applyingAgain	y147	application	20	Varnholt Telecom	Field Engineer		leverly.example		varnholt	varnholt-field-1
+applyingAgain	y148	application	240	Varnholt Telecom	Field Engineer		leverly.example		varnholt	varnholt-field-2
+applyingAgain	y149	message	249	Varnholt Telecom			leverly.example		varnholt	varnholt-field-2
+twoPlaces	y150	application	0	Saltmarrow Dental	Practice Manager	Elverton	saltmarrow.example	posting SD-EL	saltmarrow	saltmarrow-elverton
+twoPlaces	y151	application	0	Saltmarrow Dental	Practice Manager	Crowmouth	saltmarrow.example	posting SD-CR	saltmarrow	saltmarrow-crowmouth
+twoPlaces	y152	message	5	Saltmarrow Dental	Practice Manager	Crowmouth	saltmarrow.example		saltmarrow	saltmarrow-crowmouth
+twoPlaces	y153	message	6	Saltmarrow Dental			saltmarrow.example	posting SD-EL; thread sal-e	saltmarrow	saltmarrow-elverton
+twoPlaces	y154	message	8	Saltmarrow Dental	Practice Manager		saltmarrow.example		saltmarrow	
+twoPlaces	y155	message	11	Saltmarrow Dental			saltmarrow.example	thread sal-e	saltmarrow	saltmarrow-elverton
+twoPlaces	y156	application	3	Bramwick Vets	Receptionist	Elverton	indeed.example		bramwick	bramwick-reception
+twoPlaces	y157	message	9	Bramwick Vets	Receptionist	Elverton (some days Crowmouth)	bramwickvets.example		bramwick	bramwick-reception
+parentAndBrands	y158	application	0	Orrisfell Group	Internal Auditor		orrisfell.example		orrisfell	orrisfell-audit
+parentAndBrands	y159	application	1	Pipkin & Thread, part of Orrisfell Group	Store Planner		pipkin.orrisfell.example		pipkinthread	pipkin-planner
+parentAndBrands	y160	application	2	Lumenquay	Store Planner		lumenquay.orrisfell.example		lumenquay	lumenquay-planner
+parentAndBrands	y161	message	6	Orrisfell Group			careers.orrisfell.example		orrisfell	orrisfell-audit
+parentAndBrands	y162	message	7	Lumenquay			lumenquay.orrisfell.example		lumenquay	lumenquay-planner
+parentAndBrands	y163	message	8	Pipkin & Thread			pipkin.orrisfell.example		pipkinthread	pipkin-planner
+parentAndBrands	y164	message	10	Lumenquay (Orrisfell Group)	Store Planner		orrisfell.example		lumenquay	lumenquay-planner
+parentAndBrands	y165	message	12	Orrisfell			mail.orrisfell.example	meeting orr-1	orrisfell	orrisfell-audit
+driftingTitles	y166	application	0	Wickersand	Sr. Software Engineer, Payments		wickersand.example	thread wic-p	wickersand	wickersand-payments
+driftingTitles	y167	message	5	Wickersand	Senior Backend Developer (Payments)		wickersand.example		wickersand	wickersand-payments
+driftingTitles	y168	message	9	Wickersand	Staff Engineer - Money Movement		wickersand.example	thread wic-p	wickersand	wickersand-payments
+driftingTitles	y169	application	1	Hobsworth Rail	Customer Success Manager		hobsworth.example		hobsworth	hobsworth-csm
+driftingTitles	y170	application	1	Hobsworth Rail	Customer Success Manager, Enterprise		hobsworth.example		hobsworth	hobsworth-csm-ent
+driftingTitles	y171	message	6	Hobsworth Rail	CSM		hobsworth.example		hobsworth	hobsworth-csm
+driftingTitles	y172	message	7	Hobsworth Rail	Enterprise CSM		hobsworth.example		hobsworth	hobsworth-csm-ent
+driftingTitles	y173	message	11	Hobsworth Rail	Client Success Lead (Enterprise)		hobsworth.example		hobsworth	hobsworth-csm-ent
+driftingTitles	y174	application	4	Atherquill	People Partner		greenhost.example		atherquill	atherquill-people
+driftingTitles	y175	message	10	Atherquill	HR Business Partner		atherquill.example		atherquill	atherquill-people
+twoCompaniesOneName	y176	application	0	Meridew	Brewer		meridewales.example		meridew-brewery	meridew-brewer
+twoCompaniesOneName	y177	application	1	Meridew	iOS Developer		meridew-apps.example		meridew-software	meridew-ios
+twoCompaniesOneName	y178	message	5	Meridew			meridew-apps.example	thread mer-s	meridew-software	meridew-ios
+twoCompaniesOneName	y179	message	6	Meridew			meridewales.example		meridew-brewery	meridew-brewer
+twoCompaniesOneName	y180	message	8	Meridew	Brewer		talentsluice.example		meridew-brewery	meridew-brewer
+twoCompaniesOneName	y181	message	9	Meridew	iOS Developer		talentsluice.example		meridew-software	meridew-ios
+twoCompaniesOneName	y182	message	10	Meridew Ales			gmail.example		meridew-brewery	meridew-brewer
+twoCompaniesOneName	y183	message	12	Cloverhitch Search	Mobile Developer (client: Meridew)		cloverhitch.example	thread mer-s	meridew-software	meridew-ios
+twoCompaniesOneName	y184	application	3	Farthinglow	Cellar Technician		talentsluice.example		farthinglow	farthinglow-cellar
+twoCompaniesOneName	y185	message	13	Farthinglow			talentsluice.example		farthinglow	farthinglow-cellar

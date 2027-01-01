@@ -1,0 +1,77 @@
+inbox	id	kind	day	company	role	place	domain	keys	employer	application
+one company spelt five ways	m001	application	1	Pinewell, Inc.	Data Engineer				P	P1
+one company spelt five ways	m002	message	3	Pinewell			pinewell.example		P	P1
+one company spelt five ways	m003	message	5	Pinewell.ai			greenhost.example		P	P1
+one company spelt five ways	m004	message	7	PINE-WELL	Data Engineer		mail.pinewell.example		P	P1
+one company spelt five ways	m005	message	9	Pinewell Recruiting Team					P	P1
+one company spelt five ways	m006	message	11	PW Labs			pinewell.example		P	P1
+two companies that start alike	m007	application	1	Northgate Health	Analyst				NH	NH1
+two companies that start alike	m008	application	2	Northgate Robotics	Analyst				NR	NR1
+two companies that start alike	m009	message	4	Northgate Health			northgatehealth.example		NH	NH1
+two companies that start alike	m010	message	5	Northgate Robotics	Analyst		northgaterobotics.example		NR	NR1
+two companies that start alike	m011	message	6	Northgate Health	Analyst		greenhost.example		NH	NH1
+start alike, both through one hiring system, one subject	m012	application	1	Northgate Health			greenhost.example	thread t1	NH	NH1
+start alike, both through one hiring system, one subject	m013	application	1	Northgate Robotics			greenhost.example	thread t1	NR	NR1
+start alike, both through one hiring system, one subject	m014	message	4	Northgate Robotics			greenhost.example		NR	NR1
+one company, two roles	m015	application	1	Quillon	Backend Engineer				Q	Q1
+one company, two roles	m016	application	2	Quillon	Senior Backend Engineer				Q	Q2
+one company, two roles	m017	message	4	Quillon	Backend Engineer		quillon.example	thread a	Q	Q1
+one company, two roles	m018	message	5	Quillon	Sr. Backend Engineer		quillon.example	thread b	Q	Q2
+one company, two roles	m019	message	6	Quillon			quillon.example	thread a	Q	Q1
+one company, two roles	m020	message	7	Quillon			quillon.example	thread c	Q	
+a hiring system writing for many	m021	application	1	Tarn Foods	Buyer		greenhost.example	thread s	A1	A1
+a hiring system writing for many	m022	application	1	Ostrel	Buyer		greenhost.example	thread s	A2	A2
+a hiring system writing for many	m023	application	2	Lumenfold			greenhost.example	thread s	A3	A3
+a hiring system writing for many	m024	message	3	Tarn Foods			greenhost.example		A1	A1
+a hiring system writing for many	m025	message	4	Lumenfold	Designer		greenhost.example		A3	A3
+a hiring system we never heard of	m026	message	1	Tarn Foods			hirewell.example		B1	B1
+a hiring system we never heard of	m027	message	2	Ostrel			hirewell.example		B2	B2
+a hiring system we never heard of	m028	message	3	Lumenfold			hirewell.example		B3	B3
+a job board writing for many	m029	application	1	Veldt	Clerk		indeed.example		C1	C1
+a job board writing for many	m030	application	1	Marrow Lane	Clerk		indeed.example		C2	C2
+a job board writing for many	m031	message	3	Veldt			indeed.example		C1	C1
+a job board writing for many	m032	message	3	Marrow Lane			indeed.example		C2	C2
+an agency writing for two companies	m033	message	1	Ostrel	Tester		brightpath.example	link book/kim	D0	D1
+an agency writing for two companies	m034	message	2	Veldt	Clerk		brightpath.example	link book/kim	D1	D2
+a moved, then cancelled interview	m035	message	1	Harrowgate			harrowgate.example	link book/h	E	E1
+a moved, then cancelled interview	m036	message	3	Harrowgate Systems			harrowgate.example	meeting u1	E	E1
+a moved, then cancelled interview	m037	message	6	Harrowgate Systems			harrowgate.example	meeting u1; link book/h	E	E1
+a moved, then cancelled interview	m038	message	9	Harrowgate			calendarhost.example	meeting u1	E	E1
+a thread that splits	m039	application	1	Sablewood	Planner				G	G1
+a thread that splits	m040	application	1	Sablewood	Buyer				G	G2
+a thread that splits	m041	message	3	Sablewood	Planner		sablewood.example	thread g	G	G1
+a thread that splits	m042	message	5	Sablewood	Buyer		sablewood.example	thread g	G	G2
+a thread that splits	m043	message	7	Sablewood			sablewood.example	thread g	G	
+no confirmation at all	m044	message	1	Corvane			corvane.example		H	H1
+no confirmation at all	m045	message	4	Corvane.io			corvane.example		H	H1
+no confirmation at all	m046	message	8	Corvane	Operator		greenhost.example		H	H1
+a backlog of eight tasks	m047	message	1	Fennmoor			greenhost.example		I	I1
+a backlog of eight tasks	m048	message	4	Fennmoor Ltd			fennmoor.example		I	I1
+a backlog of eight tasks	m049	message	7	Fennmoor	Surveyor		fennmoor.example		I	I1
+a backlog of eight tasks	m050	message	10	Fennmoor Ltd			greenhost.example		I	I1
+a backlog of eight tasks	m051	message	13	Fennmoor			fennmoor.example		I	I1
+a backlog of eight tasks	m052	message	16	Fennmoor Ltd			fennmoor.example		I	I1
+a backlog of eight tasks	m053	message	19	Fennmoor			greenhost.example		I	I1
+a backlog of eight tasks	m054	message	22	Fennmoor Ltd			fennmoor.example		I	I1
+applied again months later	m055	application	1	Wexcombe	Editor				J	J1
+applied again months later	m056	message	9	Wexcombe	Editor		wexcombe.example		J	J1
+applied again months later	m057	application	95	Wexcombe	Editor				J	J2
+applied again months later	m058	message	99	Wexcombe	Editor		wexcombe.example		J	J2
+same role in two places	m059	application	1	Ludmere	Nurse	Leeds			K	K1
+same role in two places	m060	application	1	Ludmere	Nurse	York			K	K2
+same role in two places	m061	message	3	Ludmere	Nurse		ludmere.example		K	
+one interview, two spellings, never confirmed	m062	message	1	Osterby	Platform Engineer				R	R1
+one interview, two spellings, never confirmed	m063	message	3	Osterby.ai					R	R1
+one interview, two spellings, never confirmed	m064	message	6	Osterby.ai					R	R1
+an agency that also hires for itself	m065	message	1	Brindle People	Recruiter		brindlepeople.example		S0	S0
+an agency that also hires for itself	m066	message	2	Ostrel			brindlepeople.example		S1	S1
+an agency that also hires for itself	m067	message	3	Veldt			brindlepeople.example		S2	S2
+an agency that also hires for itself	m068	message	5	Brindle People			brindlepeople.example		S3	S3
+hard: two strangers with one name	m069	application	1	Ember	Chef				L1	L1
+hard: two strangers with one name	m070	message	3	Ember			emberbank.example		L2	L2
+hard: an agency seen with one client	m071	message	1	Brightpath			brightpath.example		M0	M0
+hard: an agency seen with one client	m072	message	3	Ostrel			brightpath.example		M1	M1
+hard: a new name and a new address	m073	application	1	Tallis Works	Fitter				N	N1
+hard: a new name and a new address	m074	message	5	TWG Group			twg.example		N	N1
+hard: one role under two titles	m075	application	1	Quenby	Software Engineer				O	O1
+hard: one role under two titles	m076	message	5	Quenby	Software Engineer, Payments		quenby.example		O	O1
