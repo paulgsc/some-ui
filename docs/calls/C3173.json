@@ -1,0 +1,23 @@
+{
+  "id": "C3173",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/set-day.ts",
+    "some-ui:apps/www/src/lib/jobs/briefs.ts",
+    "some-ui:apps/www/src/components/jobs/brief.tsx",
+    "some-ui:apps/www/src/components/jobs/brief-links.tsx"
+  ],
+  "chose": "A done given before the day a step is set for reads as \"it's in my diary\": it stays under Coming up until that day has passed, then reads as done, and the record keeps what was said. The day is the newest word of it: the email that asked (of a call or an interview on a deck from before the exact request, the one day it names), a booking, a move or a call-off in the mail, or the day the owner gave a call or an interview. While that day is to come the button says \"It's in my diary\" and keeps the step as scheduled for it, and Coming up offers no \"It's done\". A day the owner planned for a test or a form sets none unless it is theirs, so it can be done sooner. Mail that shows the step done, or a later request that takes its place, leaves no day to wait for. A call-off after an early done, and before the day, is said for a week, as any other is. Such a row leaves with its application, as one the owner scheduled does.",
+  "options": [
+    "read an early done as scheduled till the day passes, and offer the diary in place of done (chosen)",
+    "ask which of the two was meant at the tap; rejected: it adds a question to every answer, and leaves the ones already kept as they are",
+    "keep it on Today as still waiting; rejected: nothing is left to do about it but to go"
+  ],
+  "gray": "\"I've done it\" can mean the email or the interview, and nothing said which.",
+  "undo": "Have `answerOn` return the answer it is given, and show \"I've done it\" on every request.",
+  "refs": [
+    "#4548",
+    "#4718"
+  ]
+}
