@@ -182,10 +182,10 @@ describe("what a run has to read of them", () => {
     }
   )
 
-  it("lets none be filed once I said it is about what was on the screen", () => {
+  it("lets one be filed only once I marked it about the app", () => {
     const may = (about?: "this" | "app"): unknown =>
       read("reflections", { ref: "practice", about }).take[0]?.mayBeFiled
-    expect([may(), may("app"), may("this")]).toEqual([true, true, false])
+    expect([may(), may("app"), may("this")]).toEqual([false, true, false])
   })
 
   it("signs nothing it couldn't read, and says why", () => {

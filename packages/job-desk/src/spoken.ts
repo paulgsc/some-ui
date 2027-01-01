@@ -72,8 +72,8 @@ export type SpokenNote = {
   /** What I said it is about; null while I haven't. */
   readonly about: "this" | "app" | null
   /**
-   * Whether a wish in it may become a public issue: never once I said that it
-   * is about what was on the screen and not the app.
+   * Whether a wish in it may become a public issue: only once I marked it
+   * "About the app" (C3208).
    */
   readonly mayBeFiled: boolean
   /** What home heard; empty for one taken back. */
@@ -167,7 +167,7 @@ export function spokenOf(
       ref,
       at,
       about: about ?? null,
-      mayBeFiled: about !== "this" && text !== "",
+      mayBeFiled: about === "app" && text !== "",
       heard: text,
       language,
       sign,
