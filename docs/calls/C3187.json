@@ -1,0 +1,24 @@
+{
+  "id": "C3187",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/suggested.ts",
+    "some-ui:packages/job-desk/src/same-job.ts",
+    "some-ui:packages/job-desk/src/posting-page.ts",
+    "some-ui:packages/job-desk/src/posting-text.ts"
+  ],
+  "chose": "A job a board suggested by email is read from the employer's own posting on a hiring system, else from another site's copy of it. Either counts only when its company and title are the ones suggested, and a copy only when it holds the whole list of what the job asks for. A copy is said to be one. How a job is worked (\"Remote\") is left out of a title only where a bracket or a mark sets it off. Where the job is never refuses a posting. It counts as `same` only when its page says where in one of a few exact shapes and nothing more (one city, its state and this country; or remote, in this country alone). Anything else is `unsure`, with every place and limit in the page's own words, for the run to read before it recommends the job. Anything less leaves the suggestion unread, never called poor. It is called closed only when the employer's own page says it ended on or after the email's day, of a posting put up at most 60 days before that email, and nothing but ended or vanished pages was found beside it. A site is opened only when its robots.txt lets agents, Claude's by name among them, read it into a model; Indeed, LinkedIn and Glassdoor never are; the boards the run already reads are read as it reads them; and a site's first refusal ends it for the run.",
+  "options": [
+    "the employer's posting, else a whole copy of it, by exact company, title and place",
+    "the employer's posting only",
+    "also a posting whose title or place is only close",
+    "Indeed's own connector"
+  ],
+  "gray": "The owner asked for these jobs to be looked at with a browser, and the board that sends them refuses agents. How sure is sure enough that another page is the same job, and whether a copy may stand for it, is Claude's reading. Tried on the real suggestions waiting on 2026-12-31, the boards the run already reads held none of them, and the connector had none of the four it was asked for.",
+  "undo": "Remove src/suggested.ts, src/posting-page.ts, src/posting-text.ts, src/same-job.ts, src/place-names.ts and its scripts (suggested, suggested-one, in-turn, fetch-up-to) from packages/job-desk. Nothing else calls them yet.",
+  "refs": [
+    "#4721",
+    "#1902"
+  ]
+}
