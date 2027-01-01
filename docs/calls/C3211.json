@@ -1,0 +1,20 @@
+{
+  "id": "C3211",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "server:crates/job_patterns/src/lib.rs"
+  ],
+  "chose": "What a pattern needs before it counts as one: twelve fixed questions; the last 12 weeks; 8 cases of the kind and 8 of the rest; a gap of 25 points with under a 5% chance of luck over all the questions, and the same in the newest third; only cases at the same place in the day's list compared. One that holds already keeps acting at a gap of 15 points, and stops with too few cases to compare. A case counts once the week it was due in is over. Reach: analytics tools would need the owner's record sent to them, or a second copy at home, so home counts what it holds already.",
+  "options": [
+    "These limits, which claimed something in 0.45% of made-up half-years with nothing in them (chosen)",
+    "Lower limits, which find a habit sooner at a few cases a week and make more up",
+    "Let a pattern stand when there is too little left to compare it with; rejected: a third of the false ones put in on purpose were still acting after 8 weeks",
+    "A routine with a model reading months of files each week, to do the same sums"
+  ],
+  "gray": "They decide how soon the app speaks of a habit and how often it is wrong, and no earlier call sets them.",
+  "undo": "Change the limits at the top of the crate; its tests say what each costs over made-up histories.",
+  "refs": [
+    "#4725"
+  ]
+}

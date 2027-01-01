@@ -1,0 +1,19 @@
+{
+  "id": "C3210",
+  "made": "2027-01-01",
+  "by": "owner",
+  "paths": [
+    "server:crates/job_patterns/src/lib.rs"
+  ],
+  "chose": "A pattern Jobs finds in what the owner does acts at once; no \"That's right\" comes first. The owner (2027-01-01, dictated): \"I think it's better to have the ability to stop when I think it's wrong rather than me blocking until I say it's right. That way it's a true heuristic engine.\" So each card a pattern moved, and each offer it made, names the pattern, opens its cases and carries \"That's wrong\"; one tap stops it, and it stays off until asked for. It still stops by itself when newer weeks don't hold it. It changes the order or makes an offer, and never hides a job, closes a request or answers for the owner.",
+  "options": [
+    "It acts at once, and the owner can stop it (chosen)",
+    "It waits until the owner says \"That's right\""
+  ],
+  "gray": "It decides whether the app may change the order of the day's jobs before the owner has agreed to why.",
+  "undo": "Have a pattern wait for the owner's yes before it changes an order or makes an offer.",
+  "refs": [
+    "#4725",
+    "#4548"
+  ]
+}
