@@ -47,6 +47,27 @@ export const NOTES_HERE_WORDS = {
   play: "Play",
   stop: "Stop",
   letGo: "Let it go",
+  /** What it is about, as the owner says it: one of two. */
+  about: { this: "About this", app: "About the app" },
+  aboutLabel: "What it's about:",
+  /** Who its words are for, by where it was said and what was said of it. */
+  reads: (stays: boolean, about: "this" | "app" | "unknown" | null): string => {
+    if (about === "unknown")
+      return "If you said what it's about, home has that. Look again once this phone reaches home."
+    if (about === "app")
+      return "Its words can go to your routines. A clear wish may become a public issue, never in your words."
+    // "Can": home sends what it was told of, or what was said since it began.
+    if (!stays)
+      return about === null
+        ? "Its words may go to your routines. To be sure, say what it's about."
+        : "Its words can go to your routines."
+    // One said to be about the app before may have gone already.
+    return about === null
+      ? "Its words stay at home, unless it's about the app."
+      : "From now on, its words stay at home."
+  },
+  aboutFull:
+    "This phone couldn't keep what you said that note is about. Nothing else changed.",
   /** For a screen reader, which note a button is of. */
   of: (action: string, at: string, now: Date): string =>
     `${action} the note said ${saidAt(at, now)}`,

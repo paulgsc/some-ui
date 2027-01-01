@@ -6624,7 +6624,7 @@
     {
       "store": "phone:spoken-notes",
       "class": "record",
-      "growth": "bounded: SPOKEN_MAX = 40 notes said from the phone's menu (#4724), each <= 180 s: 40 x 180 x 4,000 = 28,800,000 B of audio home doesn't hold; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none (`some-ui:spoken-notes`, `some-ui.spoken-notes`).",
+      "growth": "bounded: SPOKEN_MAX = 40 notes said from the phone's menu (#4724), each <= 180 s: 40 x 180 x 4,000 = 28,800,000 B of audio home doesn't hold; past 40, a new one makes room with the oldest row home holds, and is refused while home holds none (`some-ui:spoken-notes`, `some-ui.spoken-notes`). What the owner said each is about (`some-ui:said-about`): 500 at most, until home has it, one more refused.",
       "horizon": "a note's audio leaves once home holds it, its row staying and playing from home (LG1, some-ui#4276), and its row only to make room at 40; one whose audio never landed is swept",
       "family": "what-is-kept"
     },

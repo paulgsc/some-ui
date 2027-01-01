@@ -14,8 +14,12 @@ import { ChevronDown } from "lucide-react"
 
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
+import { ABOUT_EPOCH } from "@/lib/home-link/said-about"
+import { useHomeMayTake } from "@/lib/home-link/use-home-may-take"
 import type { NoteHere, NotesHere as NotesRead } from "@/lib/speak/here"
 import { notesOn, phoneNotesHere } from "@/lib/speak/here"
+import type { SaidAbout } from "@/lib/speak/said-about"
+import { SAID_ABOUT } from "@/lib/speak/said-about"
 import { subjectAt } from "@/lib/speak/subjects"
 import { NOTES_HERE_WORDS as WORDS } from "@/lib/speak/words"
 
@@ -54,6 +58,48 @@ const Words = ({ note }: { note: NoteHere }): JSX.Element => {
   )
 }
 
+/** Whether it has words, or may yet: one without is for no one. */
+const hasWords = ({ heard, place }: NoteHere): boolean =>
+  heard.kind === "words"
+    ? heard.text !== ""
+    : heard.kind === "unknown" || place?.at !== "gone"
+
+/** About what was on the screen, or the app: the owner's word, by one tap. */
+const About = ({
+  note,
+  now,
+  onSay,
+}: {
+  note: NoteHere
+  now: Date
+  onSay: (is: SaidAbout) => void
+}): JSX.Element => (
+  <div className="flex flex-col gap-1">
+    <div
+      role="radiogroup"
+      aria-label={WORDS.of(WORDS.aboutLabel, note.at, now)}
+      className="flex flex-wrap gap-2"
+    >
+      {SAID_ABOUT.map((is) => (
+        <Button
+          key={is}
+          type="button"
+          role="radio"
+          aria-checked={note.about === is}
+          variant={note.about === is ? "default" : "outline"}
+          className="min-h-11 rounded-full"
+          onClick={() => onSay(is)}
+        >
+          {WORDS.about[is]}
+        </Button>
+      ))}
+    </div>
+    <p className="text-muted-foreground text-xs">
+      {WORDS.reads(note.stays, note.about)}
+    </p>
+  </div>
+)
+
 const Notes = ({
   page,
   notes,
@@ -65,7 +111,9 @@ const Notes = ({
 }): JSX.Element | null => {
   const speaking = useSpeaking()
   const [isOpen, setOpen] = useState(false)
+  const [isFull, setFull] = useState(false)
   const id = useId()
+  const takesAbout = useHomeMayTake(ABOUT_EPOCH)
   const now = useMinuteClock()
   useEffect(() => notes.left, [notes])
   const said = notesOn(page, here)
@@ -85,6 +133,11 @@ const Notes = ({
       {isMine(here.unplayable) && (
         <Notice tone="warning" onDismiss={notes.close}>
           {WORDS.unplayable}
+        </Notice>
+      )}
+      {isFull && (
+        <Notice tone="warning" onDismiss={() => setFull(false)}>
+          {WORDS.aboutFull}
         </Notice>
       )}
       <button
@@ -119,6 +172,13 @@ const Notes = ({
                   </p>
                 )}
                 <Words note={note} />
+                {takesAbout && hasWords(note) && (
+                  <About
+                    note={note}
+                    now={now}
+                    onSay={(is) => setFull(!notes.say(note, is))}
+                  />
+                )}
                 {/* Gone while a note is being said, their room kept: one
                     playing would be heard in it, and neither is taken then. */}
                 <div

@@ -246,6 +246,8 @@ const SAID_PATH_ONLY = [
   "lib/home-link/on-drive",
   // Sends the asks for the next scene.
   "lib/home-link/prompts",
+  // What the owner said a note is about, one of two words, by its id.
+  "lib/home-link/said-about",
   // Marks a note set aside, by id.
   "lib/home-link/set-aside",
   // Sends a take's moves along the conveyor.

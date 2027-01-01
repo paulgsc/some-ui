@@ -13,6 +13,7 @@ import { reportFailure, toIntentError } from "@some-ui/intent-kit"
 
 import { SyncStoppedError } from "@/lib/device-backend/home-sync"
 import { justRead } from "@/lib/pull-refresh/policy"
+import { saidAbout } from "@/lib/speak/said-about"
 import { studioKeeping } from "@/lib/studio-keeping"
 import { takeConveyor } from "@/lib/take-conveyor"
 import type { StationsPort } from "@/lib/take-conveyor/runtime"
@@ -28,6 +29,7 @@ import { phoneEpisodeNotes, sendEpisodeNotes } from "./episode-notes"
 import { phoneIdeas, sendIdeas } from "./ideas"
 import { homeLink, pairing } from "./index"
 import { askOnDrive } from "./on-drive"
+import { sendSaidAbout } from "./said-about"
 import { markSetAside, takesAside } from "./set-aside"
 import { blockedOf, unanswered } from "./settle"
 import { askHomeOf, askOfGone, homeHas } from "./still-on-home"
@@ -259,6 +261,19 @@ export async function sendVoice(
           send
         ),
       marksGo,
+      (): Promise<HomeExchanged> => {
+        const waits = new Set(keeping.state().waiting.map(({ id }) => id))
+        return sendSaidAbout(
+          {
+            due: () =>
+              [...saidAbout.owed()]
+                .reverse()
+                .filter(({ id }) => !waits.has(id) && !leftBehind.has(id)),
+            took: saidAbout.took,
+          },
+          send
+        )
+      },
       (): Promise<HomeExchanged> =>
         sendVideos(phoneVideos(localStorageOrNull(), at.pairing), send),
       (): Promise<HomeExchanged> => sendStationMoves(moves, send),
