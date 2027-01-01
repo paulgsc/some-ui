@@ -397,7 +397,7 @@ role, and it is the owner's call, so it is not built.
   "text","language","model","heardAt","words","verdict"}`: the note's phone id (the id in its exported file name,
   `<base>_voice-<at>-<id>`, in a Jobs voice entry, and in a drama prompt's `notes` line), what
   it belongs to (`of` is `reflection` with `ref` its session, `jobs` with the pick or scout, `scene` with the drama prompt's
-  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
+  stamp, `studio` with a Studio take's `<project>:<shot>:<take>`, or an idea answer's `idea:<idea>:<question>`, or `rust-round` with a Rust Rounds card's `<round>:<card>`, or `<round>:<card>:<note>` on a refine card, naming the earlier note, or `interview` with an interview week's `<week>:<question>`, or `<week>:read:<card>` for a teleprompter read, or `quickfire` with a Quickfire card's `<set>:<card>`, or `soundbite` with what was on the screen a note was said on, its wing first, `jobs:company:<ask>`), when it was recorded, what home heard, the language heard (Whisper's code, `en` or
   `ko`), the model that heard it, and when; and `words`, each word heard as
   `{"text","startMs","endMs","p","language"}`: its time in milliseconds from the note's start,
   how sure the model was of it, 0 to 1, and the language it was heard in (Whisper's code).
@@ -414,7 +414,16 @@ role, and it is the owner's call, so it is not built.
   `verdict` is `null` for a transcript kept before verdicts were, and may be absent. A note of any
   kind that home found silent (`nothing_said`) or never heard (`failed`) is filed with `text` `""`, `language`
   `null` and `words` empty, so the routine that waits for it stops (C2956); any other transcript
-  needs text and a language. `src/__tests__/fixtures/home-mailbox-bodies.snapshot.json` holds
+  needs text and a language. **A note said with Speak** (`of` `soundbite`, paulgsc/some-ui#4724) may carry `about`, what the owner said it is:
+  `this`, what was on the screen, or `app`, the app itself; it is left out while they haven't
+  said, and no other kind takes it. Its `ref` starts with the wing it was begun in; one begun in
+  Jobs and talked on into Self is a Jobs note. One begun in `practice`, `studio`, `jobs` or `cast`
+  is taken either way; one begun in `self`, `clock`, `start` or `settings` is taken only as `app`,
+  and a `ref` that starts with none of these is refused, so what was said there stays home (C3205).
+  What the owner says after home filed it goes again under the note's next `<n>`, the same words
+  with the new `about`. One of `self`'s kind said to be `app` and then not is taken back the same
+  way, as `this` with no words and a `null` verdict: the newest `<n>` is the one to go by.
+  `src/__tests__/fixtures/home-mailbox-bodies.snapshot.json` holds
   one body of each shape home's mailbox pass puts, and every one must be taken (MB7). Unlike the other folders, the Worker holds this
   shape itself, because the one thing a transcript must never be is audio: a body with any
   other key is `422`, a name that does not carry the body's `note` is `422`, and so is a body
@@ -1099,7 +1108,8 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   day outside them; or adds a kind to any folder's `also`, loosens the `drive-takes` name or
   `driveTakesRefusal` (a key beyond `schema`, `at` and `takes`, or beyond `sha256` per take),
   loosens the `rust-week` name or `rustWeekRefusal`, loosens the `rust-essay` or `interview-essay` name or
-  `essayRefusal`, loosens the `pickup` name or `pickupRefusal` (a key beyond `schema`,
+  `essayRefusal`, loosens `NOTE_OF`, `SPOKEN_WINGS`, `spokenRefusal` or `isTakenBack` (a
+  wing moved to `routine`, a soundbite taken whose `ref` names no wing, or words in one taken back), loosens the `pickup` name or `pickupRefusal` (a key beyond `schema`,
   `note`, `ref`, `heard`, `labels`, `readyAt` and `seq`, a `comment` included, against `C296`),
   loosens the `picked` name or `pickedRefusal` (a key beyond `schema`, `note`, `seq` and
   `issue`), loosens the `snips` name or `snipsRefusal` (a key beyond the manifest's, a
@@ -1404,6 +1414,12 @@ and `src/archiving.ts`; MB6's in `src/ring.ts` and `src/core.ts`; MB7's in `src/
   the claim):_ `ROLES` is unchanged; `brief`'s `also` gains the answer to something said in
   Quickfire; and `core.test.ts`' "A reading (MB2, #4697)" pins that the routine puts one of each
   outcome, that home reads it and puts none, and each refusal.
+  _Checked at the spoken notes' amendment (paulgsc/some-ui#4724, C3205; the owner's words of
+  2026-12-31 there: "I can speak any moment, and it becomes a note that annotates any of the
+  screens … Maybe not necessarily part of the job routine, but part of a routine related to
+  jobs"):_ `ROLES` is unchanged; `transcript` takes one more `of`, and only from the wings named
+  above; and `core.test.ts`' "takes a note said with Speak by its wing" pins each taken and each
+  refusal.
 
 **MB3: No token reaches the repo or a log.**
 
