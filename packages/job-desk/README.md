@@ -101,6 +101,10 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   beside them (`src/mail-run.ts`): counts alone, with no count of rejections
   (C1896). `MAIL-EVERY.md` has the pass write both. The connector never returns Spam, so
   neither covers it.
+- `pnpm --silent --filter @some-ui/job-desk spoken <jobs|reflections> <dir> [<digest>]`
+  says which notes I said with Speak a run takes in, which it drops, and the copies it
+  then says it has read, so the mailbox lets them go home (`src/spoken.ts`, #4724). The
+  reflections run uses it too.
 - Which emails and applications are one company's, and one application's, is
   worked out by code (`graphOf`, `src/graph.ts`, C3177, #4720), with why. It is
   a view, for what is shown together and never for what is trashed. How often

@@ -386,6 +386,16 @@
       }
     ]
   },
+  "spoken": {
+    "took": [
+      {
+        "note": "k3v9qa",
+        "ref": "jobs",
+        "did": "Set aside every posting that asks for travel."
+      }
+    ],
+    "standing": [{ "note": "k3v9qa", "says": "Nothing that asks for travel." }]
+  },
   "read": ["scouts-20261017T210400.json"],
   "notesDone": [],
   "evidence": {

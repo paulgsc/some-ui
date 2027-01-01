@@ -1,0 +1,21 @@
+{
+  "id": "C3207",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/ROUTINE.md",
+    "some-ui:packages/job-desk/src/spoken.ts",
+    "some-ui:packages/job-desk/src/digest.ts"
+  ],
+  "chose": "The Jobs run takes what I said with Speak in Jobs as my own words, as it takes a note in a decisions file, and does what they ask where it can. What I ask to go on from now on is kept as a line in the digest, which each digest carries on, so it still holds once the note has left the mailbox. What it can't do it says, and changes nothing. None of it goes anywhere public.",
+  "options": [
+    "take it in, and carry lasting wishes on in the digest (chosen)",
+    "take it in for that day alone; not chosen: \"stop sending me these\" would hold for one morning",
+    "ask home for every old note again each day; not chosen: the notes would pile up in the mailbox again"
+  ],
+  "gray": "The owner asked for notes that the Jobs routine learns from, and not how long it holds to one or what it may do on one's word.",
+  "undo": "Take \"What I said with Speak\" out of packages/job-desk/ROUTINE.md. Digests that have the lists still read.",
+  "refs": [
+    "#4724"
+  ]
+}

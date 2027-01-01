@@ -14,6 +14,8 @@ import {
   TOPICS,
 } from "@mailbox/quickfire-shapes"
 import { ringMessage, RINGS } from "@mailbox/ring"
+import { isRecord } from "@mailbox/shape-checks"
+import { stayOf } from "@mailbox/stays"
 import type { Folder, Store } from "@mailbox/store"
 import { describe, expect, it } from "vitest"
 
@@ -5152,6 +5154,28 @@ describe("a file that leaves once it is read (C3223)", () => {
     expect(await late(10)).toBe(409)
     expect(await late(9)).toBe(201)
     expect(await late(10)).toBe(201)
+  })
+
+  it("is for the runs job-desk's own table says, so what the mailbox waits for is what the runs sign", () => {
+    const cases: unknown = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../../../packages/job-desk/src/sample.spoken.json",
+            import.meta.url
+          ).href
+        ),
+        "utf8"
+      )
+    )
+    const stay = stayOf("spoken")
+    if (!Array.isArray(cases) || stay.leaves !== "once-read")
+      throw new Error("no table to hold the mailbox to")
+    expect(cases).toHaveLength(8)
+    for (const one of cases) {
+      if (!isRecord(one)) throw new Error("a case is an object")
+      expect([one, stay.readers(one)]).toEqual([one, one.for])
+    }
   })
 
   it("one nobody read goes at the age every file does", async () => {

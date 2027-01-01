@@ -1,0 +1,18 @@
+[
+  { "ref": "jobs", "for": ["jobs"] },
+  { "ref": "jobs:company:mail-1a2b", "for": ["jobs"] },
+  {
+    "ref": "jobs:company:mail-1a2b",
+    "about": "this",
+    "for": ["jobs", "reflections"]
+  },
+  {
+    "ref": "jobs:pick:2026-10-21:tid-7f2a",
+    "about": "app",
+    "for": ["jobs", "reflections"]
+  },
+  { "ref": "practice", "for": ["reflections"] },
+  { "ref": "studio:takes", "about": "this", "for": ["reflections"] },
+  { "ref": "cast", "about": "app", "for": ["reflections"] },
+  { "ref": "self:history", "about": "app", "for": ["reflections"] }
+]

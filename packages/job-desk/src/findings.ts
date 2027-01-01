@@ -374,6 +374,17 @@ export function digestFindings(digest: Digest): ReadonlyArray<Finding> {
     }
   }
 
+  for (const list of ["took", "standing"] as const) {
+    const notes = (digest.spoken?.[list] ?? []).map(({ note }) => note)
+    notes.forEach((note, i) => {
+      if (notes.indexOf(note) < i)
+        found.push({
+          path: `spoken.${list}.${i}.note`,
+          message: `${note} is listed twice`,
+        })
+    })
+  }
+
   if (digest.queue === null && digest.day >= QUEUE_FROM) {
     found.push({
       path: "queue",
