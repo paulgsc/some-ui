@@ -2008,6 +2008,52 @@ describe("exchangeJobs, filing decisions and scouts with home", () => {
     ])
   })
 
+  it("files a scout whose event a home from before `suggestionId` refuses, and sends the event again once home is another version", async () => {
+    const at = new Date(2026, 9, 20, 20, 0, 0)
+    const k = keeping(withLog, (state, kind) =>
+      kind === "scouts" ? scoutsFile(state, at) : null
+    )
+    k.current = step(k.current, {
+      type: "record",
+      event: {
+        type: "scout",
+        voice: [],
+        scout: {
+          id: "scout-1",
+          track: "adjacent",
+          family: "data",
+          postingText: "Engineer wanted",
+          url: "https://jobs.example/1",
+          title: "Engineer",
+          why: "Close to home",
+          suggestionId: "mail-a",
+        },
+      },
+      stamp: { id: "s1", at: at.toISOString() },
+    })
+    const answers = filing()
+    const older = home((call) =>
+      call.path === "/jobs/events/s1"
+        ? { status: 422, body: { error: { details: { body: [] } } } }
+        : answers(call)
+    )
+    expect(await exchangeJobs(k, older.send)).toEqual({ kind: "synced" })
+    const file = older.calls.find((c) => c.path.startsWith("/jobs/files/"))
+    expect(file?.path).toMatch(/^\/jobs\/files\/scouts-/)
+    // The file is as it was before the field.
+    expect(file?.body).toContain("scout-1")
+    expect(file?.body).not.toContain("suggestionId")
+    expect(k.current.home.refused.map(({ id }) => id)).toEqual(["s1"])
+    expect(k.current.log.at(-1)?.type).toBe("arrived")
+
+    k.current = step(k.current, { type: "home-is", version: "the next" })
+    const newer = home(filing())
+    await exchangeJobs(k, newer.send)
+    const sent = newer.calls.find((c) => c.path === "/jobs/events/s1")
+    expect(sent?.body).toContain('"suggestionId":"mail-a"')
+    expect(k.current.home.refused).toEqual([])
+  })
+
   it.each(["decisions", "scouts"] as const)(
     "offers a %s file home refused once, whatever the day and second call it, and again as it says more or home changes (RFA1)",
     async (kind) => {
