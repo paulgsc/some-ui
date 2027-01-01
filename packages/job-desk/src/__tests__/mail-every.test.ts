@@ -125,7 +125,7 @@ describe("MAIL-EVERY.md", () => {
     const order = [
       "Unless that line reads exactly `**Empty the kept label: on.**`, nothing leaves",
       "**Find the label first.**",
-      "only while its switch above reads `on`, and never when the label had to be made. Before the first move, search",
+      "only while **Empty the kept label** reads `on`, and never when the label had to be made. Before the first move, search",
       "<the day 179 days before today, as YYYY/MM/DD>`, 50 threads a page, at most two pages",
       "When it stops with an error, nothing leaves the label in this run. The ids in its `flush` go last of all.",
       "Take them one at a time",
@@ -139,7 +139,7 @@ describe("MAIL-EVERY.md", () => {
       "the part of step 8 about it is skipped",
       "Open a thread of more messages than the preview shows, as step 2 does.",
       "and every id of `flush` still under the label",
-      "while the switch below is on, search that label and trash from it what step 8 says",
+      "while **Empty the kept label** is on, search that label and trash from it what step 8 says",
     ])
       expect(plain).toContain(words)
     const places = order.map(([, at]) => at)
@@ -178,12 +178,22 @@ describe("MAIL-EVERY.md", () => {
     ).toBe(true)
   })
 
-  it("names the file of every kind of news it keeps", () => {
-    const news = text.slice(text.indexOf("4. **News,**"))
+  it("keeps no suggested job until its switch is turned on (#4721)", () => {
+    expect(text.match(/^\*\*Suggested jobs: .*$/gm)).toEqual([
+      "**Suggested jobs: off.**",
+    ])
+  })
+
+  it("names the file of every suggested job and kind of news it keeps, news last", () => {
+    const from = text.indexOf("4. **Each suggested job:**")
+    expect(from).toBeGreaterThan(0)
+    expect(text.indexOf("5. **News,**")).toBeGreaterThan(from)
+    const news = text.slice(from)
     for (const schema of [
       "some-ui.job-outcome/1",
       "some-ui.job-application/1",
       "some-ui.job-going-on/1",
+      "some-ui.job-suggestion/1",
     ])
       expect(news).toContain(`\`${schema}\``)
   })

@@ -1,0 +1,21 @@
+{
+  "id": "C3192",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/src/suggestions-done.ts",
+    "some-ui:packages/job-desk/src/trash.ts"
+  ],
+  "chose": "A board's email that suggests jobs leaves the inbox for `Jobs kept` once the morning run is done with every job in it. While one waits for a free place or hasn't been answered, the email stays, for at most 30 days after it came. One that suggests more than nine is kept as far as nine and stays, and so does one with a job that can't be kept. The mail check says nothing of suggested jobs in its summary: the phone lists them.",
+  "options": [
+    "it leaves once every job in it is settled",
+    "it leaves as soon as its jobs are kept on home",
+    "it stays until I open it"
+  ],
+  "gray": "The owner asked that these emails leave the inbox once their jobs are dealt with, and didn't say what counts while a good one waits for a place, or for one nobody could read. Leaving at once would empty the inbox sooner, but would take the email away before anything had looked at its jobs.",
+  "undo": "Turn the `Suggested jobs` line of MAIL-EVERY.md off: no new job is kept. An email whose jobs were kept before still leaves once they are settled. One already moved is in the `Jobs kept` label.",
+  "refs": [
+    "#4721"
+  ]
+}

@@ -59,6 +59,7 @@ export {
   JobGoingOnSchema,
   parseJobGoingOn,
 } from "./going-on"
+export { suggestionsDone } from "./suggestions-done"
 export type { JobSuggestion } from "./suggestion"
 export {
   JobSuggestionSchema,

@@ -16,6 +16,7 @@ import { join } from "node:path"
 import { finishWork } from "@job-desk/finish"
 import type { MailEvent } from "@job-desk/mail"
 import { OUTCOME_NOTES } from "@job-desk/outcome"
+import { sampleDigest } from "@job-desk/sample"
 import { parseSeen, type Seen, seenFileName } from "@job-desk/seen"
 import { settledOnly } from "@job-desk/trash"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -204,6 +205,86 @@ describe.each([
     expect(await printed(START)).toEqual([])
     settle(list(THIRD, { b2: "unrelated" }))
     expect(await printed(START)).toEqual([])
+  })
+
+  /** A suggested job, as the message `id` names it, sent at `sent`. */
+  const suggest = (jobId: string, on: string): void => {
+    const sample = new URL("../sample.suggestion.json", import.meta.url)
+    put(
+      `outcome/suggestion-${jobId}.json`,
+      JSON.stringify({
+        ...FileSchema.parse(JSON.parse(readFileSync(sample, "utf8"))),
+        id: jobId,
+        on,
+        sent: noon(on),
+      })
+    )
+  }
+
+  it("gives an email with a suggested job once a digest settles it, and holds it without one (#4721)", async () => {
+    const digest = (end: string): string =>
+      JSON.stringify({
+        ...sampleDigest(),
+        scouts: [
+          {
+            scoutId: `${id}-a2`,
+            verdict: "disagree",
+            note: "Yours.",
+            pickId: null,
+            rule: "already yours",
+            suggested: { end, read: null },
+          },
+        ],
+      })
+    settle(list(FIRST, { "1": "asks", "2": "nothing-to-do" }))
+    const warned = vi.spyOn(process.stderr, "write").mockReturnValue(true)
+    // With no suggested job kept, no digest is so much as looked at.
+    mkdirSync(join(at, "digest"))
+    put("digest/digest-2027-01-04.json", "{")
+    expect(await printed(START)).toEqual([id])
+    expect(warned).not.toHaveBeenCalled()
+    rmSync(join(at, "digest"), { recursive: true })
+    suggest(`${id}-a2`, START)
+    vi.useFakeTimers({
+      now: new Date("2027-01-06T20:00:00Z"),
+      toFake: ["Date"],
+    })
+    try {
+      expect(await printed(START)).toEqual([])
+      expect(warned).toHaveBeenCalledWith(expect.stringContaining("digest"))
+      mkdirSync(join(at, "digest"))
+      put("digest/digest-2027-01-05.json", digest("waits"))
+      expect(await printed(START)).toEqual([])
+      put("digest/digest-2027-01-05.json", digest("had"))
+      expect(await printed(START)).toEqual([id])
+      // One it can't read settles none, and holds no other mail.
+      put("digest/digest-2027-01-06.json", "{")
+      suggest("mail-9", START)
+      settle(
+        list(SECOND, {
+          "1": "asks",
+          "2": "nothing-to-do",
+          "9": "nothing-to-do",
+        })
+      )
+      rmSync(join(at, `outcome/suggestion-${id}-a2.json`))
+      expect(await printed(START)).toEqual([id])
+      expect(warned).toHaveBeenLastCalledWith(
+        expect.stringContaining("digest-2027-01-06.json")
+      )
+      rmSync(join(at, "digest/digest-2027-01-06.json"))
+      rmSync(join(at, "outcome/suggestion-mail-9.json"))
+      suggest(`${id}-a2`, START)
+      // Unanswered, it goes the day after its thirtieth, by my own clock.
+      rmSync(join(at, "digest/digest-2027-01-05.json"))
+      vi.setSystemTime(new Date("2027-02-04T07:59:00Z"))
+      expect(await printed(START)).toEqual([])
+      vi.setSystemTime(new Date("2027-02-04T08:01:00Z"))
+      expect(await printed(START)).toEqual([id])
+    } finally {
+      vi.useRealTimers()
+      warned.mockRestore()
+    }
   })
 
   it.runIf(command === "steps")(

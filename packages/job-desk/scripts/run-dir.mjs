@@ -8,10 +8,12 @@ import {
   applicationsOf,
   missingFolderProblem,
   parseDecisions,
+  parseDigest,
   parseListing,
   parseMailEvent,
   parseSeen,
   settledOnly,
+  suggestionsDone,
 } from "@some-ui/job-desk"
 
 /** `dir` as typed: `pnpm --filter` runs a script from the package, and INIT_CWD is where it was typed. */
@@ -61,6 +63,34 @@ export function applicationsIn(at) {
   })
   if (!read.ok) throw new Error(read.problem)
   return read.value
+}
+
+/**
+ * The suggested jobs in `mail` the daily run is done with (`suggestionsDone`),
+ * by the digests in `at`/`digest/`. With no such folder, or a digest there that
+ * can't be read, none is done but one past its days, and it says so: each of the
+ * others only stays in the inbox, and no other mail waits on it.
+ */
+export function suggestionsDoneIn(at, mail) {
+  if (!mail.some((e) => e.schema === "some-ui.job-suggestion/1"))
+    return new Set()
+  if (!existsSync(join(at, "digest")))
+    process.stderr.write(
+      `${join(at, "digest")} is missing, so the emails of suggested jobs stay (MAIL-EVERY.md step 8)\n`
+    )
+  let digests = []
+  try {
+    digests = parsedIn(at, "digest", parseDigest).map((f) => f.file)
+  } catch (error) {
+    // All or none: the one that can't be read may say that a job waits.
+    process.stderr.write(
+      `${String(error)}: the emails of suggested jobs stay (MAIL-EVERY.md step 8)\n`
+    )
+  }
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+  }).format(new Date())
+  return suggestionsDone(mail, digests, today)
 }
 
 /** What `at`/`listing.json` holds, or null when it isn't there. */
