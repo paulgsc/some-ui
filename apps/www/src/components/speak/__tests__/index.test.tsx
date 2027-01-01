@@ -38,6 +38,7 @@ const { SPEAK_SHAPE, SPOKEN_MAX, speakPort } = await import("@/lib/speak")
 const { testDesk } = await import("@/lib/takes-desk/__tests__/desk")
 
 let desk: TestDesk
+let speak: ReturnType<typeof speakPort> | null = null
 
 function start(script: MicScript = SPEAKING, max = SPOKEN_MAX): void {
   const mic = simulatedMicrophone({ now: Date.now, fallback: script })
@@ -48,7 +49,14 @@ function start(script: MicScript = SPEAKING, max = SPOKEN_MAX): void {
     undefined,
     SPEAK_SHAPE
   )
-  fake.phone = speakPort({ phone: () => desk.phone })
+  speak = speakPort({ phone: () => desk.phone })
+  fake.phone = speak
+}
+
+/** The phone's own, as the page asks it. */
+const speakNow = (): ReturnType<typeof speakPort> => {
+  if (speak === null) throw new Error("no phone yet")
+  return speak
 }
 
 const Sheet = (): JSX.Element => {
@@ -305,6 +313,32 @@ describe("Speak, in the menu", () => {
     expect(screen.getByRole("status").textContent).toBe(
       "Kept, at the end of its page."
     )
+  })
+
+  it("starts one asked for outside the app where the page has the menu, and none over a lesson", async () => {
+    start()
+    await open("/lesson")
+    act(() => speakNow().begin("practice:not-today"))
+    await pass(1_000)
+    expect(desk.phone.pattern.getSnapshot().take.kind).toBe("idle")
+    fireEvent.click(screen.getByText("Today"))
+    await pass(50)
+    act(() => speakNow().begin("practice:not-today"))
+    await pass(1_000)
+    expect(desk.phone.pattern.getSnapshot().take.kind).toBe("recording")
+  })
+
+  it("ends, and is kept, as the shell itself goes; not as an open sheet does", async () => {
+    start()
+    await open("/jobs")
+    await tap("The sheet")
+    await tap("Speak a note")
+    await pass(2_000)
+    await tap("The sheet")
+    expect(desk.phone.pattern.getSnapshot().take.kind).toBe("recording")
+    cleanup()
+    await pass(50)
+    expect(lines()).toEqual(["jobs"])
   })
 
   it("steps aside at the next tap where it heard nothing, the note kept", async () => {

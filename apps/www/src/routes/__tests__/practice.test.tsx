@@ -74,7 +74,7 @@ const asked = vi.hoisted(
 )
 vi.mock("@/lib/speak", () => ({
   phoneSpeak: (): unknown => ({
-    tap: asked.tap,
+    begin: asked.tap,
   }),
 }))
 

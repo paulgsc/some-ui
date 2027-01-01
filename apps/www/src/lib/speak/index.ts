@@ -13,7 +13,12 @@
  */
 import { createListeners } from "@some-ui/core-utils"
 import { engage } from "@some-ui/engagement"
-import { phoneMicrophone, stopPlaying } from "@some-ui/voice-capture"
+import type { MicOwner } from "@some-ui/voice-capture"
+import {
+  onPageVisibility,
+  phoneMicrophone,
+  stopPlaying,
+} from "@some-ui/voice-capture"
 
 import { patternDesk, patternPort } from "@/lib/takes-desk"
 import type { DeskShape } from "@/lib/takes-desk/pattern"
@@ -28,8 +33,10 @@ const MAX_MS = 180_000
 const LATE_STOP_MS = 2_000
 /** And one this soon after the tap that ended it was the same tap, twice. */
 const TWICE_MS = 700
-/** As long as a reload waits for a note to be stored. */
+/** As long as a new note waits for the one before it to be kept. */
 const FINISH_MS = 5_000
+/** As long as a note asked for outside the app may take to start: an ask is for now. */
+const BEGIN_MS = FINISH_MS + 3_000
 /** How far short of its time the page's clock may read as a note ends at it. */
 const SHORT_OF_IT_MS = 300
 /** As Takes keeps: forty full ones are about 29 MB, and each leaves once home holds it. */
@@ -46,6 +53,14 @@ let over: string | null = null
 export function showsScreen(subject: string | null): void {
   showing = subject
   if (subject !== null && staysHome(subject)) over = subject
+}
+
+/** Whether the page that shows has the menu, where a note is stopped. */
+let menuShows = true
+
+/** The shell says whether the page that shows has the menu. */
+export function showsMenu(isShown: boolean): void {
+  menuShows = isShown
 }
 
 export const SPEAK_SHAPE: DeskShape = {
@@ -88,11 +103,12 @@ type SpeakPort = ReturnType<typeof patternPort> & {
   /** Whether a note is under way: the menu then stays in reach. */
   readonly isUnderWay: () => boolean
   /**
-   * Ends a note under way and settles once it is kept: before the page
-   * reloads, which would lose it. At once while none is; a phone that takes
-   * too long to store it holds nothing up for good.
+   * Starts a note about `subject`, asked for from outside the app (a study
+   * reminder): once the page shows, a note under way is kept, and the
+   * microphone is free of the screen just left. Past a few seconds, or over a
+   * page with no menu by then, it starts nothing.
    */
-  readonly finish: () => Promise<void>
+  readonly begin: (subject: string) => void
 }
 
 /** Videos on the page stop too: the kit plays none of those. */
@@ -102,8 +118,23 @@ function quiet(): void {
     if (media instanceof HTMLMediaElement) media.pause()
 }
 
+/** Settles once the page shows. */
+const shown = (page: typeof onPageVisibility): Promise<void> =>
+  new Promise((resolve) => {
+    const stop = page((hidden) => {
+      if (hidden) return
+      resolve()
+      // It may be told before `page` returns.
+      queueMicrotask(() => stop())
+    })
+  })
+
 /** A desk's notes, as the menu takes them: the phone's, or a test's. */
-export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
+export function speakPort(
+  desk: Parameters<typeof patternPort>[0],
+  microphone: Pick<MicOwner, "free" | "holder"> = phoneMicrophone,
+  page: typeof onPageVisibility = onPageVisibility
+): SpeakPort {
   const port = patternPort(desk)
   const { pattern } = port
   const closed = new WeakSet()
@@ -144,6 +175,56 @@ export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
       (stoppedAt !== null && now - stoppedAt < TWICE_MS)
     )
   }
+  const tap = (subject: string, instead?: string): void => {
+    const { take, answers } = pattern.getSnapshot()
+    if (take.kind === "recording") {
+      upAt = null
+      stoppedAt = performance.now()
+    } else if (instead === undefined && isLateStop()) return
+    const isFull = take.kind === "idle" && port.getSnapshot().noRoom !== null
+    asked = isFull ? {} : null
+    listeners.notify()
+    if (isFull) return
+    isNew = take.kind === "idle"
+    // Another screen recording keeps the microphone, and this is refused.
+    if (take.kind === "idle")
+      over = showing !== null && staysHome(showing) ? showing : null
+    if (take.kind === "idle" && microphone.holder() === null) quiet()
+    pattern.tap(answers ?? subject, instead ?? null)
+  }
+  /** Ends a note under way, and settles once it is kept: at once while none is. */
+  const finish = (): Promise<void> =>
+    new Promise((resolve) => {
+      pattern.leave()
+      const check = (): void => {
+        if (isUnderWay()) return
+        clearTimeout(enough)
+        stop()
+        resolve()
+      }
+      const stop = pattern.subscribe(check)
+      const enough = setTimeout(() => {
+        stop()
+        resolve()
+      }, FINISH_MS)
+      check()
+    })
+  const begin = async (subject: string): Promise<void> => {
+    // By the clock on the wall: a page out of sight may stop every other.
+    const until = Date.now() + BEGIN_MS
+    await shown(page)
+    await finish()
+    await microphone.free(FINISH_MS)
+    // It may have been hidden again meanwhile, which would end the note at once.
+    await shown(page)
+    if (Date.now() > until || !menuShows) return
+    // Still storing the last one, or the owner began one meanwhile.
+    if (isUnderWay()) return
+    // Asked for elsewhere, so it is no second tap of the one that ended the last.
+    timeUpAt = null
+    stoppedAt = null
+    tap(subject)
+  }
   return {
     ...port,
     isTimeUp: () => timeUpAt !== null,
@@ -152,23 +233,8 @@ export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
       closed.add(saying)
     },
     isClosed: (saying) => closed.has(saying),
-    tap: (subject, instead): void => {
-      const { take, answers } = pattern.getSnapshot()
-      if (take.kind === "recording") {
-        upAt = null
-        stoppedAt = performance.now()
-      } else if (instead === undefined && isLateStop()) return
-      const isFull = take.kind === "idle" && port.getSnapshot().noRoom !== null
-      asked = isFull ? {} : null
-      listeners.notify()
-      if (isFull) return
-      isNew = take.kind === "idle"
-      // Another screen recording keeps the microphone, and this is refused.
-      if (take.kind === "idle")
-        over = showing !== null && staysHome(showing) ? showing : null
-      if (take.kind === "idle" && phoneMicrophone.holder() === null) quiet()
-      pattern.tap(answers ?? subject, instead ?? null)
-    },
+    tap,
+    begin: (subject): void => void begin(subject),
     subscribe(listener): () => void {
       const stops = [port.subscribe(listener), listeners.add(listener)]
       return (): void => {
@@ -177,22 +243,6 @@ export function speakPort(desk: Parameters<typeof patternPort>[0]): SpeakPort {
     },
     refused: () => (port.getSnapshot().noRoom === null ? null : asked),
     isUnderWay,
-    finish: () =>
-      new Promise((resolve) => {
-        pattern.leave()
-        const check = (): void => {
-          if (isUnderWay()) return
-          clearTimeout(enough)
-          stop()
-          resolve()
-        }
-        const stop = pattern.subscribe(check)
-        const enough = setTimeout(() => {
-          stop()
-          resolve()
-        }, FINISH_MS)
-        check()
-      }),
   }
 }
 

@@ -1,0 +1,22 @@
+{
+  "id": "C3209",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/study-nudge/native.ts",
+    "some-ui:apps/www/src/lib/practice-entry/index.ts",
+    "some-ui:apps/www/src/lib/study-nudge/taps.ts"
+  ],
+  "chose": "A study reminder I tap while the app is open turns the page in the app, as a Jobs notice and a wing's icon do. It no longer loads the app afresh, so what I was recording is ended and kept, and a note said with Speak goes on over the page it opens, or is kept as it ends where that page is a lesson or starts a note of its own. The record of how I reached a practice still says it was a reminder and whether the app was open; it is written one second after the tap, once the phone has said which.",
+  "options": [
+    "turn the page in the app (chosen)",
+    "load the app afresh once every recorder has kept its take; not chosen: every recorder would need to be waited for, and the tap would hang meanwhile"
+  ],
+  "gray": "The issue asked for one way to wait for whatever records before the reload, and not whether the reload was needed.",
+  "undo": "Record a call that moves this one, and give listenForNudgeTaps the reload back with a wait for the recorders and the hand-off C2391 describes.",
+  "refs": [
+    "#4756",
+    "#4724"
+  ],
+  "moves": "C2391"
+}

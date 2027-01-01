@@ -20,7 +20,7 @@ import { takeItemView } from "@some-ui/voice-capture"
 import { useMatches } from "@tanstack/react-router"
 import { Square } from "lucide-react"
 
-import { phoneSpeak, showsScreen } from "@/lib/speak"
+import { phoneSpeak, showsMenu, showsScreen } from "@/lib/speak"
 import { subjectAt } from "@/lib/speak/subjects"
 import { SPEAK_TAKE_WORDS, SPEAK_WORDS, TIME_UP } from "@/lib/speak/words"
 
@@ -75,10 +75,11 @@ const useScreen = (): {
  * What the last note came to, said once, on the plane in front: the shell's,
  * which every page keeps, or an open sheet's. Closed, it isn't said again.
  * One nothing was heard in is said again by one tap. `away` is a screen with
- * no menu (a lesson): a note under way ends there, kept.
+ * no menu (a lesson): a note under way ends there, kept, and as the shell
+ * itself goes (signing in). An open sheet's leaves it out, and ends nothing.
  */
 export const SpeakNotices = ({
-  away = false,
+  away,
 }: {
   away?: boolean
 }): JSX.Element | null => {
@@ -89,8 +90,20 @@ export const SpeakNotices = ({
   const about = screen === null ? null : subjectAt(screen.id, screen.params)
   useEffect(() => showsScreen(about), [about])
   useEffect(() => {
-    if (away) pattern.leave()
+    if (away === true) pattern.leave()
   }, [away, pattern])
+  const isShell = away !== undefined
+  useEffect(() => {
+    if (isShell) showsMenu(!away)
+  }, [isShell, away])
+  useEffect(
+    () => (): void => {
+      if (!isShell) return
+      pattern.leave()
+      showsMenu(false)
+    },
+    [isShell, pattern]
+  )
   const snapshot = useTakePattern(pattern)
   const isInFront = useInFront()
   const [, step] = useState(0)

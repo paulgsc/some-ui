@@ -30,6 +30,7 @@ import { followReadings } from "@/lib/rust-rounds/readings"
 import { sweepSceneVoice } from "@/lib/scene-voice"
 import { installShareSidecar } from "@/lib/share-files"
 import { sweepSpoken } from "@/lib/speak"
+import { openTappedReminders } from "@/lib/study-nudge/taps"
 import { listenForWingEntry } from "@/lib/wings/entry"
 import { ErrorState, NotFound, RoutePending } from "@/components/housekeeping"
 
@@ -126,6 +127,8 @@ listenForWingEntry((to) => {
 // (check:bundle-paths); a check inside the function would not do that.
 if (import.meta.env.VITE_DEVICE_BACKEND === "true") {
   listenForNoticeTaps((to) => void router.navigate({ to }))
+  // A tapped study reminder opens what it named.
+  openTappedReminders((href) => void router.navigate({ href }))
 }
 
 const rootElement = document.getElementById("app")

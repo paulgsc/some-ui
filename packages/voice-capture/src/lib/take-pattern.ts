@@ -43,8 +43,8 @@
  *   its `Audio` paused and its object URL revoked, and a take under way
  *   ends (kept, its tracks stopped; discarded while the microphone is still
  *   opening), when the screen unmounts and when the page is hidden.
- * - _Family:_ when it goes (unmount, the page hidden, hidden and shown
- *   again), what is under way (nothing, a take's audio being read, a take
+ * - _Family:_ when it goes (unmount, a study reminder tapped over the app
+ *   among its ways, the page hidden, hidden and shown again), what is under way (nothing, a take's audio being read, a take
  *   playing, the microphone opening, a take recording), the owner (each
  *   family of screens that owns a pattern or a player), and the host (a
  *   page, or none: a runtime under node is never hidden).
@@ -62,6 +62,10 @@
  *   week's opening in Rust Rounds), watch the page while the read is pending
  *   through `readWhileShown` (`./page`, its own `__tests__/page.test.ts`),
  *   each with a hide, show, then answer test of its own (#3283, #4073).
+ *   A reminder's tap turns the page in the app, its screen unmounting, and
+ *   never reloads it: www's `lib/study-nudge/__tests__/tapped.test.tsx`, which
+ *   also holds that the page is reloaded from one place alone, signing in and
+ *   the phone's "Reload" on it, where no screen records (#4756).
  *   That no `Audio` or `<audio>` is made outside the kit is the lint rule
  *   `one-owner/no-local-audio`.
  * - _Tolerance:_ a screen that stays mounted on a visible page keeps

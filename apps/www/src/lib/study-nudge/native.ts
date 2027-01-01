@@ -26,8 +26,6 @@ import {
 } from "@some-ui/core-utils"
 
 import { hasAudience } from "@/lib/build-profile"
-import { handOffReminder } from "@/lib/practice-entry"
-import { phoneSpeak } from "@/lib/speak"
 import { PRACTICE_HOME } from "@/lib/wings"
 
 import { setClockDaySource } from "./clock-source"
@@ -184,32 +182,20 @@ export function nudgeTarget(actionId: string, extra: unknown): string | null {
     : null
 }
 
-let tapListening = false
-
 /**
  * A tapped nudge opens the session it named; its "Not today" button opens
- * Practice's Home, recording. Installed once.
+ * Practice's Home, recording: through `go` (the router), as a tapped Jobs
+ * notice does, never a reload, so what a screen was recording ends and is
+ * kept as on any other way off it (VC4, #4756). The plugin keeps a tap until
+ * a listener comes, so a cold start from the nudge still lands there.
+ * `./taps` installs it once.
  */
-export function listenForNudgeTaps(
-  assign: (url: string) => void = (url) => window.location.assign(url)
-): void {
-  if (tapListening) return
-  tapListening = true
+export function listenForNudgeTaps(go: (href: string) => void): void {
   void LocalNotifications.addListener(
     "localNotificationActionPerformed",
     ({ actionId, notification }) => {
       const url = nudgeTarget(actionId, notification.extra)
-      if (url === null) return
-      // The page reloads, so it hands on that a reminder was the way in
-      // (lib/practice-entry, RD3b), should it lead into a practice.
-      handOffReminder()
-      // A full navigation, not a router push: this can arrive before the
-      // router has mounted, on a cold start from the notification itself.
-      // The notification can be tapped over the app with a note under way,
-      // the page never hidden: that one is ended and kept first.
-      void phoneSpeak()
-        .finish()
-        .then(() => assign(url))
+      if (url !== null) go(url)
     }
   )
 }

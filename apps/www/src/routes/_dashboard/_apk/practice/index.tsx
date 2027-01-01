@@ -432,8 +432,8 @@ const Hills = (): JSX.Element => (
 /**
  * `?say=not-today`, from the study reminder's "Not today: say why": a note
  * about that starts at once, and the request is forgotten, so going back
- * never opens the microphone again. The reminder opens Practice by a reload,
- * which ends and keeps a note under way first (`lib/study-nudge/native`).
+ * never opens the microphone again. It starts once what was being recorded is
+ * kept (`begin`).
  */
 function useSayNotToday(): void {
   const { say }: { say?: "not-today" } = useSearch({ strict: false })
@@ -441,7 +441,7 @@ function useSayNotToday(): void {
   useEffect(() => {
     // By the env flag, so a web build carries none of Speak (`build.paths.ts`).
     if (import.meta.env.VITE_PHONE_BUILD !== "true" || say === undefined) return
-    phoneSpeak().tap(NOT_TODAY)
+    phoneSpeak().begin(NOT_TODAY)
     void navigate({ to: "/practice", search: {}, replace: true })
   }, [say, navigate])
 }

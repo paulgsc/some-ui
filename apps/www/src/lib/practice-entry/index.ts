@@ -4,8 +4,7 @@
  * `entered` event, and stamps the practice's own `taken` and `left` with
  * the way it was reached as they go to the sink (`lib/app-events`).
  *
- * - **What it sees:** the page starting (cold, or as a reminder's reload
- *   handed it on, `./hand-off`), the app back at the front (`visibilitychange`,
+ * - **What it sees:** the page starting, the app back at the front (`visibilitychange`,
  *   and `someui:launch`, which `MainActivity` sends when a notification
  *   brings the open app to the front), each place the router settles on, and
  *   the marks openers leave (`markWayIn`).
@@ -17,7 +16,7 @@
  *
  * Its state lives for as long as the page does, and nowhere else.
  */
-import type { EngagementEvent, EntryLaunch } from "@some-ui/engagement"
+import type { EngagementEvent } from "@some-ui/engagement"
 import { engage } from "@some-ui/engagement"
 
 import { CLOCK_POLICY } from "@/lib/clock/policy"
@@ -25,7 +24,6 @@ import type { PracticeId } from "@/lib/clock/types"
 import { PRACTICES } from "@/lib/clock/types"
 import { entryRoot } from "@/lib/wings/entry"
 
-import { handOff, takeHandOff, warmHandOff } from "./hand-off"
 import type { Entered, EntryInput, Mark, Way } from "./way-in"
 import { NO_ENTRY, stepEntry } from "./way-in"
 
@@ -69,6 +67,13 @@ function practiceOf(event: EngagementEvent): PracticeId | null {
   )
 }
 
+/**
+ * How long a reminder's way in waits to be sent. `MainActivity` says the app
+ * was already open (`someui:launch`) in a later turn than the tap itself, so
+ * the page can hear the tap first, and would read it cold.
+ */
+const LAUNCH_WORD_MS = 1_000
+
 /** What the runtime is fed: a place needs no id, which it makes itself. */
 type Fed =
   | Exclude<EntryInput, { k: "at" }>
@@ -78,8 +83,6 @@ export type PracticeEntry = {
   readonly feed: (input: Fed) => void
   /** `event` with the way in its practice was reached, when it is that practice's evidence. */
   readonly stamp: (event: EngagementEvent) => EngagementEvent
-  /** The stretch at the front's launch, as a reload hands it on. */
-  readonly launch: () => EntryLaunch
   /** The last place it was told of, or null before the page's first. */
   readonly path: () => string | null
 }
@@ -97,8 +100,14 @@ export function createPracticeEntry(
         input.k === "at" ? { ...input, id: input.id ?? newId() } : input
       const next = stepEntry(state, full)
       state = next.state
-      if (next.entered !== null)
-        send(enteredEvent(next.entered, clock().toISOString()))
+      const { entered } = next
+      if (entered === null) return
+      const at = clock().toISOString()
+      if (entered.route !== "reminder") send(enteredEvent(entered, at))
+      else
+        setTimeout(() => {
+          send(enteredEvent({ ...entered, launch: state.launch }, at))
+        }, LAUNCH_WORD_MS)
     },
     stamp: (event): EngagementEvent => {
       if (event.kind !== "taken" && event.kind !== "left") return event
@@ -106,7 +115,6 @@ export function createPracticeEntry(
       const entry = practice === null ? undefined : state.current[practice]
       return entry === undefined ? event : { ...event, entry }
     },
-    launch: () => state.launch,
     path: () => state.path,
   }
 }
@@ -144,12 +152,17 @@ export function markWingIcon(to: string): void {
   entry.feed({ k: "mark", mark: { practice: null, way: { route: "direct" } } })
 }
 
-/**
- * A reminder was tapped and the page is about to reload at what it opens:
- * hands the next page that it was a reminder, launched as this stretch was.
- */
-export function handOffReminder(): void {
-  handOff(page().launch())
+/** A reminder was tapped, to open `href`: whatever it leads into is reached so. */
+export function markReminder(href: string): void {
+  const entry = page()
+  entry.feed({
+    k: "mark",
+    mark: { practice: null, way: { route: "reminder" } },
+  })
+  // Already there, it is a way in now, whatever page comes next: the reminder
+  // brought the owner to it.
+  const path = href.split("?")[0] ?? href
+  if (entry.path() === path) entry.feed({ k: "at", path })
 }
 
 /** What the runtime reads of the router: where it is, and each place it settles on. */
@@ -161,8 +174,7 @@ export type RouterPlaces = {
 let installed = false
 
 /**
- * Starts the page's runtime: the page began now (cold, unless a reminder's
- * reload handed it on), and from here on every place, every return to the
+ * Starts the page's runtime: the page began now (cold), and from here on every place, every return to the
  * front and every warm launch is fed to it. Once per page.
  */
 export function installPracticeEntry(
@@ -173,7 +185,6 @@ export function installPracticeEntry(
   if (installed) return
   installed = true
   const entry = page()
-  const handed = takeHandOff()
   const first = router.pathname()
   // A page that starts at a wing's root was opened by its icon: MainActivity
   // loads one only for an icon or a shortcut.
@@ -181,11 +192,7 @@ export function installPracticeEntry(
     entryRoot(first) === undefined
       ? null
       : { practice: null, way: { route: "direct" } }
-  entry.feed({
-    k: "began",
-    launch: handed?.launch ?? "cold",
-    mark: handed?.mark ?? wing,
-  })
+  entry.feed({ k: "began", launch: "cold", mark: wing })
   entry.feed({ k: "at", path: first })
   router.onPlace((pathname) => entry.feed({ k: "at", path: pathname }))
   // A page that loaded hidden is still the app starting the first time it
@@ -197,11 +204,10 @@ export function installPracticeEntry(
     shown = true
   })
   // MainActivity: a notification brought the open app to the front. It can
-  // reach the page before or after the notification's own tap (hand-off.ts),
-  // so it also makes warm a hand-off that tap already wrote.
+  // reach the page before or after the notification's own tap
+  // (`LAUNCH_WORD_MS`).
   win.addEventListener("someui:launch", () => {
     shown = true
     entry.feed({ k: "front", started: false })
-    warmHandOff()
   })
 }

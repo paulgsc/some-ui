@@ -86,7 +86,7 @@ export type EntryState = {
 }
 
 export type EntryInput =
-  /** The page started: `cold`, or as a reload handed it on (`mark`, `launch`). */
+  /** The page started: `cold`, `mark` the wing's icon where one started it. */
   | {
       readonly k: "began"
       readonly launch: EntryLaunch

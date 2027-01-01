@@ -149,8 +149,7 @@ public class MainActivity extends BridgeActivity {
         // A notification tapped while the app is open: tell www it was
         // already open (lib/practice-entry, RD3b). This event is posted to a
         // later turn and the plugin's tap below is sent at once, so the page
-        // may hear them in either order; it makes warm whatever the tap
-        // already handed on. A cold start needs nothing: a page that starts
+        // may hear them in either order, and waits a moment for it. A cold start needs nothing: a page that starts
         // is the app starting.
         if (bridge != null && pageLoaded && intent != null && intent.hasExtra(NOTIFICATION_EXTRA)) {
             bridge.triggerWindowJSEvent("someui:launch");

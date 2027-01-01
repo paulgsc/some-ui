@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * The way-in runtime on the page (RD3b): what it stamps, what a reminder's
- * reload hands on, and what the page and MainActivity tell it.
+ * tap tells it, and what the page and MainActivity do.
  */
 import type { EngagementEvent } from "@some-ui/engagement"
 import { setEngagementSink } from "@some-ui/engagement"
@@ -10,12 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as EntryModule from "@/lib/practice-entry"
 import { createPracticeEntry } from "@/lib/practice-entry"
-import {
-  HAND_OFF_MS,
-  handOff,
-  takeHandOff,
-  warmHandOff,
-} from "@/lib/practice-entry/hand-off"
 
 const AT = "2026-12-16T12:00:00.000Z"
 const read = {
@@ -74,48 +68,11 @@ describe("ENT2: the practice's own evidence carries its way in", () => {
   })
 })
 
-describe("ENT2: a reminder's reload hands on its way in", () => {
-  beforeEach(() => sessionStorage.clear())
-
-  it("hands the next page a reminder, launched as the tap was, once", () => {
-    handOff("warm", 1_000)
-    expect(takeHandOff(1_500)).toEqual({
-      launch: "warm",
-      mark: { practice: null, way: { route: "reminder" } },
-    })
-    expect(takeHandOff(1_600)).toBeNull()
-  })
-
-  it("is no hand-off once it has waited too long, or isn't one", () => {
-    handOff("cold", 1_000)
-    expect(takeHandOff(1_000 + HAND_OFF_MS + 1)).toBeNull()
-    sessionStorage.setItem("some-ui:practice-entry-hand-off", "{nope")
-    expect(takeHandOff()).toBeNull()
-    sessionStorage.setItem(
-      "some-ui:practice-entry-hand-off",
-      JSON.stringify({ launch: "hot", at: Date.now() })
-    )
-    expect(takeHandOff()).toBeNull()
-  })
-
-  it("is made warm by a later word that the app was open, only while it waits", () => {
-    handOff("cold", 1_000)
-    warmHandOff(1_200)
-    expect(takeHandOff(1_300)?.launch).toBe("warm")
-    // None waiting, or one too old: nothing is written.
-    warmHandOff(2_000)
-    expect(takeHandOff(2_000)).toBeNull()
-    handOff("cold", 1_000)
-    warmHandOff(1_000 + HAND_OFF_MS + 1)
-    expect(takeHandOff(1_000)?.launch).toBe("cold")
-  })
-})
-
 describe("ENT2: the page's runtime, as main.tsx installs it", () => {
   let state: DocumentVisibilityState = "visible"
   beforeEach(() => {
     vi.resetModules()
-    sessionStorage.clear()
+    vi.useFakeTimers()
     state = "visible"
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -123,6 +80,7 @@ describe("ENT2: the page's runtime, as main.tsx installs it", () => {
     })
   })
   afterEach(() => {
+    vi.useRealTimers()
     Reflect.deleteProperty(document, "visibilityState")
     setEngagementSink(null)
   })
@@ -205,19 +163,29 @@ describe("ENT2: the page's runtime, as main.tsx installs it", () => {
   // MainActivity's event is posted to a later turn and the plugin's tap is
   // sent at once, so on a device the page can hear them in either order.
   it.each([
-    ["the word before the tap", ["launch", "tap"]],
-    ["the tap before the word", ["tap", "launch"]],
-  ] as const)(
-    "MainActivity's someui:launch makes a reminder's reload warm, %s",
-    async (_, order) => {
-      const first = await page("/clock")
-      for (const step of order)
-        if (step === "launch") window.dispatchEvent(new Event("someui:launch"))
-        else first.module.handOffReminder()
-      // The reload: a new page at what the reminder opens.
-      vi.resetModules()
-      const second = await page("/practice")
-      expect(ways(second.sent)).toEqual([["reminder", "warm", undefined]])
-    }
-  )
+    ["an open app, the word before the tap", ["launch", "tap"], "warm"],
+    ["an open app, the tap before the word", ["tap", "launch"], "warm"],
+    ["an app it started", ["tap"], "cold"],
+  ] as const)("a reminder is the way in, of %s", async (_, order, launch) => {
+    const { sent, go, module } = await page("/foyer")
+    for (const step of order)
+      if (step === "launch") window.dispatchEvent(new Event("someui:launch"))
+      else {
+        module.markReminder("/practice?say=not-today")
+        go("/practice")
+      }
+    vi.advanceTimersByTime(1_000)
+    expect(ways(sent)).toEqual([["reminder", launch, undefined]])
+  })
+
+  it("a reminder of the screen it opens is a way in at once, and only once", async () => {
+    const { sent, go, module } = await page("/practice")
+    module.markReminder("/practice")
+    vi.advanceTimersByTime(1_000)
+    expect(ways(sent).map(([route]) => route)).toEqual(["direct", "reminder"])
+    go("/practice")
+    go("/sessions/s1")
+    vi.advanceTimersByTime(1_000)
+    expect(ways(sent).map(([route]) => route)).toEqual(["direct", "reminder"])
+  })
 })

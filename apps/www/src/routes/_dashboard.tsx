@@ -302,16 +302,17 @@ const DashboardLayout = (): JSX.Element => {
                 {(!MOBILE_APP || wing?.id === "studio") && <LocIndicator />}
                 <SiteLauncher />
                 {/* The phone's marks, pinned right together whether or not
-                the gear shows (the front desk has none). */}
+                the gear shows (the front desk has none). By the page, so a
+                sheet of one never stays open over the next. */}
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   {MOBILE_APP && <MobileSettingsLink pathname={pathname} />}
                   {/* The wing's sharing mark: where its record is kept, and what waits (LA15). */}
                   {import.meta.env.VITE_DEVICE_BACKEND === "true" && wing && (
-                    <DeviceHomeGlyph wing={wing.id} />
+                    <DeviceHomeGlyph key={pathname} wing={wing.id} />
                   )}
                   {/* Whether this phone is signed in to home, on every screen (SIGNIN1). */}
                   {import.meta.env.VITE_DEVICE_BACKEND === "true" && (
-                    <SignInMark />
+                    <SignInMark key={pathname} />
                   )}
                 </div>
               </header>

@@ -14,6 +14,8 @@
  * desktop web's tabs each have their own; no recording screen ships there.
  */
 
+import { createListeners } from "@some-ui/core-utils"
+
 /** A claim on the microphone; `release` is safe to call twice. */
 export type MicLease = { readonly release: () => void }
 
@@ -22,11 +24,14 @@ export type MicOwner = {
   readonly claim: (holder: string) => MicLease | null
   /** Who holds it now, if anyone. */
   readonly holder: () => string | null
+  /** Settles once nobody holds it, or after `withinMs` all the same. */
+  readonly free: (withinMs: number) => Promise<void>
 }
 
 /** A fresh owner: the phone's is `phoneMicrophone`; tests make their own. */
 export function microphoneOwner(): MicOwner {
   let held: { readonly holder: string } | null = null
+  const freed = createListeners()
   return {
     claim(holder): MicLease | null {
       if (held !== null) return null
@@ -36,11 +41,27 @@ export function microphoneOwner(): MicOwner {
         release: (): void => {
           // Only this claim's own release frees it: a stale lease released
           // late never frees a later holder's.
-          if (held === claim) held = null
+          if (held !== claim) return
+          held = null
+          freed.notify()
         },
       }
     },
     holder: () => held?.holder ?? null,
+    free: (withinMs) =>
+      new Promise((resolve) => {
+        if (held === null) {
+          resolve()
+          return
+        }
+        const done = (): void => {
+          clearTimeout(enough)
+          stop()
+          resolve()
+        }
+        const enough = setTimeout(done, withinMs)
+        const stop = freed.add(done)
+      }),
   }
 }
 
