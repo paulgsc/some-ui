@@ -151,7 +151,8 @@ function endOf({ suggested, verdict, pickId, rule }: Answer): End {
 
 /**
  * Each role my record holds an application or an answer to, by its
- * fingerprint. An answer that names no title may be to any job there; an
+ * fingerprint. An answer that names no title may be to any job there, and
+ * hides only what the run came back from with nothing for me; an
  * application that names none turned down nothing, and hides nothing.
  */
 const heardOf = ({ log }: JobsState): ReadonlyArray<string> => [
@@ -193,13 +194,14 @@ export function everySuggested(
     )
   )
   const heard = heardOf(state)
+  const titled = heard.filter((print) => !isUntitled(print))
   // Older digests are kept only for what I did with them, with days missing.
   const held = byDay.slice(-DIGESTS_KEPT)
   const standsAt = (
     job: SuggestedEvent,
     answer: SuggestedJob["answer"]
   ): SuggestedAt => {
-    if (heard.some((print) => mayBeRole(print, job))) return "had"
+    if (titled.some((print) => mayBeRole(print, job))) return "had"
     // A phone holds the newest digests alone, so one it has no answer to is
     // unanswered only when they go back to the day of its email.
     if (answer === null)
@@ -211,14 +213,16 @@ export function everySuggested(
         .find((d) => d.day === day)
         ?.picks.find((p) => p.id === pickId)
       return pick !== undefined &&
-        !heard.some((print) => mayBeRole(print, pick.posting)) &&
+        !titled.some((print) => mayBeRole(print, pick.posting)) &&
         standingOf(state, day, pickId, today).kind === "open"
         ? "picked"
         : "had"
     }
     const isLate = end === "waits" && lastDayOf(job) < today
     if ((isLate || end === "unread") && pasted.has(job.id)) return "pasted"
-    return isLate ? "late" : end
+    if (isLate) return "late"
+    const isOver = end === "poor" || end === "unread" || end === "closed"
+    return isOver && heard.some((print) => mayBeRole(print, job)) ? "had" : end
   }
   return state.log
     .filter((e): e is SuggestedEvent => e.type === "suggested")

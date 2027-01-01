@@ -301,23 +301,41 @@ describe("a job a board suggested", () => {
     expect(SUGGESTED_WORDS.at("had")).toBe("Already answered")
   })
 
-  it("is hidden by an answer that names no title, and not by an application that names none", () => {
+  it("is hidden by an answer that names no title only where nothing came of it, and never by an application that names none", () => {
     const of = { id: "e", at: "2026-10-31T20:00:00Z", on: TODAY } as const
-    const fingerprint = "alder freight|not stated|not stated"
-    const at = (event: JobEvent): string =>
-      suggestedJobs(
+    const { company } = digest("2026-10-30").picks[0].posting
+    const fingerprint = `${company.toLowerCase()}|not stated|not stated`
+    const rejected: JobEvent = {
+      ...of,
+      type: "outcome",
+      fingerprint,
+      event: "rejected",
+      note: "",
+    }
+    const goingOn: JobEvent = {
+      ...of,
+      type: "going-on",
+      fingerprint,
+      source: "mail",
+    }
+    const at = (event: JobEvent, end: End | null, today = TODAY): string => {
+      const said = end === null ? [] : [["mail-a", end, "nor-0b77"] as const]
+      return suggestedJobs(
         {
-          log: [suggestion("mail-a"), event],
-          digests: [answers("2026-10-31", ["mail-a", "waits"])],
+          log: [suggestion("mail-a", { company }), event],
+          digests: [answers("2026-10-30", ...said)],
         },
-        TODAY
+        today
       )[0].at
-    expect(at({ ...of, type: "going-on", fingerprint, source: "mail" })).toBe(
-      "waits"
-    )
-    expect(
-      at({ ...of, type: "outcome", fingerprint, event: "rejected", note: "" })
-    ).toBe("had")
+    }
+    for (const end of ["picked", "waits"] as const)
+      expect(at(rejected, end)).toBe(end)
+    expect(at(rejected, null)).toBe("new")
+    expect(at(rejected, "waits", "2026-12-05")).toBe("late")
+    for (const end of ["poor", "unread", "closed"] as const) {
+      expect(at(rejected, end)).toBe("had")
+      expect(at(goingOn, end)).toBe(end)
+    }
   })
 
   it("isn't taken for new by an old digest kept for a pick of mine", () => {
