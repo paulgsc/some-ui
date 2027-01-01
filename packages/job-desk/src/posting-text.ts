@@ -58,10 +58,11 @@ const ENDED =
 
 /** Where a page stops being about its job. */
 const FOOTER =
-  /^(?:(?:similar|related|recommended|more|other|browse|explore)\b.{0,30}\b(?:jobs?|roles|positions|openings)\b|jobs by\b|privacy policy\b|about us$|©)/i
+  /^(?:(?:similar|related|recommended|more|other|browse|explore)\b.{0,30}\b(?:jobs?|roles|positions|openings)\b|jobs by\b|privacy policy\b|©)/i
 
 /** A place as a page's head gives it: names, set off by commas, and no sentence or label. */
-const PLACE = /^\p{Lu}[\p{L}.'’ -]*(?:,\s*[\p{L}.'’ -]+){0,2}(?:\s*\([^()]*\))?$/u
+const PLACE =
+  /^\p{Lu}[\p{L}.'’ -]*(?:,\s*[\p{L}.'’ -]+){0,2}(?:\s*\([^()]*\))?$/u
 
 /** How many lines after a posting's title may say where it is, and since when. */
 const HEAD_LINES = 12

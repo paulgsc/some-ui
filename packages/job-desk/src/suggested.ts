@@ -96,7 +96,8 @@ const plain = (value: string): string =>
     .trim()
 
 /** "Hybrid remote in Oakland, CA" is a job in Oakland; "Remote in Oakland, CA" is remote. */
-const IN = /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:\s+work)?\s+in\s+/i
+const IN =
+  /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:(?:\s+work)?\s+in\s+|\s*[-–:|]\s*)/i
 const isRemote = (place: string): boolean =>
   /\bremote\b/i.test(place) && !/^\s*hybrid\b/i.test(place)
 
@@ -109,8 +110,13 @@ const isHome = (said: string): boolean => HOME.test(plain(said))
  * state, or a country other than `HOME`: "Paris, France" is not in Texas.
  */
 function cityOf(place: string): { city: string | null; region: string | null } {
-  const [first = "", ...rest] = place
+  const parts = place
     .replace(IN, "")
+    .replace(/\s*[-–|]\s*(?:hybrid|on-?site|remote)\s*$/i, "")
+    // "Washington DC", with no comma.
+    .replace(/([^,\s])\s+([A-Z]{2})$/, (said, end: string, code: string) =>
+      stateName(code) === null ? said : `${end}, ${code}`
+    )
     .replace(/\s\d{5}(?:-\d{4})?\b/g, "")
     .replace(/\([^()]*\)/g, "")
     .split(",")
@@ -118,6 +124,9 @@ function cityOf(place: string): { city: string | null; region: string | null } {
     .filter(
       (said, i, all) => !(i === 0 && all.length > 2 && /^\s*\d/.test(said))
     )
+  // Some boards write the country first: "US, CA, Oakland".
+  const [first = "", ...rest] =
+    parts.length > 2 && isHome(parts[0] ?? "") ? parts.reverse() : parts
   const regionOf = (said: string): string | null => {
     if (isHome(said)) return null
     const bare = plain(said.replaceAll(".", "")).replace(
@@ -155,9 +164,14 @@ function isThere(
   if (location === NOT_STATED) return true
   // "United States", or "Remote in United States": a remote job open there.
   if (isHome(location.replace(IN, ""))) {
-    return places.some(isHome) || (remote && places.every(isAtHome))
+    return (
+      places.some(isHome) ||
+      (remote && (places.length === 0 || places.some(isAtHome)))
+    )
   }
-  if (isRemote(location)) return remote
+  if (isRemote(location)) {
+    return remote && (places.length === 0 || places.some(isAtHome))
+  }
   const wanted = cityOf(location)
   return places
     .map(cityOf)
@@ -170,9 +184,12 @@ function isThere(
 }
 
 const WAY = String.raw`(?:100%\s*|fully\s+)?(?:remote|hybrid|on-?site)`
-/** "Remote Support Engineer" supports from afar; "Remote Data Engineer" works there. */
+/**
+ * "Remote Support Engineer" supports from afar, and a "Hybrid Cloud Engineer"
+ * builds one, so but for a plain "Remote Data Engineer" a mark must set it off.
+ */
 const WAY_FIRST = new RegExp(
-  String.raw`^\s*${WAY}\b(?!\s+(?:access|control|desktop|hands|monitoring|operations|sensing|support)\b)[\s:|,–-]*`,
+  String.raw`^\s*(?:${WAY}\s*[:|,–-]+\s*|(?:100%\s*|fully\s+)?remote\s+(?!(?:access|control|desktop|hands|monitoring|operations|sensing|support)\b))`,
   "i"
 )
 const WAY_LAST = new RegExp(
@@ -232,13 +249,18 @@ const CUT =
  */
 export function isWhole(description: string): boolean {
   const lines = description
-    .replace(/\[https?:[^\]\s]{1,2000}\]/gi, "")
+    .replace(/\[(?:https?:|\/)[^[\]\s]{1,2000}\]/gi, "")
     .split("\n")
     .map((l) => l.trimEnd())
     .filter((l) => l.trim() !== "")
   if (lines.some((l) => l.length <= 80 && CUT.test(l))) return false
-  const isCutShort = (l: string): boolean => /(?:…|\.{3})$/.test(l)
-  if (lines.some((l, i) => isCutShort(l) && (ITEM.test(l) || i >= lines.length - 3))) {
+  const isCutShort = (l: string): boolean =>
+    /(?:…|\.{3})\W*(?:(?:read|see|show|view) more)?\W*$/i.test(l)
+  if (
+    lines.some(
+      (l, i) => isCutShort(l) && (ITEM.test(l) || i >= lines.length - 3)
+    )
+  ) {
     return false
   }
   return lines.some(
@@ -325,6 +347,8 @@ const isEndOf = (
   { on, posting }: { on: string | null; posting: PagePosting }
 ): boolean =>
   from === "hiring-system" &&
+  // With no place to tell it by, it may be another opening of that name.
+  job.location !== NOT_STATED &&
   on !== null &&
   on >= job.on &&
   posting.postedOn !== null &&
@@ -405,11 +429,13 @@ async function find(
     else tried.push({ link, why })
   }
   const own = matches.filter((m) => m.from === "hiring-system")
-  const best = pick(own.length > 0 ? own : matches)
+  // An ended page of the employer's doesn't stand over a copy still open.
+  const best = pick(own.some((m) => !m.ended) ? own : matches)
   if (best === "several") {
     return { id: job.id, kind: "unreadable", why: "several-are", tried }
   }
-  if (best === null) {
+  // Nor while a site that didn't answer may yet say it is open.
+  if (best === null || (best.ended && isUnanswered)) {
     const why = isUnanswered ? "no-answer" : "none-is-it"
     return { id: job.id, kind: "unreadable", why, tried }
   }

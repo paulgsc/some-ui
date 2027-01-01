@@ -1,4 +1,4 @@
-import { isRecord } from "@some-ui/core-utils"
+import { addDays, isRecord } from "@some-ui/core-utils"
 import robotsParser from "robots-parser"
 import { z } from "zod"
 
@@ -55,6 +55,8 @@ const MAX_REDIRECTS = 3
 const MAX_PAGE = 3_000_000
 /** A title, a company or a place is cut here, before anything searches it. */
 const MAX_PART = 300
+/** More places than any posting seen names. */
+const MAX_PLACES = 100
 
 const REFUSALS: ReadonlySet<number> = new Set([401, 403, 407, 429, 451])
 export const isRefusal = (status: number): boolean => REFUSALS.has(status)
@@ -198,7 +200,7 @@ function jobPostingsIn(html: string): ReadonlyArray<unknown> {
 function said(html: string): string {
   if (/<\/?[a-z][^<>]{0,200}>/i.test(html)) return textOf(html).trim()
   if (/&lt;\/?[a-z]/i.test(html)) return textOf(textOf(html)).trim()
-  return html.split("\n").map(textOf).join("\n").trim()
+  return textOf(html.replaceAll("\n", "<br>")).trim()
 }
 
 /** Countries a place leaves out, since the run's places all are there. */
@@ -240,7 +242,7 @@ const instantOf = (at: string): string =>
 /**
  * The day a page's `validThrough` names, once it is over anywhere, or null
  * while it isn't. Sites write the day as its midnight, in one zone or another,
- * so a time is read as its day; one before the job was posted says nothing.
+ * so a time is read as its day, and given one more; one before the job was posted says nothing.
  */
 function endedOn(
   { validThrough, datePosted }: JobPosting,
@@ -251,7 +253,8 @@ function endedOn(
   const day =
     /^\d{4}-\d{2}-\d{2}/.exec(said)?.[0] ??
     (Number.isNaN(at.getTime()) ? "" : at.toISOString().slice(0, 10))
-  const end = new Date(`${day}T23:59:59-12:00`)
+  if (day === "") return null
+  const end = new Date(`${addDays(day, 1)}T23:59:59-12:00`)
   return end < now && end >= new Date(datePosted) ? day : null
 }
 
@@ -272,9 +275,9 @@ function postingOf(job: JobPosting, url: string): PagePosting {
     p === null ? [] : placesOf(p)
   )
   const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
-    p === null ? [] : [p.name]
+    p === null ? [] : [countryName(p.name)]
   )
-  const places = [...new Set(at.length > 0 ? at : openTo)]
+  const places = [...new Set(at.length > 0 ? at : openTo)].slice(0, MAX_PLACES)
   const description = said(job.description)
   const sections = [
     ["Requirements", job.requirementsSection],
@@ -353,7 +356,8 @@ const pageOf = (url: URL): URL => {
 /** Whether `robots`, a site's `robots.txt`, lets an agent read `url` into a model. */
 function mayRead(robots: string, url: URL): boolean {
   // Content Signals (contentsignals.org): `ai-input=no` keeps it from a model.
-  if (/^[ \t]*content-signal:.*\bai-input[ \t]*=[ \t]*no\b/im.test(robots)) return false
+  if (/^[ \t]*content-signal:.*\bai-input[ \t]*=[ \t]*no\b/im.test(robots))
+    return false
   const rules = robotsParser(new URL("/robots.txt", url).href, robots)
   return AGENTS.every((agent) => rules.isAllowed(url.href, agent) !== false)
 }
