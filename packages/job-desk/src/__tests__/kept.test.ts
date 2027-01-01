@@ -134,6 +134,45 @@ describe("KL1: what leaves the kept label for the trash", () => {
     expect(goes({ mail, withdrawals: [{ outcome: "mail-other" }] })).toBe(true)
   })
 
+  it("keeps one known only by what ties it to others, and changes nothing by them beside its own file", () => {
+    const ties = (on: string, id = ID): MailEvent => ({
+      schema: "some-ui.job-ties/1",
+      id: `ties-${id}`,
+      on,
+      sent: at(on),
+      role: "Clerk",
+      cleaned: 1,
+      sender: null,
+      ties: [],
+    })
+    expect(goes({ mail: [ties(OLD)] })).toBe(false)
+    // Another email's ties say nothing of this one.
+    expect(goes({ mail: [ties(TODAY, "18f00000000000b2")] })).toBe(true)
+    const waiting: MailEvent = {
+      schema: "some-ui.job-waiting/1",
+      id: ASK,
+      company: "Acme",
+      outcome: "interview",
+      on: OLD,
+      sent: at(OLD),
+      note: OUTCOME_NOTES.interview,
+    }
+    // Not the verdict, nor by its own day, in either order.
+    for (const own of [
+      ask(),
+      ask("rejected"),
+      ask("interview", ASK, TODAY),
+      waiting,
+      booking(ID, OLD, QUIET),
+      booking(ID, OLD, addDays(TODAY, 1)),
+    ])
+      for (const on of [OLD, TODAY]) {
+        const without = goes({ mail: [own] })
+        expect(goes({ mail: [own, ties(on)] })).toBe(without)
+        expect(goes({ mail: [ties(on), own] })).toBe(without)
+      }
+  })
+
   it("counts the days of each request of one email", () => {
     const second: StepAnswer = {
       ...answer("scheduled", OLD, addDays(TODAY, 1)),

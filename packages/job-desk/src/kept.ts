@@ -9,6 +9,7 @@ import { daysOf } from "./over"
 import { MessageIdSchema } from "./seen"
 import { parseWith, type Parsed } from "./shared"
 import { type StepWorkInput, withdrawnIn } from "./step-work"
+import { tiedMessage } from "./ties"
 import { messageIn } from "./trash"
 import { ownDay } from "./when"
 
@@ -56,7 +57,7 @@ type Told = {
   readonly of: ReadonlyMap<string, ReadonlySet<string>>
   /** Every day known of each application. */
   readonly days: ReadonlyMap<string, ReadonlyArray<string>>
-  /** The emails something holds whatever its day: taken back, or set for a day nobody gave. */
+  /** The emails something holds whatever its day: taken back, set for a day nobody gave, or known only by what ties them to others. */
   readonly held: ReadonlySet<string>
 }
 
@@ -94,6 +95,7 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
   const of = new Map<string, Set<string>>()
   const days = new Map<string, Array<string>>()
   const held = new Set<string>()
+  const tied = new Set<string>()
   const tells = (message: string, job: string): void => {
     of.set(message, (of.get(message) ?? new Set()).add(job))
   }
@@ -139,11 +141,18 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
         )
         break
       }
+      // It is written beside the message's own file and tells no job and no day.
+      case "some-ui.job-ties/1": {
+        tied.add(tiedMessage(e.id) ?? e.id)
+        break
+      }
       default: {
         assertNever(e)
       }
     }
   }
+  // Ties with nothing beside them: what the email says isn't known, so it stays.
+  for (const message of tied) if (!of.has(message)) held.add(message)
   for (const o of recorded.flatMap((d) => d.outcomes))
     on(ofPrint(o.fingerprint), o.on)
   for (const a of given) on(jobOf(a.outcomeId), sentDay(a.at), a.on ?? null)
@@ -208,7 +217,8 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
  * - Claim: an email is given from the label to the trash only when it was sent
  *   `KEPT_DAYS` ago or more, carries the label itself, is neither in the inbox
  *   nor starred, was not taken back, nor is a booking of one that was, its
- *   step is not set for a day nobody gave, and no day known of its application
+ *   step is not set for a day nobody gave, what ties it to others is not all
+ *   that is kept of it, and no day known of its application
  *   is within the last `QUIET_DAYS` or to come; and never more than
  *   `MAX_FLUSH_PER_RUN` at once.
  * - Family: when it was sent, about the limit; its labels; each day known of
@@ -216,13 +226,15 @@ function toldIn({ mail, recorded, briefs }: KeptInput): Told {
  *   phone, an answer and its day, a booking and its day, a call-off, a
  *   settlement, a live deck), about the quiet days and ahead, in its own email
  *   or another, for each request of one email; a request matched to no
- *   application; a step with no day, by an answer or a booking, and what was
- *   said since; and how many there are, about the most.
+ *   application; what ties an email to others, alone or beside any of these;
+ *   a step with no day, by an answer or a booking, and what was said since; and
+ *   how many there are, about the most.
  * - Tolerance: an answer older than 150 days isn't known, so a day only it gave,
  *   or that I go with none, holds nothing then; and a booking with no day that
  *   it said is done holds its emails for good. An email no kept file names (a
- *   confirmation known already) is tied to no application. Two requests matched to no application
- *   are one step only where a live deck says so. An email I put under the
+ *   confirmation known already) is tied to no application, and with a file of
+ *   ties alone it stays for good. Two requests matched to no application are
+ *   one step only where a live deck says so. An email I put under the
  *   label myself is as any other. Gmail keeps what is trashed 30 days.
  * - Proof: `__tests__/kept.test.ts`.
  */

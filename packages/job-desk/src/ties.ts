@@ -76,7 +76,11 @@ export function parseJobTies(raw: string): Parsed<JobTies> {
 }
 
 /** `ties-<Gmail message id>`. */
-const TIES_ID = /^ties-[0-9a-f]{1,32}$/
+const TIES_ID = /^ties-([0-9a-f]{1,32})$/
+
+/** The Gmail message the ties with `id` are of, or null when it names none. */
+export const tiedMessage = (id: string): string | null =>
+  TIES_ID.exec(id)?.[1] ?? null
 
 /** The mailbox name of the ties with `id`. */
 export const tiesFileName = (id: string): string => `${id}.json`
