@@ -13,7 +13,8 @@ summary. Where the two differ, this one stands.
 
 Beside what `MAIL.md` says may leave the mail, this adds when a step of mine
 is, how and where we meet and the link that joins it, and that an application
-goes on (step 5), each job a board suggests (step 5), the ids of the messages read (step 6), codes that say
+goes on (step 5), each job a board suggests (step 5), the ids of the messages read (step 6), the last day
+of an ask I couldn't be shown (step 5), codes that say
 which emails go together and the job an email names (step 6), and the exact words
 that ask one request, with its attachments' names (step 7).
 
@@ -87,6 +88,19 @@ It hides what it was made from, but not from someone who can read the file and
 already suspects one exact link or site: they can make its code and compare
 (C3179).
 
+**Tell of an ask left in my inbox: off.**
+
+The line above is the switch for one yes or no in step 9's record, `asksLeft`, from
+which the phone says that an email asking something of me couldn't be kept and is still in
+my inbox (C3221). Unless it reads exactly
+`**Tell of an ask left in my inbox: on.**`, no entry of step 6 has `asks` and no
+record has `asksLeft`. It is turned on by a PR that changes this line, once the
+home that reads it runs and I run a phone build that says it; and turned off
+before home goes back to an older build, which can't read such a record.
+
+It speaks only of an email sure to ask something of me. One that is `unsure` for
+any other reason may hold a rejection: the phone is told nothing of it (C1896).
+
 **What it can't see.** The Gmail connector never returns Spam, and may hold
 back mail it finds suspicious without saying so. So this covers the inbox as
 the connector lists it. Never say more than that anywhere.
@@ -137,7 +151,7 @@ mailbox that isn't usable is the one stop that leaves neither.
    run it again. One that can't be fixed is left: go on with `unread`, and the
    end record says the run did part of its work. `found` for that record is
    the number in `unread` plus `later`, now; `null` when nothing could be
-   listed.
+   listed. `again`, when it is there, is for step 5's "An ask left", and counts in none of these.
 
 ## 3. Read each one
 
@@ -283,8 +297,33 @@ no next id: on its `409` the first stands, and counts as kept.
 
 More than nine requests or suggested jobs, an appointment that could be for
 two steps, or a file that can't be made to pass: keep what can be kept, put no
-news, and settle the message as `unsure`. A put that fails is `failed`: go on
+news, and settle the message as `unsure`. While **Tell of an ask left in my inbox** is on,
+"An ask left", below, says when its entry has `asks`. A put that fails is `failed`: go on
 to the next message, and the next check reads this one again.
+
+**An ask left,** only while **Tell of an ask left in my inbox** is on. An `unsure`
+entry has `"asks":{"until":"2027-01-09"}`, or `"asks":{"until":null}`, when all of this
+is certain, and else no `asks`:
+
+- what couldn't be kept is a request, or an appointment for today or later, of an
+  email sent since the start day;
+- nothing in the email, an earlier message quoted in it included, turns me down for
+  any job, or could be read so. Being asked for a step is no such thing, whether an
+  interview, a test, a form or documents, though they say they decide after it; nor
+  is being told I go further, or an offer. When an email asks something and may also turn me
+  down, it has no `asks`;
+- no later mail of that company came: none in `<scratch>/outcome/`, and none in
+  my inbox that a search by the distinctive word of its name finds, whatever it says
+  and whether or not I applied there. When you can't tell, there is some.
+
+`until` is the last day to do what it asks: the day to answer or hand it in by,
+else the day it happens, else `null`.
+
+The ids in `again` are asks an earlier check left. Read each once more after all of `unread`,
+as if it were new: keep what can be kept now, and give it a new entry, which has `asks` only when
+all of the above is still certain. With no time left, leave them: that alone
+makes no run `partly` or `out-of-time`. One left again is no failure for the summary,
+which told of it the first time.
 
 ## 6. Say it is settled
 
@@ -578,6 +617,10 @@ Run `unread` once more, with `<started>` as its last argument. It prints
 ```text
 {"schema":"some-ui.routine-run/1","routine":"mail","startedAt":"<started>","finishedAt":"<now>","outcome":"done","why":null,"found":12,"reached":12,"classes":{"waits":2,"nothing-to-do":9},"unsettled":1,"unreadSince":null,"trash":{"planned":5,"held":1,"tried":4,"seen":4,"refused":0,"unknown":0}}
 ```
+
+When it prints `asksLeft`, add that to the record as printed, last of all
+(`"asksLeft":false`), and `triedAgain` to `found`; when it doesn't, leave it out. A
+`stopped` record never has it. Never say it in the summary.
 
 `done` only when nothing is left unread, with `why` `null`. `partly` when
 something is: `why` is `out-of-time`, or `null` when messages failed or the

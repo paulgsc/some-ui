@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { mailRunFindings, parseMailRun, runName } from "@job-desk/mail-run"
 import {
+  isAsksLeftOn,
   MAX_OLDER_PER_RUN,
   olderFrom,
   parseSeen,
@@ -215,6 +216,42 @@ describe("MAIL-EVERY.md", () => {
     ].map((words) => plain.indexOf(words))
     expect(places).toEqual([...places].sort((x, y) => x - y))
     expect(places[0]).toBeGreaterThan(0)
+  })
+
+  it("tells of an ask left in the inbox only once its line is on, and never of what may be a decision (C3221)", () => {
+    expect(text.match(/^\*\*Tell of an ask left in my inbox: .*$/gm)).toEqual([
+      "**Tell of an ask left in my inbox: off.**",
+    ])
+    expect(isAsksLeftOn(text)).toBe(false)
+    const plain = text.replace(/\s+/g, " ")
+    for (const words of [
+      "no entry of step 6 has `asks` and no record has `asksLeft`",
+      "turned off before home goes back to an older build, which can't read such a record",
+      "once the home that reads it runs and I run a phone build that says it",
+      "may hold a rejection: the phone is told nothing of it",
+      "when all of this is certain, and else no `asks`: - what couldn't be kept is a request, or an appointment for today or later, of an email sent since the start day; - nothing in the email, an earlier message quoted in it included, turns me down for any job, or could be read so.",
+      "Being asked for a step is no such thing, whether an interview, a test, a form or documents, though they say they decide after it; nor is being told I go further, or an offer.",
+      "When an email asks something and may also turn me down, it has no `asks`",
+      "no later mail of that company came",
+      "whatever it says and whether or not I applied there. When you can't tell, there is some.",
+      "which has `asks` only when all of the above is still certain. With no time left, leave them: that alone makes no run `partly` or `out-of-time`. One left again is no failure for the summary",
+      "counts in none of these",
+      "`until` is the last day to do what it asks: the day to answer or hand it in by, else the day it happens, else `null`.",
+      "Read each once more after all of `unread`, as if it were new",
+      'as printed, last of all (`"asksLeft":false`), and `triedAgain` to `found`',
+      "when it doesn't, leave it out. A `stopped` record never has it. Never say it in the summary.",
+    ])
+      expect(plain).toContain(words)
+    const shown = [...text.matchAll(/`"asks":(\{[^`]*\})`/g)].map(
+      ([, asks]) => asks ?? ""
+    )
+    expect(shown).toHaveLength(2)
+    for (const asks of shown)
+      expect(
+        parseSeen(
+          `{"schema":"some-ui.routine-run/1","routine":"mailseen","startedAt":"2027-01-06T15:00:00Z","at":"2027-01-06T15:10:00Z","entries":[{"id":"a1","is":"unsure","by":"opened","asks":${asks}}]}`
+        ).ok
+      ).toBe(true)
   })
 
   it("has no link to an email written (C3114)", () => {

@@ -6,10 +6,19 @@
 // src/seen.ts). <start> is the day every message is accounted for from,
 // and <startedAt> is when this run began.
 // Prints the day to list from; with a listing, what is still unread too; and
-// with <startedAt>, what this run reached.
-import { coverage, listFrom, reachedBy } from "@some-ui/job-desk"
+// with <startedAt>, what this run reached and, while MAIL-EVERY.md has it told,
+// the asks left in the inbox to try again, and whether one is to be told of.
+import {
+  asksLeft,
+  asksToTryAgain,
+  coverage,
+  isAsksLeftOn,
+  listFrom,
+  reachedBy,
+  triedAgain,
+} from "@some-ui/job-desk"
 
-import { listingIn, runDir, runsIn, seenIn } from "./run-dir.mjs"
+import { everyMail, listingIn, runDir, runsIn, seenIn } from "./run-dir.mjs"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/
@@ -28,12 +37,26 @@ const at = runDir(dir)
 const lists = seenIn(at)
 const from = listFrom(start, runsIn(at))
 const listing = listingIn(at)
+const covered =
+  listing === null ? {} : coverage(listing, { start, from }, lists)
 process.stdout.write(
   `${JSON.stringify(
     {
       from,
-      ...(listing === null ? {} : coverage(listing, { start, from }, lists)),
+      ...covered,
       ...(startedAt === undefined ? {} : reachedBy(lists, startedAt)),
+      ...(listing === null || !isAsksLeftOn(everyMail())
+        ? {}
+        : startedAt === undefined
+          ? { again: asksToTryAgain(listing, lists, start) }
+          : {
+              triedAgain: triedAgain(lists, startedAt),
+              asksLeft: asksLeft(listing, lists, {
+                startedAt,
+                now: new Date(),
+                isAllRead: covered.unreadSince === null,
+              }),
+            }),
     },
     null,
     2

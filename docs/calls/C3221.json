@@ -1,0 +1,23 @@
+{
+  "id": "C3221",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/MAIL-EVERY.md",
+    "some-ui:packages/job-desk/src/seen.ts",
+    "some-ui:packages/job-desk/src/mail-run.ts",
+    "server:apps/servers/file_host/src/mail_watch.rs"
+  ],
+  "chose": "Of the mail the check leaves unsettled, the phone is told of one kind: an email that surely asks something of the owner (an interview, a test, a form, documents, an offer) and couldn't be kept in full. It is one yes or no, with no count, day, sender or word; the last day such an email gives stays in the check's own lists. Only a check that has read all that is new, and that very email again, may say yes, from a day after the email was first left, or from the next check when it gives a nearer day. It ends once the email is kept, once a check finds later mail of that company or another message in its thread, once it leaves the inbox, once its last day has passed, or about two weeks on, when it is too old to be listed. What stays untold: every other unsettled email, since it may be a rejection; one that asks something and may also turn the owner down; and any from before the start day. A later rejection that doesn't name the company isn't found. It is off until home and the phone read it.",
+  "options": [
+    "only what surely asks something, as a yes or no (chosen)",
+    "any email left unsettled for three days; rejected: many are news that matched no application or an update that wouldn't open, and the line would send the owner to a rejection",
+    "tell nothing, as before; rejected: a missed request could cost an interview, and the owner never opens the inbox"
+  ],
+  "gray": "The owner wants no rejection put before them and no request missed, and an unsettled email may be either.",
+  "undo": "Set the line in MAIL-EVERY.md to off.",
+  "refs": [
+    "#4548",
+    "#4714"
+  ]
+}

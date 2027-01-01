@@ -11,6 +11,7 @@ import {
   againstMessage,
   briefFindings,
   digestFindings,
+  isAsksLeftOn,
   MAIL_SCHEMAS,
   mailRunFindings,
   parseDecisions,
@@ -25,6 +26,8 @@ import {
   runFindings,
   seenFindings,
 } from "@some-ui/job-desk"
+
+import { everyMail } from "./run-dir.mjs"
 
 const PARSERS = new Map([
   ["some-ui.job-digest/1", parseDigest],
@@ -76,8 +79,22 @@ function check(raw, name, message, held) {
   if (!parsed.ok) return parsed.problem
   if (parse === parseDigest) return digestFindings(parsed.value)
   if (parse === parseJobsRun) return runFindings(parsed.value, name)
-  if (parse === parseMailRun) return mailRunFindings(parsed.value, name)
-  if (parse === parseSeen) return seenFindings(parsed.value, name)
+  if (parse === parseMailRun)
+    return [
+      ...mailRunFindings(parsed.value, name),
+      // A home from before the switch can't read a record that has it.
+      ...("asksLeft" in parsed.value && !isAsksLeftOn(everyMail())
+        ? ["Leave asksLeft out: MAIL-EVERY.md has it off."]
+        : []),
+    ]
+  if (parse === parseSeen)
+    return [
+      ...seenFindings(parsed.value, name),
+      ...(parsed.value.entries.some((e) => e.asks !== undefined) &&
+      !isAsksLeftOn(everyMail())
+        ? ["Leave asks out: MAIL-EVERY.md has it off."]
+        : []),
+    ]
   if (parse === parseMailEvent)
     return putFindings(parsed.value, name, raw, held())
   if (parse === parseJobBrief)

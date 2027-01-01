@@ -7,7 +7,8 @@ import { parseWith, type Parsed } from "./shared"
 /**
  * Which messages the mail check has settled (#4553, C3093), so every new one
  * in the inbox is accounted for. Each check leaves lists of the provider's
- * message ids, each with a coarse class and nothing of the message, in the
+ * message ids, each with a coarse class and nothing of the message but the last
+ * day of an ask that couldn't be kept (`asksLeft`), in the
  * mailbox's `run` folder, a list only after the files its messages gave are
  * kept: what stops halfway stays unread, and the next check reads it.
  *
@@ -71,6 +72,12 @@ const SeenSchema = z.strictObject({
         is: z.enum(CLASSES),
         /** What settled it: its sender and subject alone, or its text. */
         by: z.enum(["listing", "opened"]),
+        /**
+         * Of an `unsure` one: it surely asks something of me, and nothing in
+         * it may be a decision or news (`asksLeft`). `until` is the last day
+         * it gives, or null.
+         */
+        asks: z.strictObject({ until: z.iso.date().nullable() }).optional(),
       })
     )
     .min(1)
@@ -102,6 +109,9 @@ export function seenFindings(list: Seen, name: string): ReadonlyArray<string> {
     findings.push(
       "Only an unrelated message is settled by its sender and subject: open any other."
     )
+  }
+  if (list.entries.some((e) => e.asks !== undefined && e.is !== "unsure")) {
+    findings.push("Only an unsure message says that it asks and wasn't kept.")
   }
   return findings
 }
@@ -202,6 +212,137 @@ export function verdictsOf(
     }
   }
   return new Map([...newest].map(([id, { is }]) => [id, is]))
+}
+
+/** When an ask left in the inbox is told of: this long after it was first left (C3221). */
+const TOLD_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** Whether `MAIL-EVERY.md` has such an ask told of: its line reads exactly so. */
+export const isAsksLeftOn = (text: string): boolean =>
+  text.split("\n").includes("**Tell of an ask left in my inbox: on.**")
+
+/** The messages whose newest entry says they ask something of me and weren't kept, each with that entry's last day and check, and when it was first left so. */
+function leftAsks(lists: ReadonlyArray<Seen>): ReadonlyMap<
+  string,
+  {
+    readonly until: string | null
+    readonly at: number
+    readonly began: number
+    /** When the check of the newest entry began. */
+    readonly lastBegan: number
+  }
+> {
+  const entries = lists
+    .flatMap(({ at, startedAt, entries: of }) =>
+      of.map((e) => ({
+        ...e,
+        at: Date.parse(at),
+        began: Date.parse(startedAt),
+      }))
+    )
+    .sort((a, b) => a.at - b.at)
+  const first = new Map<string, (typeof entries)[number]>()
+  const last = new Map<string, (typeof entries)[number]>()
+  for (const e of entries) {
+    last.set(e.id, e)
+    if (e.asks !== undefined && !first.has(e.id)) first.set(e.id, e)
+  }
+  return new Map(
+    [...last].flatMap(([id, { is, asks, began: lastBegan }]) => {
+      const since = first.get(id)
+      return is !== "unsure" || asks === undefined || since === undefined
+        ? []
+        : [
+            [
+              id,
+              {
+                until: asks.until,
+                at: since.at,
+                began: since.began,
+                lastBegan,
+              },
+            ],
+          ]
+    })
+  )
+}
+
+/**
+ * The asks left in the inbox (`asksLeft`), for a check to read again after all
+ * that is new. They are settled, so none counts as unread since any day: one
+ * may never be kept. None is from before `start`: older mail is read once.
+ */
+export function asksToTryAgain(
+  listing: Listing,
+  lists: ReadonlyArray<Seen>,
+  start: string
+): ReadonlyArray<string> {
+  const left = leftAsks(lists)
+  const inInbox = listing.pages
+    .flatMap((p) => p.threads.flatMap((t) => t.messages))
+    .flatMap((m) => (m.inbox && m.on >= start ? [m.id] : []))
+  return [...new Set(inInbox)].filter((id) => left.has(id))
+}
+
+/** How many of those the check that began at `startedAt` came to: its record's `found` counts them. */
+export function triedAgain(
+  lists: ReadonlyArray<Seen>,
+  startedAt: string
+): number {
+  const began = Date.parse(startedAt)
+  const before = leftAsks(lists.filter((l) => Date.parse(l.startedAt) < began))
+  const own = verdictsOf(lists.filter((l) => Date.parse(l.startedAt) === began))
+  return [...own.keys()].filter((id) => before.has(id)).length
+}
+
+/**
+ * Whether the phone is to say that an email asking something of me couldn't be
+ * kept and is still in my inbox (C3221), by the check that began at
+ * `startedAt`, as of `now`. It is one yes or no. Any other mail left `unsure`
+ * may be a rejection, and the phone is told nothing of it (C1896).
+ *
+ * It is yes only by a check that has read all that is new (`isAllRead`), since
+ * what it hasn't may turn me down, and only for an email it read again itself
+ * (`asksToTryAgain`), its entry still saying that it `asks`: one it finds later
+ * mail of that company to says so no more. The inbox still lists it, its last
+ * day hasn't passed, and its thread has no other message from that day on. It
+ * is told from a day after it was first left, or from the next check when it
+ * gives a day sooner than that.
+ */
+export function asksLeft(
+  listing: Listing,
+  lists: ReadonlyArray<Seen>,
+  {
+    startedAt,
+    now,
+    isAllRead,
+  }: {
+    readonly startedAt: string
+    readonly now: Date
+    readonly isAllRead: boolean
+  }
+): boolean {
+  if (!isAllRead) return false
+  const began = Date.parse(startedAt)
+  const left = leftAsks(lists)
+  return listing.pages
+    .flatMap((p) => p.threads)
+    .some(({ messages }) =>
+      messages.some(({ id, on, inbox }) => {
+        const ask = left.get(id)
+        if (ask?.lastBegan !== began || !inbox) return false
+        if (messages.some((m) => m.id !== id && m.on >= on)) return false
+        const { until } = ask
+        if (until !== null && until < pacificDay(now)) return false
+        const due = ask.at + TOLD_AFTER_MS
+        return (
+          now.getTime() >= due ||
+          (until !== null &&
+            until <= pacificDay(new Date(due)) &&
+            ask.began < began)
+        )
+      })
+    )
 }
 
 /**
