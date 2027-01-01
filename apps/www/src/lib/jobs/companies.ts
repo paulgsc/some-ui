@@ -17,9 +17,15 @@
  * - Proof: `__tests__/companies.test.ts`.
  */
 import type { NextStepKind } from "@some-ui/job-desk"
-import { stepState } from "@some-ui/job-desk"
 
-import { answersOn, booked, goingThrough, overAsks, stepKindOf } from "./briefs"
+import {
+  answersOn,
+  booked,
+  goingThrough,
+  overAsks,
+  stepKindOf,
+  unsaidIn,
+} from "./briefs"
 import type { Company } from "./company-graph"
 import { companiesOf } from "./company-graph"
 import type { Ask } from "./concerns"
@@ -27,7 +33,6 @@ import { asksOf, soonest } from "./concerns"
 import type { Answered, Owed } from "./course"
 import { isYours, replacedAsks, standingAnswers } from "./course"
 import type { FormDrafts } from "./drafts"
-import { hasPassed, settledSteps } from "./last-day"
 import type { JobsState } from "./model"
 
 /** Those of `asks` that are `company`'s. */
@@ -222,17 +227,15 @@ function endingsIn(
   state: JobsState,
   today: string
 ): (id: string) => Ending | null {
-  const answers = answersOn(state, today)
-  const settled = settledSteps(state)
+  const answers = standingAnswers(state.log)
+  const unsaidOf = unsaidIn(state, today)
   const over = overAsks(state)
   return (id) => {
     const answer = answers.get(id)
     if (answer !== undefined && !goingThrough(answer))
       return { how: "answered", answer }
     if (over.has(id)) return { how: "replaced" }
-    const { state: step } = stepState(null, settled.get(id) ?? null)
-    if (step === "lapsed" || step === "done") return { how: step }
-    if (step === "cancelled") return { how: "called-off" }
-    return hasPassed(state, id, today) ? { how: "passed" } : null
+    const how = unsaidOf(id)
+    return how === null ? null : { how }
   }
 }

@@ -376,6 +376,7 @@ export function withoutSlippedPlans(
   )
   const slipped = new Map(
     [...standingAnswers(state.log).values()].flatMap((a) =>
+      (a.answer === "scheduled" || a.answer === "go") &&
       (open.has(a.outcomeId) || unmatched.has(a.outcomeId)) &&
       isPlanSlipped(state, a.outcomeId, today)
         ? [[a.outcomeId, Date.parse(a.at)] as const]

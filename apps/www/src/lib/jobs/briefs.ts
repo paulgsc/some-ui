@@ -49,6 +49,7 @@ import {
 import {
   CALLED_OFF_DAYS,
   hasPassed,
+  isCalledOff,
   lastDay,
   setDayFor,
   settledSteps,
@@ -605,6 +606,27 @@ export type EarlierAsk = {
   readonly unsaid: Unsaid | null
 }
 
+/** How each request ended with nothing said of how it went, by `today` and its id; null for any other. */
+export function unsaidIn(
+  state: JobsState,
+  today: string
+): (id: string) => Unsaid | null {
+  const answers = standingAnswers(state.log)
+  const settled = settledSteps(state)
+  return (id) => {
+    const answer = answers.get(id)
+    if (answer !== undefined && !goingThrough(answer)) return null
+    const { state: step } = stepState(null, settled.get(id) ?? null)
+    if (step === "done") return step
+    const isPast = hasPassed(state, id, today)
+    // What I said since may have it still ahead.
+    if (answer !== undefined && !isPast) return null
+    if (step === "lapsed") return step
+    if (isCalledOff(state, id)) return "called-off"
+    return isPast ? "passed" : null
+  }
+}
+
 /**
  * JT6 (promise, Change-Kind: story, #4642, #4769): each request I answered, and
  * each that is over with nothing said (its day gone by, or my mail has it done
@@ -626,25 +648,7 @@ export function earlierAsks(
   const answers = standingAnswers(state.log)
   const settled = settledSteps(state)
   const over = overAsks(state)
-  const unsaidOf = (id: string): Unsaid | null => {
-    const answer = answers.get(id)
-    if (answer !== undefined && !goingThrough(answer)) return null
-    const mail = settled.get(id)
-    const { state: step } = stepState(null, mail ?? null)
-    if (step === "done") return step
-    // What I said since may have it still ahead.
-    const isAhead = answer !== undefined && !hasPassed(state, id, today)
-    if (isAhead) return null
-    if (step === "lapsed") return step
-    const isOff =
-      step === "cancelled" &&
-      (answer === undefined ||
-        (mail !== undefined &&
-          "sent" in mail &&
-          Date.parse(answer.at) <= Date.parse(mail.sent)))
-    if (isOff) return "called-off"
-    return hasPassed(state, id, today) ? "passed" : null
-  }
+  const unsaidOf = unsaidIn(state, today)
   const all = [
     ...standingOutcomes(state.log),
     ...state.log.flatMap((e) => (e.type === "mail-waiting" ? [e] : [])),

@@ -23,6 +23,7 @@ const on = (day: string): When => ({ day, time: null, until: null, zone: null })
 type Turn =
   | { readonly booked: string | null }
   | { readonly mine: string | null }
+  | "settled"
   | "called-off"
   | "later"
   | "done"
@@ -35,10 +36,19 @@ type Asked = {
   readonly offered?: ReadonlyArray<string>
   /** Whether it matched an application of mine. */
   readonly isMatched?: boolean
+  /** Whether its deck is from before the exact request, with one day: to answer by, or its own. */
+  readonly isOlder?: boolean
 }
 
-function eventOf(turn: Turn, i: number): JobEvent {
-  const at = `2027-01-0${String(3 + i)}T18:00:00Z`
+/** When the first thing after the email happens: before every day named, or once the past one has gone. */
+type From = 3 | 10
+
+function eventOf(turn: Turn, i: number, from: From = 3): JobEvent {
+  // A day apart from the 3rd, an hour apart on the 10th.
+  const at =
+    from === 3
+      ? `2027-01-0${String(3 + i)}T18:00:00Z`
+      : `2027-01-10T${String(18 + i)}:00:00Z`
   const mail = {
     id: `booking-${ID}-f${String(i)}`,
     at,
@@ -53,6 +63,18 @@ function eventOf(turn: Turn, i: number): JobEvent {
     outcomeId: ID,
   } as const
   if (turn === "called-off") return { ...mail, says: "cancelled" }
+  // My mail has it on, and for no day.
+  if (turn === "settled")
+    return {
+      id: `settled-${String(i)}`,
+      at,
+      type: "step-settled",
+      outcomeId: ID,
+      source: "mail",
+      settled: "scheduled",
+      due: PAST,
+      evidence: "invite",
+    }
   if (turn === "later") return { ...mine, answer: "later" }
   if (turn === "done") return { ...mine, answer: "done" }
   if (turn === "no-go") return { ...mine, answer: "no-go", reason: "timing" }
@@ -86,12 +108,43 @@ const rejection: JobEvent = {
 }
 
 const SAMPLES = sampleRequests()
-/** The deck of request `id`, with the days it names. */
+const decks = new Map<string, ReturnType<typeof makeDeck>>()
+/** The deck of request `id`, with the days it names: made once, since each order asks for it. */
 function deckOf(
   id: string,
   asked: Asked,
   replaces: string | null = null
+): ReturnType<typeof makeDeck> {
+  const key = JSON.stringify([id, asked, replaces])
+  const deck = decks.get(key) ?? makeDeck(id, asked, replaces)
+  decks.set(key, deck)
+  return deck
+}
+
+function makeDeck(
+  id: string,
+  asked: Asked,
+  replaces: string | null
 ): { readonly name: string; readonly file: JobBrief } {
+  if (asked.isOlder === true) {
+    const base = sampleBrief()
+    if (base.schema !== "some-ui.job-brief/3") throw new Error("a /3 deck")
+    const [first, ...others] = base.cards
+    const cards: typeof base.cards = [
+      { ...first, kind: asked.kind, by: asked.replyBy ?? null },
+      ...others,
+    ]
+    return {
+      name: `job-brief-${id}.json`,
+      file: {
+        ...base,
+        outcomeId: id,
+        fingerprint: asked.isMatched === false ? null : JOB,
+        outcome: "interview",
+        cards,
+      },
+    }
+  }
   const sample = SAMPLES.find(
     ({ brief }) => requestOf(brief)?.kind === asked.kind
   )
@@ -161,12 +214,20 @@ function stateOf(
         source: "mail",
       },
       askedBy(ID, "2027-01-02T18:00:00Z", asked.isMatched !== false),
-      ...turns.map(eventOf),
+      ...turns.map((turn, i) => eventOf(turn, i)),
       ...more,
     ],
     briefs: [deckOf(ID, asked)],
   }
 }
+
+/** The same, with what was said after it from the day `from`. */
+const stateFrom = (
+  asked: Asked,
+  turns: ReadonlyArray<Turn>,
+  from: From
+): JobsState =>
+  stateOf(asked, [], ...turns.map((turn, i) => eventOf(turn, i, from)))
 
 /** Every list that says what to do, and every place that keeps it, that has `id` on `today`. */
 function placesOf(
@@ -219,30 +280,39 @@ function placesOf(
   }
 }
 
-const ASKED: ReadonlyArray<Asked & { readonly isMatched: boolean }> = (
-  ["interview", "assessment", "reply"] as const
-).flatMap((kind) =>
-  [undefined, PAST, NOW, FAR].flatMap((replyBy) =>
-    [
-      {},
-      ...[PAST, NOW, FAR].map((set) => ({ set })),
-      { offered: [PAST, PAST] },
-      { offered: [PAST, FAR] },
-    ].flatMap((happens) =>
-      [true, false].map((isMatched) => ({
-        kind,
-        isMatched,
-        ...(replyBy === undefined ? {} : { replyBy }),
-        ...happens,
-      }))
-    )
-  )
+const KINDS = ["interview", "assessment", "reply"] as const
+const HAPPENS: ReadonlyArray<Pick<Asked, "set" | "offered">> = [
+  {},
+  ...[PAST, NOW, FAR].map((set) => ({ set })),
+  { offered: [PAST, PAST] },
+  { offered: [PAST, FAR] },
+]
+const ASKED: ReadonlyArray<Asked> = KINDS.flatMap((kind) =>
+  [undefined, PAST, NOW, FAR].flatMap((replyBy) => {
+    const by = replyBy === undefined ? {} : { replyBy }
+    return [
+      ...HAPPENS.map((happens) => ({ kind, ...by, ...happens })),
+      ...(replyBy === undefined ? [] : [{ kind, ...by, isOlder: true }]),
+    ]
+  })
 )
+/** Few enough to take three things after each: no day, one gone, and one ahead, each way they say it. */
+const FEW: ReadonlyArray<Asked> = (
+  ["interview", "assessment"] as const
+).flatMap((kind) => [
+  { kind },
+  { kind, replyBy: PAST },
+  { kind, set: PAST },
+  { kind, set: FAR },
+  { kind, offered: [PAST, PAST] },
+  { kind, replyBy: PAST, isOlder: true },
+])
 const TURN: ReadonlyArray<Turn> = [
   { booked: PAST },
   { booked: NOW },
   { booked: FAR },
   { booked: null },
+  "settled",
   { mine: PAST },
   { mine: FAR },
   { mine: null },
@@ -251,123 +321,245 @@ const TURN: ReadonlyArray<Turn> = [
   "done",
   "no-go",
 ]
-/** Every order of up to two things after it was asked. */
-const TURNS: ReadonlyArray<ReadonlyArray<Turn>> = [
+/** Every order of up to two things after it was asked, and of three. */
+const PAIRS: ReadonlyArray<ReadonlyArray<Turn>> = [
   [],
   ...TURN.map((a) => [a]),
   ...TURN.flatMap((a) => TURN.map((b) => [a, b])),
 ]
+const TRIPLES: ReadonlyArray<ReadonlyArray<Turn>> = TURN.flatMap((a) =>
+  TURN.flatMap((b) => TURN.map((c) => [a, b, c]))
+)
 
-/** Every day anyone named of it. */
-const daysIn = (
+/** The day a turn gives: null for one with none, undefined for one that says nothing of when. */
+const dayOf = (turn: Turn): string | null | undefined =>
+  turn === "settled"
+    ? null
+    : typeof turn === "string"
+      ? undefined
+      : "mine" in turn
+        ? turn.mine
+        : turn.booked
+const isTheirs = (turn: Turn): boolean =>
+  typeof turn === "object" && "booked" in turn
+const isMine = (turn: Turn): boolean =>
+  typeof turn === "object" && "mine" in turn
+const newestDay = (turns: ReadonlyArray<Turn>): string | undefined =>
+  turns.flatMap((t) => dayOf(t) ?? []).at(-1)
+
+type Expected =
+  /** I ended it: off every list, but for a day still ahead (JT9). */
+  | { readonly is: "ended"; readonly mayBeAhead: boolean }
+  /** On a list, or off every one and kept: its days, or none known. */
+  | { readonly is: "open" | "passed" }
+
+/**
+ * What is to become of a request on `TODAY`, read straight off what was said:
+ * only what came after the last call-off counts, and of that the newest day of
+ * each of us.
+ */
+function expectedOf(
   asked: Asked,
-  turns: ReadonlyArray<Turn>
-): ReadonlyArray<string> =>
-  [
+  turns: ReadonlyArray<Turn>,
+  from: From
+): Expected {
+  const answer = turns.filter((t) => isMine(t) || t === "done" || t === "no-go")
+  const named = [
     asked.replyBy,
     asked.set,
     ...(asked.offered ?? []),
-    ...turns.map((t) => dayOf(t)),
-  ].filter((day) => day !== undefined && day !== null)
+    newestDay(turns),
+  ]
+  const last = answer.at(-1)
+  if (last === "no-go") return { is: "ended", mayBeAhead: false }
+  if (last === "done") {
+    const ahead = [...named, ...turns.map(dayOf)].some(
+      (day) => typeof day === "string" && day >= TODAY
+    )
+    // Called off since, with nothing but an older deck's one day to tell
+    // whether it was ahead, it is said for its week.
+    const isSaid =
+      asked.isOlder === true &&
+      turns.lastIndexOf("called-off") > turns.lastIndexOf("done")
+    return { is: "ended", mayBeAhead: ahead || isSaid }
+  }
+  const off = turns.lastIndexOf("called-off")
+  // My mail's word that it is on is no booking: a call-off stands over it.
+  const since = turns
+    .slice(off + 1)
+    .filter((t, i, all) =>
+      t === "settled" && off >= 0
+        ? all.slice(0, i).some((u) => isMine(u) || isTheirs(u))
+        : true
+    )
+  const spoke = since.filter((t) => dayOf(t) !== undefined)
+  const isPast = (days: ReadonlyArray<string | undefined>): boolean => {
+    const known = days.filter((day) => day !== undefined)
+    return known.length > 0 && known.every((day) => day < TODAY)
+  }
+  /** Said to be on for no day, once every day known had gone. */
+  const isForAnother = (said: ReadonlyArray<Turn>): boolean => {
+    const on = said.filter((t) => dayOf(t) !== undefined).at(-1)
+    return from === 10 && on !== undefined && dayOf(on) === null
+  }
+  if (off >= 0 && spoke.length === 0) {
+    const first = turns.indexOf("called-off")
+    // What it was set for before the last call-off that ended something.
+    const ends = turns.flatMap((t, i) => (t === "called-off" ? [i] : []))
+    for (const end of ends.reverse()) {
+      const start = turns.lastIndexOf("called-off", end - 1)
+      const before =
+        end === 0 ? [] : turns.slice(start < end ? start + 1 : 0, end)
+      const isFirst = end === first
+      const theirs =
+        newestDay(before.filter(isTheirs)) ?? (isFirst ? asked.set : undefined)
+      const mine = newestDay(before.filter(isMine))
+      const days =
+        theirs === undefined && mine === undefined
+          ? isFirst
+            ? (asked.offered ?? [])
+            : []
+          : [theirs, mine]
+      const isBookedThen = before.some(
+        (t) => isMine(t) || isTheirs(t) || (t === "settled" && isFirst)
+      )
+      if (!isFirst && !isBookedThen) continue
+      // Said for a week, which every one of these is in.
+      return {
+        is: isPast(days) && !isForAnother(before) ? "passed" : "open",
+      }
+    }
+  }
+  const isBooked = spoke.length > 0
+  const isAnew = off >= 0
+  const theirs =
+    newestDay(since.filter(isTheirs)) ?? (isAnew ? undefined : asked.set)
+  const mine = newestDay(since.filter(isMine))
+  const offered =
+    isAnew || newestDay(since.filter(isTheirs)) !== undefined
+      ? []
+      : (asked.offered ?? [])
+  const by = isAnew ? undefined : asked.replyBy
+  if (isForAnother(since)) return { is: "open" }
+  if (asked.kind === "interview" && isBooked)
+    return {
+      is: isPast(
+        theirs === undefined && mine === undefined ? offered : [theirs, mine]
+      )
+        ? "passed"
+        : "open",
+    }
+  const due = [theirs, by, ...offered]
+  // My own plan is no day of theirs, and ends nothing while they hold to it.
+  const isOff = turns.filter((t) => isTheirs(t) || t === "called-off").at(-1)
+  if (due.every((day) => day === undefined) && isOff !== "called-off")
+    return { is: "open" }
+  return { is: isPast([...due, mine]) ? "passed" : "open" }
+}
 
-/** The day a turn gives: null for one booked with none, undefined for any other. */
-const dayOf = (turn: Turn | undefined): string | null | undefined =>
-  turn === undefined || typeof turn === "string"
-    ? undefined
-    : "mine" in turn
-      ? turn.mine
-      : turn.booked
-
-/** Whether I planned work they gave no day for, by what was said last, and its day has gone. */
-function isSlipped(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
-  const theirs = turns.filter(
-    (t) => t === "called-off" || (typeof t === "object" && "booked" in t)
+/** Whether Record and the company's Earlier say the same of how it ended. */
+function isToldOnce(state: JobsState): boolean {
+  const record = earlierAsks(state, TODAY, Infinity).asks.find(
+    (a) => a.outcomeId === ID
   )
-  const answers = turns.filter(
-    (t) =>
-      t === "done" || t === "no-go" || (typeof t === "object" && "mine" in t)
+  const page = companyPage(state, {}, TODAY, ID)?.earlier.find(
+    (e) => e.id === ID
   )
   return (
-    asked.kind !== "interview" &&
-    daysIn(asked, theirs).length === 0 &&
-    !theirs.includes("called-off") &&
-    dayOf(answers.at(-1)) === PAST
+    record === undefined ||
+    page === undefined ||
+    page.ending.how === (record.unsaid ?? "answered")
   )
 }
 
-/** Whether a call or an interview has no day now: called off since any was given, or booked with none. */
-function isUndated(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
-  if (asked.kind !== "interview")
-    return (
-      turns.includes("called-off") ||
-      (daysIn(asked, []).length === 0 && dayOf(turns.at(-1)) === null)
-    )
-  const off = turns.lastIndexOf("called-off")
-  const since = turns.slice(off + 1)
-  const dayBefore = off < 0 && (asked.set ?? asked.offered) !== undefined
-  const isBooked = since.some((t) => dayOf(t) !== undefined)
+/** What the lists have wrong of `asked`, once `turns` were said. */
+function wrongOf(
+  asked: Asked,
+  turns: ReadonlyArray<Turn>,
+  from: From
+): ReadonlyArray<string> {
+  const state = stateFrom(asked, turns, from)
+  const { todo, kept } = placesOf(state)
+  const expected = expectedOf(asked, turns, from)
+  const isAhead = todo.every((t) => t === "coming-up" || t === "company-booked")
+  const [onToday, onPage] = [
+    todo.includes("today") || todo.includes("coming-up"),
+    todo.includes("company") || todo.includes("company-booked"),
+  ]
+  const isRight =
+    onToday === onPage &&
+    isToldOnce(state) &&
+    (todo.length > 0 || kept.length === 2) &&
+    (expected.is === "ended"
+      ? todo.length === 0 || (expected.mayBeAhead && isAhead)
+      : expected.is === "open"
+        ? todo.length > 0
+        : todo.length === 0)
+  return isRight
+    ? []
+    : [
+        JSON.stringify({
+          asked,
+          turns,
+          from,
+          expected: expected.is,
+          todo,
+          kept,
+        }),
+      ]
+}
+
+/** Whether I planned work they gave no day for, by what was said last, and its day has gone. */
+function isSlipped(asked: Asked, turns: ReadonlyArray<Turn>): boolean {
+  const theirs = turns.filter((t) => t === "called-off" || isTheirs(t))
+  const answers = turns.filter(
+    (t) => t === "done" || t === "no-go" || isMine(t)
+  )
+  const last = answers.at(-1)
   return (
-    (isBooked || off >= 0) &&
-    !dayBefore &&
-    !since.some((t) => typeof dayOf(t) === "string")
+    asked.kind !== "interview" &&
+    [asked.replyBy, asked.set, asked.offered, newestDay(theirs)].every(
+      (day) => day === undefined
+    ) &&
+    !theirs.includes("called-off") &&
+    last !== undefined &&
+    dayOf(last) === PAST
   )
 }
 
 describe("what has passed (JT10)", () => {
   // One matched to no application goes the same way, so one turn is enough there.
-  const all = ASKED.flatMap((asked) =>
-    TURNS.filter((turns) => asked.isMatched || turns.length < 2).map(
-      (turns) => ({ asked, turns, state: stateOf(asked, turns) })
-    )
+  const all = [
+    ...ASKED.flatMap((asked) => PAIRS.map((turns) => ({ asked, turns }))),
+    ...ASKED.flatMap((asked) =>
+      PAIRS.filter((turns) => turns.length < 2).map((turns) => ({
+        asked: { ...asked, isMatched: false },
+        turns,
+      }))
+    ),
+  ].map((one) => ({ ...one, state: stateOf(one.asked, one.turns) }))
+
+  it.each([3, 10] as const)(
+    "is on a list till every day that stands has gone, and then in Record and under Earlier, in every order of two things said from the %ith",
+    (from) => {
+      const wrong = all.flatMap(({ asked, turns }) =>
+        wrongOf(asked, turns, from)
+      )
+      expect(wrong.slice(0, 8)).toEqual([])
+    },
+    60_000
   )
 
-  it("leaves every list once every day named has gone, and is kept in Record and under Earlier", () => {
-    const wrong = all.flatMap(({ asked, turns, state }) => {
-      const days = daysIn(asked, turns)
-      if (days.length === 0 || days.some((day) => day >= TODAY)) return []
-      if (isUndated(asked, turns) || isSlipped(asked, turns)) return []
-      const { todo, kept } = placesOf(state)
-      return todo.length === 0 && kept.length === 2
-        ? []
-        : [{ asked, turns, todo, kept }]
-    })
-    expect(wrong.slice(0, 8).map((w) => JSON.stringify(w))).toEqual([])
-  })
-
-  it("leaves none while the newest day given is today or later, or none is, unless I ended it or they called it off", () => {
-    const wrong = all.flatMap(({ asked, turns, state }) => {
-      if (
-        turns.some((t) => t === "done" || t === "no-go" || t === "called-off")
+  it.each([3, 10] as const)(
+    "is so in every order of three things said from the %ith",
+    (from) => {
+      const wrong = FEW.flatMap((asked) =>
+        TRIPLES.flatMap((turns) => wrongOf(asked, turns, from))
       )
-        return []
-      const isCall = asked.kind === "interview"
-      const spoke = turns.filter((t) => dayOf(t) !== undefined)
-      const isMine = (t: Turn | undefined): boolean =>
-        typeof t === "object" && "mine" in t
-      const withDay = spoke.filter((t) => typeof dayOf(t) === "string")
-      // Theirs by their newest word, and mine beside it, whoever spoke last;
-      // of a test, only what I said last is my plan.
-      const their = dayOf(withDay.filter((t) => !isMine(t)).at(-1)) ?? asked.set
-      const mine = dayOf((isCall ? withDay : spoke).filter(isMine).at(-1))
-      const set = [
-        ...(their === undefined ? [] : [their]),
-        ...(mine === undefined ? [] : [mine]),
-      ].filter((day) => day !== null)
-      const until = [
-        ...set,
-        ...((isCall ? set.length > 0 : their !== undefined)
-          ? []
-          : (asked.offered ?? [])),
-        // To answer by: met once a call is booked, and never by a plan to do a test.
-        ...(isCall && spoke.length > 0 ? [] : [asked.replyBy ?? []].flat()),
-      ]
-      const isOpen = until.length === 0 || until.some((day) => day >= TODAY)
-      if (!isOpen) return []
-      const { todo } = placesOf(state)
-      return todo.length > 0 ? [] : [{ asked, turns }]
-    })
-    expect(wrong.slice(0, 8).map((w) => JSON.stringify(w))).toEqual([])
-  })
+      expect(wrong.slice(0, 8)).toEqual([])
+    },
+    60_000
+  )
 
   it("waits on me again once a day I planned work they gave no day for has gone", () => {
     const slipped = all.filter(({ asked, turns }) => isSlipped(asked, turns))
@@ -376,13 +568,13 @@ describe("what has passed (JT10)", () => {
       const { todo } = placesOf(state)
       const why = JSON.stringify({ asked, turns })
       // One my mail has booked is going on, with no day now.
-      if (turns.some((t) => typeof t === "object" && "booked" in t))
+      if (turns.some((t) => t === "settled" || isTheirs(t)))
         expect(todo, why).toContain("coming-up")
       else {
         expect(todo, why).toEqual([
           "today",
           "company",
-          ...(asked.isMatched ? ["application"] : []),
+          ...(asked.isMatched === false ? [] : ["application"]),
         ])
         const ask = asksOf(state, {}, TODAY).find((a) => a.id === ID)
         expect(ask?.day, why).toBeNull()
@@ -400,6 +592,12 @@ describe("what has passed (JT10)", () => {
     }
   })
 
+  it("is Coming up alone on the day I planned it", () => {
+    const state = stateOf({ kind: "assessment" }, [{ mine: NOW }])
+    expect(placesOf(state).todo).toEqual(["coming-up", "company-booked"])
+    expect(placesOf(state, NEXT).todo).not.toContain("coming-up")
+  })
+
   it("says of such a plan what I said, and no more, once its job ended (C1896)", () => {
     const asked = { kind: "reply" } as const
     const state = stateOf(asked, [{ mine: PAST }], rejection)
@@ -408,22 +606,6 @@ describe("what has passed (JT10)", () => {
       state: "scheduled",
       on: PAST,
     })
-  })
-
-  it("is on a list, or else in Record and under Earlier, and on Today and a company's page the same", () => {
-    const wrong = all.filter(({ state }) => {
-      const { todo, kept } = placesOf(state)
-      const [onToday, onPage] = [
-        todo.includes("today") || todo.includes("coming-up"),
-        todo.includes("company") || todo.includes("company-booked"),
-      ]
-      return (todo.length === 0 && kept.length < 2) || onPage !== onToday
-    })
-    expect(
-      wrong
-        .slice(0, 8)
-        .map(({ asked, turns }) => JSON.stringify({ asked, turns }))
-    ).toEqual([])
   })
 
   it("is the same whether or not its job was turned down since (C1896)", () => {
@@ -440,7 +622,7 @@ describe("what has passed (JT10)", () => {
         .slice(0, 8)
         .map(({ asked, turns }) => JSON.stringify({ asked, turns }))
     ).toEqual([])
-  })
+  }, 60_000)
 
   const listed = (
     asked: Asked,
@@ -724,6 +906,17 @@ describe("what has passed (JT10)", () => {
         mails("2027-01-07T18:00:00Z", PAST, "video")
       ),
       TODAY,
+      false,
+    ],
+    [
+      "one moved sooner, then called off, once the day it was last set for has gone",
+      stateOf(
+        { ...interview, set: "2027-03-01" },
+        [],
+        mails("2027-01-04T18:00:00Z", NEXT),
+        callsOff("2027-01-05T18:00:00Z")
+      ),
+      "2027-01-12",
       false,
     ],
     [
