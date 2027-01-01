@@ -523,23 +523,62 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     return true
   }
 
+  /**
+   * Answers `outcomeId`, with what I read on its board when given (#4715):
+   * both or neither, the answer a moment later, so the run sees it came after.
+   */
+  const answerWith = (
+    outcomeId: string,
+    answer: Answer,
+    note: string | undefined,
+    read: { asks: string | null } | null
+  ): boolean => {
+    const answered: Draft = {
+      type: "answered",
+      outcomeId,
+      ...answer,
+      ...(note?.trim() ? { note: note.trim() } : {}),
+      ...saidWhy(outcomeId, answer),
+    }
+    if (read === null) return record(answered)
+    const first = stamp()
+    const isKept = commit({
+      type: "record-all",
+      events: [
+        {
+          event: { type: "message-read", outcomeId, asks: read.asks },
+          stamp: first,
+        },
+        {
+          event: answered,
+          stamp: {
+            ...stamp(),
+            at: new Date(Date.parse(first.at) + 1).toISOString(),
+          },
+        },
+      ],
+    })
+    if (isKept) setDraft(askOwner(outcomeId), null)
+    return isKept
+  }
+
   const answerOutcome: JobsRuntime["answerOutcome"] = (
     outcomeId,
     answer = { answer: "done" },
     note
   ) => {
     // A paste I hadn't sent off goes with the ask's draft, so the record takes
-    // it first. Answered after, it asks for no draft.
+    // it too. Home trims U+0085, and would refuse one left with nothing.
     const typed = draftOf(drafts, askOwner(outcomeId), "ask")?.asks?.trim()
-    if (answer.answer !== "later" && typed)
-      record({ type: "message-read", outcomeId, asks: typed })
-    return record({
-      type: "answered",
+    const isPaste = (typed ?? "").replace(/\u0085/g, "").trim() !== ""
+    return answerWith(
       outcomeId,
-      ...answer,
-      ...(note?.trim() ? { note: note.trim() } : {}),
-      ...saidWhy(outcomeId, answer),
-    })
+      answer,
+      note,
+      answer.answer !== "later" && typed !== undefined && isPaste
+        ? { asks: typed }
+        : null
+    )
   }
 
   const read = async (file: Blob, pick: number): Promise<void> => {
@@ -860,12 +899,12 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
       }),
     answerOutcome,
     readMessage: (outcomeId, asks): boolean => {
-      const said = asks === null ? null : asks.trim()
-      if (!record({ type: "message-read", outcomeId, asks: said })) return false
       const owner = askOwner(outcomeId)
       const draft = draftOf(drafts, owner, "ask")
-      if (said === null)
-        return answerOutcome(outcomeId, { answer: "done" }, draft?.note)
+      if (asks === null)
+        return answerWith(outcomeId, { answer: "done" }, draft?.note, { asks })
+      if (!record({ type: "message-read", outcomeId, asks: asks.trim() }))
+        return false
       // The paste is kept: what I began of an answer stays as it was.
       if (draft !== null)
         setDraft(owner, askDraftOrNone({ ...draft, asks: null }))

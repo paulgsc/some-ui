@@ -6,7 +6,7 @@
  * the ask's draft, so nothing here holds a copy of either.
  */
 import type { JSX } from "react"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { assertNever, cn } from "@some-ui/core-utils"
 import type { Board } from "@some-ui/job-desk"
 import { MAX_ASKS } from "@some-ui/job-desk"
@@ -42,6 +42,7 @@ const Paste = ({
   board: Board
   typed: string
   takes: boolean
+  /** Whether the request is answered: the field and its room stay, with nothing more to do there. */
   isOver: boolean
   /** Whether one was pasted before, which shutting the field goes back to. */
   isAgain: boolean
@@ -60,6 +61,7 @@ const Paste = ({
           id={id}
           placeholder={W.paste}
           value={typed}
+          readOnly={isOver}
           maxLength={MAX_ASKS}
           rows={4}
           className="max-h-60"
@@ -70,7 +72,7 @@ const Paste = ({
       </div>
       <p className="text-muted-foreground text-xs">{W.what(board)}</p>
       {takes ? (
-        <div className="flex flex-wrap gap-2">
+        <div className={cn("flex flex-wrap gap-2", isOver && "invisible")}>
           {isAgain && (
             <Button
               type="button"
@@ -98,7 +100,7 @@ const Paste = ({
           )}
         </div>
       ) : (
-        !isOver && <p className="text-sm font-medium">{W.notYet}</p>
+        <p className="text-sm font-medium">{W.notYet}</p>
       )}
     </div>
   )
@@ -107,7 +109,7 @@ const Paste = ({
 export const BoardMessageCard = ({
   board,
   message,
-  typed,
+  typed: typedNow,
   takes,
   isOver,
   isFirst,
@@ -120,7 +122,7 @@ export const BoardMessageCard = ({
   typed: string | null
   /** Whether home takes what I paste. */
   takes: boolean
-  /** Whether its request waits on me no more: what I typed stays, with no way on from it. */
+  /** Whether its request waits on me no more. */
   isOver: boolean
   /** Whether it stands before the way to the board. */
   isFirst: boolean
@@ -128,6 +130,11 @@ export const BoardMessageCard = ({
   /** Keeps what it asks, or null when it asks for nothing. */
   onRead: (asks: string | null) => void
 }): JSX.Element | null => {
+  // What I had typed as I answered stays in the field while I look, so the
+  // answers under it don't move (HS1). The record has it.
+  const [typedLast, setTypedLast] = useState<string | null>(null)
+  if (!isOver && typedNow !== typedLast) setTypedLast(typedNow)
+  const typed = isOver ? (typedNow ?? typedLast) : typedNow
   const isUnread = message.is === "unread"
   // Nothing is offered that home can't take, but what I began stays.
   if (isUnread && !takes && typed === null) return null
@@ -143,7 +150,7 @@ export const BoardMessageCard = ({
     />
   )
   const reopen = (words: string, asks: string): JSX.Element | null =>
-    typed === null && (takes || isOver) ? (
+    typed === null && takes ? (
       <Button
         type="button"
         size="sm"

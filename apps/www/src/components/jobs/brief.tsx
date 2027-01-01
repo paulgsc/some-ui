@@ -517,7 +517,7 @@ export const BriefScreen = ({
         view.board,
         message.now,
         said === null ? draft.openedOn : null,
-        isOwed && (takesMessage || draft.asks !== null)
+        takesMessage || draft.asks !== null
       )
     : null
   const names = view.names
@@ -641,7 +641,7 @@ export const BriefScreen = ({
                     board={view.board}
                     message={message.now}
                     typed={draft.asks}
-                    takes={takesMessage && isOwed}
+                    takes={takesMessage}
                     isOver={!isOwed}
                     isFirst={message.atOpen.is === "drafted"}
                     onType={(asks) => keepDraft(outcomeId, { ...draft, asks })}

@@ -158,6 +158,36 @@ describe("boardMessage", () => {
     p.jobs.keeping.merged([theirs("shared"), theirs("arrived")], false, 0)
     expect(p.on("2026-12-18")).toMatchObject({ isLate: false })
     expect(p.on("2026-12-19")).toMatchObject({ isLate: true })
+    // Another phone's file has nothing of a paste still on this one.
+    const q = phone()
+    q.jobs.readMessage(ASK, ASKS)
+    q.jobs.keeping.merged([theirs("shared"), theirs("arrived")], false, 0)
+    expect(q.on("2026-12-20")).toMatchObject({ isHome: false })
+  })
+
+  it("isn't late by a file this phone made before another's paste reached it", () => {
+    const p = phone()
+    p.clock.now = "2026-12-13T20:00:00.000Z"
+    p.jobs.addOutcome("acme|data analyst|remote", "viewed")
+    p.file()
+    p.jobs.keeping.merged(
+      [
+        {
+          id: "m",
+          at: "2026-12-12T20:00:00Z",
+          type: "message-read",
+          outcomeId: ASK,
+          asks: ASKS,
+        },
+      ],
+      false,
+      0
+    )
+    expect(p.on("2026-12-17")).toMatchObject({ isHome: true, isLate: false })
+    p.clock.now = "2026-12-17T20:00:00.000Z"
+    p.file()
+    expect(p.on("2026-12-18")).toMatchObject({ isLate: false })
+    expect(p.on("2026-12-19")).toMatchObject({ isLate: true })
   })
 
   it("isn't in a file that was on its way when I pasted it", () => {
@@ -380,6 +410,44 @@ describe("readMessage", () => {
       const typed = draftOf(drafts, askOwner(ASK), "ask")?.asks ?? null
       expect(typed).toBe(isOver ? null : ASKS)
     }
+  })
+
+  it("records the paste and the answer together or not at all, the answer after it", () => {
+    const base = inMemoryStorage()
+    let room = Number.POSITIVE_INFINITY
+    const p = phone({
+      get length() {
+        return base.length
+      },
+      key: (i: number) => base.key(i),
+      getItem: (key: string) => base.getItem(key),
+      removeItem: (key: string): void => base.removeItem(key),
+      clear: (): void => base.clear(),
+      setItem: (key: string, value: string): void => {
+        if (value.length > room) throw new Error("full")
+        base.setItem(key, value)
+      },
+    })
+    const long = "a".repeat(5000)
+    p.jobs.draft(askOwner(ASK), { ...DRAFT, asks: long })
+    const log = JSON.stringify(p.jobs.getSnapshot().state).length
+    room = log + 3000
+    expect(p.jobs.answerOutcome(ASK)).toBe(false)
+    expect(p.jobs.getSnapshot().problem).not.toBeNull()
+    expect(p.jobs.getSnapshot().state.log).toHaveLength(1)
+    expect(
+      draftOf(p.jobs.getSnapshot().drafts, askOwner(ASK), "ask")?.asks
+    ).toBe(long)
+    room = Number.POSITIVE_INFINITY
+    expect(p.jobs.answerOutcome(ASK)).toBe(true)
+    const [, read, answered] = p.jobs.getSnapshot().state.log
+    expect(Date.parse(answered.at)).toBeGreaterThan(Date.parse(read.at))
+  })
+
+  it("answers though what I typed is nothing home would keep", () => {
+    const p = phone()
+    p.jobs.draft(askOwner(ASK), { ...DRAFT, asks: "\u0085" })
+    expect(p.jobs.answerOutcome(ASK)).toBe(true)
   })
 
   it("opens a form's draft from before there was a field", () => {

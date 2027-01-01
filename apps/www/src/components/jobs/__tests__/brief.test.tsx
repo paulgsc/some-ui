@@ -1728,7 +1728,6 @@ describe("a message on a job board, pasted here (#4715)", () => {
       { type: "message-read", asks: null },
       { type: "answered", outcomeId: "mail-n1", answer: "done" },
     ])
-    expect(screen.queryByLabelText("What they wrote")).toBeNull()
   })
 
   it("goes from the paste to the copied draft, saying where it is on the way", async () => {
@@ -1881,9 +1880,33 @@ describe("a message on a job board, pasted here (#4715)", () => {
       )
     })
     expect(field().value).toBe(ASKS)
-    expect(screen.queryByRole("button", { name: "Draft an answer" })).toBeNull()
+    expect(button("Draft an answer").parentElement?.className).toContain(
+      "invisible"
+    )
+    expect(field().readOnly).toBe(true)
     expect(screen.queryByText(/Home needs updating/)).toBeNull()
   })
+
+  it.each([
+    ["I’ve dealt with it there", ""],
+    ["I’ve dealt with it there", ASKS],
+    ["It asked for nothing", ""],
+  ])(
+    "keeps the field's room when I tap %s over %j, till I come back",
+    async (tap, typed) => {
+      await showMessage()
+      if (typed !== "") type(typed)
+      const heading = "Did they ask for something?"
+      fireEvent.click(button(tap))
+      expect(screen.getByText(heading)).toBeTruthy()
+      expect(field().value).toBe(typed)
+      expect(field().readOnly).toBe(true)
+      cleanup()
+      const { BriefScreen } = await import("@/components/jobs/brief")
+      render(<BriefScreen outcomeId="mail-n1" card={LAST} onCard={vi.fn()} />)
+      expect(screen.queryByText(heading)).toBeNull()
+    }
+  )
 
   it("keeps the suggestion where it is while I look, and says so when a paste couldn't be kept", async () => {
     const jobs = await showMessage()
