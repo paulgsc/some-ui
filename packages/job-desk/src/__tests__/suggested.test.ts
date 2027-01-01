@@ -412,7 +412,8 @@ describe("findSuggested", () => {
         refused: new Map(),
       }
     )
-    expect([found.kind, asked.includes(COPY)]).toEqual(["read", false])
+    expect(found.kind).toBe("read")
+    expect(asked).not.toContain(COPY)
   })
 
   it("reads a copy still open before an ended page of the employer's", async () => {
