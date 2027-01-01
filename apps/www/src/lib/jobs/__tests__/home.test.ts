@@ -272,6 +272,24 @@ describe("exchangeJobs", () => {
     expect(ids).not.toContain("x-1")
   })
 
+  it("reads what ties an email to others, and what a newer home says in it, so nothing of the record is missing (#4720)", async () => {
+    const k = keeping(withLog)
+    const ties = {
+      id: "ties-18c2f0",
+      at: "2026-12-13T10:00:00Z",
+      type: "mail-ties",
+      on: "2026-12-13",
+      role: null,
+      cleaned: 2,
+      sender: { site: "4f2a9c01d7be3386", isLikeName: true },
+      ties: [{ is: "later", code: "0b7d52e19ac4f863" }],
+      source: "mail",
+    }
+    await lookAtHome(k, home(holding([ties])).send)
+    expect(k.state().log).toContainEqual(ties)
+    expect(k.state().home.recordLacks).toBe(0)
+  })
+
   it("says once that home holds events this build can't read, not every exchange", async () => {
     const failures: Array<ForeignFailure> = []
     const stop = addFailureSink((failure) => failures.push(failure))

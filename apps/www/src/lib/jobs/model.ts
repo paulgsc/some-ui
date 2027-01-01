@@ -278,6 +278,25 @@ export type JobEvent = { id: string; at: string } & (
       on: string
       source: "mail"
     }
+  /**
+   * What ties one job email to others (`some-ui.job-ties/1`, #4720): its id is
+   * `ties-` and the message's, and each tie is a code, the same for the same
+   * thing. Nothing waits on it and no screen shows a code: `./company-graph`
+   * tells by them which asks are one company's. A kind of tie or a way of
+   * cleaning this build doesn't know is taken as it comes, so that the phone
+   * never says its record is incomplete for one. Only home records it.
+   */
+  | {
+      type: "mail-ties"
+      on: string
+      /** The job the email names, or null. */
+      role: string | null
+      /** How its values were cleaned: codes made two ways are never compared. */
+      cleaned: number
+      sender: { site: string; isLikeName: boolean } | null
+      ties: ReadonlyArray<{ is: string; code: string }>
+      source: "mail"
+    }
   /** An outcome taken back, by its event's id; it stays in the log. */
   | { type: "outcome-withdrawn"; outcomeId: string }
   /**
@@ -660,6 +679,7 @@ function formOf(event: JobEvent): { owner: string; ref: string } | null {
     case "mail-waiting":
     case "step-settled":
     case "going-on":
+    case "mail-ties":
     case "step-booking":
     case "outcome-withdrawn":
     case "disagree":
@@ -767,6 +787,7 @@ function withinLimits(event: Draft): boolean {
     case "mail-waiting":
     case "step-settled":
     case "going-on":
+    case "mail-ties":
     case "step-booking": {
       return false
     }
