@@ -46,7 +46,7 @@ import type { AskDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import type { Answer } from "@/lib/jobs/model"
 import { askOwner, draftVoice } from "@/lib/jobs/voice-forms"
-import { inboxWaitsWhy } from "@/lib/jobs/words"
+import { inboxWaitsThere, inboxWaitsWhy } from "@/lib/jobs/words"
 import { Chips } from "@/components/chips"
 
 import {
@@ -119,11 +119,7 @@ const BackLink = (): JSX.Element | null =>
  * Where the step stands, in words, or null while it is owed: what I said, or
  * what my mail showed when I said nothing. A kept `go` reads as it was said.
  */
-function saidOf(
-  step: StepState,
-  wentThrough: boolean,
-  mailed: boolean
-): string | null {
+function saidOf(step: StepState, wentThrough: boolean): string | null {
   switch (step.state) {
     case "owed": {
       return null
@@ -136,7 +132,7 @@ function saidOf(
       return step.by === "signal" ? W.said.mailDone : W.said.done
     }
     case "declined": {
-      return W.said["no-go"](step.reason, mailed)
+      return W.said["no-go"](step.reason)
     }
     case "lapsed": {
       return W.said.lapsed
@@ -190,7 +186,7 @@ const keepDraft = (outcomeId: string, draft: AskDraft): void =>
 const Decide = ({
   outcomeId,
   said,
-  trashed,
+  mayGo,
   others,
   draft,
   onKept,
@@ -198,8 +194,8 @@ const Decide = ({
 }: {
   outcomeId: string
   said: string | null
-  /** Whether I let it pass, so its email may be in the trash already. */
-  trashed: boolean
+  /** Whether it was read from my mail and waits on me no more, so its email may be gone from the inbox. */
+  mayGo: boolean
   /** What else its job asked when I opened it. */
   others: ReadonlyArray<Ask>
   draft: AskDraft
@@ -274,9 +270,7 @@ const Decide = ({
         </Button>
       </div>
       {said !== null && <p className="text-sm font-medium">{said}</p>}
-      {trashed && (
-        <p className="text-muted-foreground text-xs">{W.noUntrash}</p>
-      )}
+      {mayGo && <p className="text-muted-foreground text-xs">{W.emailGoes}</p>}
       {/* Over what a tap opens, so the way into a call stays where it is. */}
       {children}
       {open === "scheduled" && (
@@ -402,7 +396,7 @@ export const BriefScreen = ({
     const isKept = phoneJobs().answerOutcome(outcomeId, { answer: "later" })
     setKept(isKept ? "later" : "not-kept")
   }
-  const said = saidOf(view.step, view.answer?.answer === "go", view.mailed)
+  const said = saidOf(view.step, view.answer?.answer === "go")
   const names = view.names
   const page = Math.min(Math.max(card, 0), SLIDES.length - 1)
   const slide = SLIDES[page]
@@ -471,7 +465,9 @@ export const BriefScreen = ({
                 </h1>
                 {view.unmatched && (
                   <p className="text-muted-foreground text-sm">
-                    {inboxWaitsWhy}
+                    {view.step.state === "owed" && view.replacedBy === null
+                      ? `${inboxWaitsWhy} ${inboxWaitsThere}`
+                      : inboxWaitsWhy}
                   </p>
                 )}
                 {view.replacedBy !== null && (
@@ -517,13 +513,17 @@ export const BriefScreen = ({
             >
               {view.brief === null &&
               view.ask === null &&
-              view.answer === null ? (
+              view.answer === null &&
+              said === null ? (
                 <MailSays beside={view.beside} appointment={view.appointment} />
               ) : (
                 <Decide
                   outcomeId={outcomeId}
                   said={said}
-                  trashed={view.mailed && view.step.state === "declined"}
+                  mayGo={
+                    view.wrote !== null &&
+                    (said !== null || view.replacedBy !== null)
+                  }
                   others={others}
                   draft={draft}
                   onKept={setKept}
