@@ -364,22 +364,37 @@ const WING_NAMES: Readonly<Record<string, string | undefined>> = {
   settings: FRONT_DESK_WORDS.title,
 }
 
+/** The screen a `ref` is about: the subject that takes the most of it. */
+function screenOf(ref: string): Subject | null {
+  const said = ref.split(":")
+  let best: { readonly subject: Subject; readonly took: number } | null = null
+  for (const subject of Object.values(SUBJECTS)) {
+    const took = fits(subject.ref, said)
+    if (took !== null && took > (best?.took ?? 0)) best = { subject, took }
+  }
+  return best?.subject ?? null
+}
+
+/**
+ * Whether a note about `ref` was said on the page about `page`: about it, or
+ * about something open on it, and not about a page of its own.
+ */
+export const isOnPage = (said: string, page: string): boolean => {
+  const ref = aboutOf(said)
+  return (
+    ref === page ||
+    (ref.startsWith(`${page}:`) && screenOf(ref) === screenOf(page))
+  )
+}
+
 /**
  * What a subject is in the person's words, for Takes ("Jobs, a request");
  * null for a `ref` that is none, as an old soundbite's is (`direct`).
  */
 export function subjectSaid(told: string): string | null {
   const ref = aboutOf(told)
-  const said = ref.split(":")
-  const wing = WING_NAMES[said[0] ?? ""]
+  const wing = WING_NAMES[ref.split(":")[0] ?? ""]
   if (wing === undefined) return null
-  let best = 0
-  let says: string | null = null
-  for (const subject of Object.values(SUBJECTS)) {
-    const took = fits(subject.ref, said)
-    if (took === null || took <= best) continue
-    best = took
-    says = subject.says
-  }
+  const says = screenOf(ref)?.says ?? null
   return says === null ? wing : `${wing}, ${says}`
 }

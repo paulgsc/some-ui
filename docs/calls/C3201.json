@@ -1,0 +1,21 @@
+{
+  "id": "C3201",
+  "made": "2027-01-01",
+  "by": "claude",
+  "paths": [
+    "some-ui:apps/www/src/lib/speak/here.ts",
+    "some-ui:apps/www/src/components/speak/notes-here.tsx"
+  ],
+  "chose": "The line at a page's end counts the notes said on this phone and those among home's fifty newest soundbites, which are asked for once for every page and not at each. One older than those, from another phone, shows in Takes alone, and the opened line says older ones may be there. Let it go is offered on a note this phone still lists; one said on another phone plays here and is let go there.",
+  "options": [
+    "home's newest, read once for every page (chosen)",
+    "ask home about each page as it opens; not chosen: a request for every page turned to, and a note said on a card of the page would be missed",
+    "this phone's notes alone; not chosen: home is the store, and another phone's would be hidden"
+  ],
+  "gray": "The picture shows one note on one page, and not what an older note or another phone's does.",
+  "undo": "Record a call that moves this one, and ask home by page in `notesHere`.",
+  "refs": [
+    "#4724",
+    "#4548"
+  ]
+}

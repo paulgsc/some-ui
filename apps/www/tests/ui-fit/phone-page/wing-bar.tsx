@@ -167,4 +167,5 @@ export const WING_BAR_FIXTURES = {
   "bar-scout": openedOn("/jobs/scout"),
   "bar-cast": openedOn("/cast"),
   "bar-foyer": openedOn("/foyer"),
+  "speak-over-float": openedOn("/game-week"),
 }

@@ -19,7 +19,7 @@ vi.mock(
 )
 
 const { isOnMobileSurface } = await import("@/lib/app-surface")
-const { staysHome, subjectAt, subjectSaid, SUBJECTS, talkedOver } =
+const { isOnPage, staysHome, subjectAt, subjectSaid, SUBJECTS, talkedOver } =
   await import("@/lib/speak/subjects")
 
 let routes: ReadonlyArray<readonly [path: string, id: string]>
@@ -93,6 +93,23 @@ describe("what a note is about", () => {
       expect(staysHome(ref), ref).toBe(
         /^(?:self|clock|start|settings)(?::|$)/.test(ref)
       )
+  })
+
+  it("is on its page, and on no other's", () => {
+    const on = (ref: string, page: string): void =>
+      expect(isOnPage(ref, page), `${ref} on ${page}`).toBe(true)
+    const off = (ref: string, page: string): void =>
+      expect(isOnPage(ref, page), `${ref} on ${page}`).toBe(false)
+    on("jobs", "jobs")
+    on("jobs:brief:mail-1", "jobs:brief:mail-1")
+    on("practice:quickfire:card:w02:q1", "practice:quickfire")
+    off("jobs:brief:mail-1", "jobs")
+    off("jobs:brief:mail-10", "jobs:brief:mail-1")
+    off("jobs", "jobs:brief:mail-1")
+    off("direct", "jobs")
+    // Talked on over Self, it is still on the page it was begun on alone.
+    on("self:over:jobs:brief:mail-1", "jobs:brief:mail-1")
+    off("self:over:jobs", "self")
   })
 
   it("is none for how an old soundbite came to be recorded", () => {

@@ -214,6 +214,8 @@ const SAID_READERS = [
   "lib/idea-home/index.ts",
   "lib/my-data/index.ts",
   "lib/shop-home/index.ts",
+  // Hears that a copy pass ran, and no more; its notes are `take-library`'s.
+  "lib/speak/here.ts",
   "lib/studio-spoken/index.ts",
   "lib/take-library/index.ts",
   "lib/take-reconcile/index.ts",
