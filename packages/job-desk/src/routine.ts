@@ -5,3 +5,6 @@
 export { oddsOfFile } from "./odds"
 export type { Get } from "./read-postings"
 export { readPostings } from "./read-postings"
+export type { GetPage } from "./posting-page"
+export type { Found, Suggested } from "./suggested"
+export { findSuggested, parseSuggested } from "./suggested"

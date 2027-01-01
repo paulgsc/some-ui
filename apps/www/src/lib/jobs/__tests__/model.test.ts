@@ -1202,6 +1202,17 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     note: "An interview asked for by email",
     source: "mail",
   }
+  const TIES: JobEvent = {
+    id: "ties-b1",
+    at: "2026-10-20T18:00:00Z",
+    type: "mail-ties",
+    on: "2026-10-20",
+    role: null,
+    cleaned: 1,
+    sender: null,
+    ties: [],
+    source: "mail",
+  }
   const fromHome = (
     state: JobsState,
     events: ReadonlyArray<JobEvent>
@@ -1273,7 +1284,7 @@ describe("what home read from mail beyond a reply (C1940, C1942)", () => {
     expect(applicationsOf(state).map((a) => a.via)).toEqual(["mail"])
   })
 
-  it.each([APPLIED, WAITING])(
+  it.each([APPLIED, WAITING, TIES])(
     "never lets the phone draft $type: only home records it",
     ({ id: _id, at: _at, ...draft }) => {
       expect(record(EMPTY, draft)).toBe(EMPTY)

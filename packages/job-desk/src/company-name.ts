@@ -41,7 +41,7 @@ export const wordsOf = (text: string): ReadonlyArray<string> =>
 /** `name` without what it says in brackets, "The" and its endings; whole where nothing else is left. */
 function core(name: string): string {
   const parts = name
-    .replace(/\(.*?\)/g, " ")
+    .replace(/\([^()]*\)/g, " ")
     .split(/[\s,|\p{Pd}]+/u)
     .filter((part) => part !== "")
   while (ENDINGS.has(wordsOf(parts.at(-1) ?? "").join(""))) parts.pop()

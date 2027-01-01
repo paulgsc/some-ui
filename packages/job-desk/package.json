@@ -40,6 +40,7 @@
   "dependencies": {
     "@some-ui/core-utils": "workspace:*",
     "html-to-text": "^10.0.1",
+    "robots-parser": "3.0.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -65,6 +66,7 @@
     "replies": "node scripts/replies.mjs",
     "stands": "node scripts/stands.mjs",
     "steps": "node scripts/steps.mjs",
+    "suggested": "node scripts/suggested.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "unread": "node scripts/unread.mjs"
