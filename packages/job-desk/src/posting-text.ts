@@ -102,6 +102,7 @@ export function postingInText(
   const place = facts.find(
     (l) =>
       PLACE.test(l) &&
+      !/^(?:fully )?remote$/i.test(l) &&
       l.toLowerCase() !== named.company.toLowerCase() &&
       !NOT_A_PLACE.test(l)
   )

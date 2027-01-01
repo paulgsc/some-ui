@@ -1,26 +1,26 @@
-import { addDays } from "@some-ui/core-utils"
+import { addDays, assertNever } from "@some-ui/core-utils"
 import { z } from "zod"
 
-import { AppliedPartSchema, BOARDS, NOT_STATED } from "./application"
+import { AppliedPartSchema, BOARDS } from "./application"
 import {
-  companyName,
   type PagePosting,
   type Posting,
   postingRef,
   type Reading,
 } from "./boards"
-import { role } from "./fingerprint"
 import { RUN_HOSTS } from "./policy"
 import {
   type GetPage,
+  isForNow,
   isRefusal,
   type PageReading,
   pageReader,
+  type Refusals,
   siteOf,
 } from "./posting-page"
 import { type Get, readPostings } from "./read-postings"
+import { sameJob, sameness } from "./same-job"
 import { IdSchema, parseWith, type Parsed } from "./shared"
-import { stateName } from "./us-states"
 
 /**
  * A job a board suggested by email, looked for where an agent may read it
@@ -87,151 +87,7 @@ function searchesFor(
   ]
 }
 
-const plain = (value: string): string =>
-  value
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-
-/** "Hybrid remote in Oakland, CA" is a job in Oakland; "Remote in Oakland, CA" is remote. */
-const IN =
-  /^\s*(?:hybrid(?:\s+remote)?|on-?site|remote)(?:(?:\s+work)?\s+in\s+|\s*[-–:|]\s*)/i
-const isRemote = (place: string): boolean =>
-  /\bremote\b/i.test(place) && !/^\s*hybrid\b/i.test(place)
-
-/** The country all the suggestions are in, by each of its names. */
-const HOME = /^(?:us|usa|u s|u s a|(?:the )?united states(?: of america)?)$/
-const isHome = (said: string): boolean => HOME.test(plain(said))
-
-/**
- * A place's city and region, each null when it names none. A region is a
- * state, or a country other than `HOME`: "Paris, France" is not in Texas.
- */
-function cityOf(place: string): { city: string | null; region: string | null } {
-  const parts = place
-    .replace(IN, "")
-    .replace(/\s*[-–|]\s*(?:hybrid|on-?site|remote)\s*$/i, "")
-    // "Washington DC", with no comma.
-    .replace(/([^,\s])\s+([A-Z]{2})$/, (said, end: string, code: string) =>
-      stateName(code) === null ? said : `${end}, ${code}`
-    )
-    .replace(/\s\d{5}(?:-\d{4})?\b/g, "")
-    .replace(/\([^()]*\)/g, "")
-    .split(",")
-    // A street comes before its city.
-    .filter(
-      (said, i, all) => !(i === 0 && all.length > 2 && /^\s*\d/.test(said))
-    )
-  // Some boards write the country first: "US, CA, Oakland".
-  const [first = "", ...rest] =
-    parts.length > 2 && isHome(parts[0] ?? "") ? parts.reverse() : parts
-  const regionOf = (said: string): string | null => {
-    if (isHome(said)) return null
-    const bare = plain(said.replaceAll(".", "")).replace(
-      /^us (?=[a-z]{2}$)/,
-      ""
-    )
-    return bare === "" ? null : (stateName(bare) ?? bare)
-  }
-  const region = rest.map(regionOf).find((r) => r !== null) ?? null
-  const city = plain(first)
-    .replace(/^st (?=.)/, "saint ")
-    .replace(/^new york city$/, "new york")
-  // A state alone names no city, but for the one always written so.
-  return region === null && city !== "new york" && stateName(city) !== null
-    ? { city: null, region: stateName(city) }
-    : { city: city || null, region }
-}
-
-/** Whether a place is in `HOME`, by its country or a state of it, or is anywhere. */
-function isAtHome(place: string): boolean {
-  const bare = plain(place)
-    .replace(/\b(?:remote|anywhere|worldwide|work|from|in)\b/g, " ")
-    .trim()
-  if (bare === "" || isHome(bare) || stateName(bare) !== null) return true
-  if (place.split(/[,()]/).some(isHome)) return true
-  const { region } = cityOf(place)
-  return region !== null && stateName(region) !== null
-}
-
-/** Whether a posting is where a suggestion says its job is. */
-function isThere(
-  location: string,
-  { places, remote }: { places: ReadonlyArray<string>; remote: boolean }
-): boolean {
-  if (location === NOT_STATED) return true
-  // "United States", or "Remote in United States": a remote job open there.
-  if (isHome(location.replace(IN, ""))) {
-    return (
-      places.some(isHome) ||
-      (remote && (places.length === 0 || places.some(isAtHome)))
-    )
-  }
-  if (isRemote(location)) {
-    return remote && (places.length === 0 || places.some(isAtHome))
-  }
-  const wanted = cityOf(location)
-  return places
-    .map(cityOf)
-    .some(
-      ({ city, region }) =>
-        city !== null &&
-        city === wanted.city &&
-        (region === null || wanted.region === null || region === wanted.region)
-    )
-}
-
-const WAY = String.raw`(?:100%\s*|fully\s+)?(?:remote|hybrid|on-?site)`
-/**
- * "Remote Support Engineer" supports from afar, and a "Hybrid Cloud Engineer"
- * builds one, so but for a plain "Remote Data Engineer" a mark must set it off.
- */
-const WAY_FIRST = new RegExp(
-  String.raw`^\s*(?:${WAY}\s*[:|,–-]+\s*|(?:100%\s*|fully\s+)?remote\s+(?!(?:access|control|desktop|hands|monitoring|operations|sensing|support)\b))`,
-  "i"
-)
-const WAY_LAST = new RegExp(
-  String.raw`(?:[\s:|,–-]+)${WAY}(?:[\s,–-]+(?:us|usa|united states))?\s*$`,
-  "i"
-)
-const WAY_ASIDE = new RegExp(
-  String.raw`[([]\s*${WAY}\b[^()[\]]{0,60}[)\]]`,
-  "gi"
-)
-
-/**
- * A title as `role` compares it. How the job is worked is its place, not its
- * title; and C++ and C# are two languages.
- */
-function titleOf(title: string): string {
-  const bare = title
-    .replace(WAY_ASIDE, " ")
-    .replace(WAY_FIRST, "")
-    .replace(WAY_LAST, "")
-  return (bare.trim() === "" ? title : bare)
-    .replaceAll("+", " plus ")
-    .replaceAll("#", " sharp ")
-}
-
-/** Why a posting isn't the job suggested, or null when it is. */
-export function differs(
-  job: Pick<Suggested, "company" | "title" | "location">,
-  posting: Posting
-): string | null {
-  if (posting.source === "hackerNews") return "it names no job of its own"
-  const [mine, theirs] = [
-    { company: companyName(job.company), title: titleOf(job.title) },
-    { company: companyName(posting.company), title: titleOf(posting.title) },
-  ]
-  if (role(mine) !== role(theirs)) {
-    return role({ ...mine, title: "" }) === role({ ...theirs, title: "" })
-      ? "its title is another"
-      : "its company is another"
-  }
-  return isThere(job.location, posting) ? null : "its place is another"
-}
+const plain = (value: string): string => value.replace(/\s+/g, " ").trim()
 
 const ASKS =
   /\b(?:requirements?|qualifications?|required|must[- ]haves?|skills|(?:your|relevant|preferred|work) experience|what (?:you['’]?ll|you will|you) (?:bring|need|have)|what we(?:['’]re| are) looking for|who you are|you have(?! (?:the|a|an)\b)|you bring|about you|ideal candidate|your (?:profile|background)|looking for|you(?:['’]ll| will)? need)\b|^\W*experience\W*$/i
@@ -254,8 +110,11 @@ export function isWhole(description: string): boolean {
     .map((l) => l.trimEnd())
     .filter((l) => l.trim() !== "")
   if (lines.some((l) => l.length <= 80 && CUT.test(l))) return false
+  // The end alone: a pattern over a whole line of dots goes over it again for each.
   const isCutShort = (l: string): boolean =>
-    /(?:…|\.{3})\W*(?:(?:read|see|show|view) more)?\W*$/i.test(l)
+    /(?:…|\.{3})[^\p{L}\p{N}]{0,10}(?:(?:read|see|show|view) more)?[^\p{L}\p{N}]{0,10}$/iu.test(
+      l.slice(-40)
+    )
   if (
     lines.some(
       (l, i) => isCutShort(l) && (ITEM.test(l) || i >= lines.length - 3)
@@ -305,7 +164,34 @@ type Match = {
   readonly link: string
   readonly posting: Posting
   readonly from: "hiring-system" | "copy"
-  readonly ended: boolean
+}
+
+/** What reading one link came to. */
+type Outcome =
+  /** The job, read whole and open. */
+  | ({ readonly is: "the-job" } & Match)
+  /** The job, ended since the email, by its employer's own page. */
+  | { readonly is: "its-end"; readonly link: string }
+  /** Another job's page, known to be. */
+  | { readonly is: "another"; readonly why: string }
+  /** Nothing is there now, or what is there ended. */
+  | { readonly is: "over"; readonly why: string }
+  /** It may be the job, and may be open: refused, barred, in part, or not understood. */
+  | { readonly is: "unknown"; readonly why: string }
+  | { readonly is: "no-answer"; readonly why: string }
+
+/**
+ * Whether each outcome leaves it sure that the job isn't open there. A job is
+ * called closed only when every link's does, since calling an open one closed
+ * loses it for good. A new outcome has to say here.
+ */
+const IS_SURELY_NOT_OPEN: Readonly<Record<Outcome["is"], boolean>> = {
+  "the-job": false,
+  "its-end": true,
+  another: true,
+  over: true,
+  unknown: false,
+  "no-answer": false,
 }
 
 const isPageOfHiringSystem = (link: string): boolean =>
@@ -316,9 +202,8 @@ const placeOf = ({ link, posting }: Match): string =>
   posting.source === "page" ? siteOf(link) : posting.source
 
 /**
- * What the matches of one kind of place come to, an open one before one that
- * ended. One site with two postings that both fit can't say which was
- * suggested, unless they read alike.
+ * What the matches of one kind of place come to. One site with two postings
+ * that both fit can't say which was suggested, unless they read alike.
  */
 function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
   const isSplit = matches.some((a) =>
@@ -329,7 +214,7 @@ function pick(matches: ReadonlyArray<Match>): Match | "several" | null {
     )
   )
   if (isSplit) return "several"
-  return matches.find((m) => !m.ended) ?? matches[0] ?? null
+  return matches[0] ?? null
 }
 
 /** A posting put up longer before the email than this is an earlier opening's. */
@@ -347,8 +232,6 @@ const isEndOf = (
   { on, posting }: { on: string | null; posting: PagePosting }
 ): boolean =>
   from === "hiring-system" &&
-  // With no place to tell it by, it may be another opening of that name.
-  job.location !== NOT_STATED &&
   on !== null &&
   on >= job.on &&
   posting.postedOn !== null &&
@@ -362,19 +245,23 @@ type ReadLink = (link: string) => Promise<PageReading | Reading>
  * read as the daily run reads them, their terms looked at by hand (#1902); any
  * other site's `robots.txt` is asked.
  */
-function linkReader(get: Get, getPage: GetPage, now: Date): ReadLink {
-  const refused = new Set<string>()
+function linkReader({ get, getPage, now, refused }: Means): ReadLink {
   const page = pageReader(getPage, now, refused)
   return async (link) => {
     if (postingRef(link) === null) return page(link)
     const down: Array<string> = []
     const minding: Get = async (url) => {
       const site = siteOf(url)
-      if (refused.has(site)) throw new Error(`${site} refused`)
+      const before = refused.get(site)
+      if (before !== undefined) {
+        if (isForNow(before)) down.push(`${site} answered ${String(before)}`)
+        throw new Error(`${site} refused`)
+      }
       try {
         const answer = await get(url)
-        if (isRefusal(answer.status)) refused.add(site)
-        if (answer.status >= 500) down.push(`${site} answered ${answer.status}`)
+        if (isRefusal(answer.status)) refused.set(site, answer.status)
+        if (answer.status >= 500 || isForNow(answer.status))
+          down.push(`${site} answered ${String(answer.status)}`)
         return answer
       } catch (error) {
         down.push(`${site} didn't answer`)
@@ -388,77 +275,108 @@ function linkReader(get: Get, getPage: GetPage, now: Date): ReadLink {
   }
 }
 
+/** What one link's reading says of `job`. */
+function outcomeOf(
+  job: Suggested,
+  link: string,
+  reading: PageReading | Reading
+): Outcome {
+  switch (reading.kind) {
+    case "no-answer": {
+      return { is: "no-answer", why: reading.why }
+    }
+    case "unreadable": {
+      return { is: "unknown", why: reading.why }
+    }
+    case "gone":
+    case "closed": {
+      return { is: "over", why: "it is gone" }
+    }
+    case "open":
+    case "ended": {
+      const { posting } = reading
+      const parts = sameness(job, posting)
+      if (parts === null)
+        return { is: "unknown", why: "it names no job of its own" }
+      const verdict = sameJob(parts)
+      if (verdict !== "same") {
+        const which = Object.entries(parts)
+          .filter(([, is]) => is === verdict)
+          .map(([part]) => part)
+          .join(" and ")
+        return verdict === "other"
+          ? { is: "another", why: `its ${which} is another` }
+          : { is: "unknown", why: `its ${which} can't be told to be the same` }
+      }
+      const from =
+        posting.source !== "page" || isPageOfHiringSystem(link)
+          ? "hiring-system"
+          : "copy"
+      if (reading.kind === "ended") {
+        return isEndOf(job, from, reading)
+          ? { is: "its-end", link }
+          : { is: "over", why: "it is an older posting, or a copy that ended" }
+      }
+      return from === "copy" && !isWhole(posting.description)
+        ? { is: "unknown", why: "it is a part of the posting" }
+        : { is: "the-job", link, posting, from }
+    }
+    default: {
+      return assertNever(reading)
+    }
+  }
+}
+
 async function find(
   job: Suggested,
   links: ReadonlyArray<string>,
-  read: ReadLink
+  means: Means
 ): Promise<Found> {
-  const tried: Array<Tried> = []
-  const matches: Array<Match> = []
-  let isUnanswered = false
+  const read = linkReader(means)
+  const outcomes: Array<{ readonly link: string } & Outcome> = []
   // One at a time, so a site's first refusal is its last request.
   for (const link of new Set(links.map((l) => l.trim()))) {
     // oxlint-disable-next-line no-await-in-loop -- in turn, as above
-    const reading = await read(link)
-    if (reading.kind === "closed") {
-      // It names no job any more, so it can't be told to be this one.
-      const why = "it is closed, and no longer says which job it was"
-      tried.push({ link, why })
-      continue
-    }
-    if (reading.kind === "unreadable" || reading.kind === "no-answer") {
-      isUnanswered ||= reading.kind === "no-answer"
-      tried.push({ link, why: reading.why })
-      continue
-    }
-    const { posting } = reading
-    const from =
-      posting.source !== "page" || isPageOfHiringSystem(link)
-        ? "hiring-system"
-        : "copy"
-    const isEnded = reading.kind === "ended"
-    const why =
-      differs(job, posting) ??
-      (isEnded && !isEndOf(job, from, reading)
-        ? "it is an older posting, or a copy that ended"
-        : null) ??
-      (from === "copy" && !isWhole(posting.description)
-        ? "it is a part of the posting"
-        : null)
-    if (why === null) matches.push({ link, posting, from, ended: isEnded })
-    else tried.push({ link, why })
+    outcomes.push({ ...outcomeOf(job, link, await read(link)), link })
   }
+  const tried = outcomes.flatMap((o) =>
+    "why" in o ? [{ link: o.link, why: o.why }] : []
+  )
+  const matches = outcomes.filter((o) => o.is === "the-job")
   const own = matches.filter((m) => m.from === "hiring-system")
-  // An ended page of the employer's doesn't stand over a copy still open.
-  const best = pick(own.some((m) => !m.ended) ? own : matches)
+  const best = pick(own.length > 0 ? own : matches)
   if (best === "several") {
     return { id: job.id, kind: "unreadable", why: "several-are", tried }
   }
-  // Nor while a site that didn't answer may yet say it is open.
-  if (best === null || (best.ended && isUnanswered)) {
-    const why = isUnanswered ? "no-answer" : "none-is-it"
-    return { id: job.id, kind: "unreadable", why, tried }
+  if (best !== null) {
+    const { link, posting, from } = best
+    return { id: job.id, kind: "read", from, link, posting, tried }
   }
-  const { link, posting, from, ended } = best
-  return ended
-    ? { id: job.id, kind: "closed", link, tried }
-    : { id: job.id, kind: "read", from, link, posting, tried }
+  const end = outcomes.find((o) => o.is === "its-end")
+  if (end !== undefined && outcomes.every((o) => IS_SURELY_NOT_OPEN[o.is])) {
+    return { id: job.id, kind: "closed", link: end.link, tried }
+  }
+  const why = outcomes.some((o) => o.is === "no-answer")
+    ? "no-answer"
+    : "none-is-it"
+  return { id: job.id, kind: "unreadable", why, tried }
 }
 
-/** What came of each suggestion, in order: the searches to do, or its posting. */
+/** What a suggestion is looked for with. */
+export type Means = {
+  readonly get: Get
+  readonly getPage: GetPage
+  readonly now: Date
+  /** Kept across a run's suggestions, and added to. */
+  readonly refused: Refusals
+}
+
+/** What came of one suggestion: the searches to do, or its posting. */
 export async function findSuggested(
-  jobs: ReadonlyArray<Suggested>,
-  { get, getPage, now }: { get: Get; getPage: GetPage; now: Date }
-): Promise<ReadonlyArray<Found>> {
-  const read = linkReader(get, getPage, now)
-  const found: Array<Found> = []
-  for (const job of jobs) {
-    found.push(
-      job.links === undefined
-        ? { id: job.id, kind: "to-search", searches: searchesFor(job) }
-        : // oxlint-disable-next-line no-await-in-loop -- one site's requests in turn
-          await find(job, job.links, read)
-    )
-  }
-  return found
+  job: Suggested,
+  means: Means
+): Promise<Found> {
+  return job.links === undefined
+    ? { id: job.id, kind: "to-search", searches: searchesFor(job) }
+    : find(job, job.links, means)
 }

@@ -12,6 +12,7 @@ import {
   type PagePosting,
   type Reading,
 } from "./boards"
+import { countryNamed, stateName } from "./place-names"
 import { postingInText } from "./posting-text"
 
 /**
@@ -55,11 +56,22 @@ const MAX_REDIRECTS = 3
 const MAX_PAGE = 3_000_000
 /** A title, a company or a place is cut here, before anything searches it. */
 const MAX_PART = 300
-/** More places than any posting seen names. */
-const MAX_PLACES = 100
+/** More places, employers or duties than any posting seen names. */
+const MAX_MANY = 100
+
+/** A `robots.txt` past this is read no further, as Google's reader does. */
+const MAX_ROBOTS = 500_000
+/** A path, or a rule's pattern, past these could hold the reader up. */
+const MAX_PATH = 2_000
+const MAX_STARS = 8
 
 const REFUSALS: ReadonlySet<number> = new Set([401, 403, 407, 429, 451])
 export const isRefusal = (status: number): boolean => REFUSALS.has(status)
+/** "Too many requests" says to come back another day; the others, never. */
+export const isForNow = (status: number): boolean => status === 429
+
+/** Each site that refused in this run, by the status it refused with. */
+export type Refusals = Map<string, number>
 
 /** A site's name for remembering that it refused: `www.` or not is one site. */
 export const siteOf = (url: string): string =>
@@ -69,7 +81,11 @@ const words = z.string().trim().min(1)
 /** One of a thing, or a list of them: schema.org allows either. */
 const many = <T>(one: z.ZodType<T>): z.ZodType<Array<T>> =>
   z.preprocess(
-    (said) => (said == null || Array.isArray(said) ? said : [said]),
+    (said) =>
+      said == null
+        ? said
+        : // Cut before anything reads each: no posting names so many of a thing.
+          (Array.isArray(said) ? said : [said]).slice(0, MAX_MANY),
     z.array(one)
   )
 const part = words.transform((said) => oneLine(textOf(said.slice(0, MAX_PART))))
@@ -201,13 +217,8 @@ function said(html: string): string {
   return textOf(html.replaceAll("\n", "<br>")).trim()
 }
 
-/** Countries a place leaves out, since the run's places all are there. */
-const HOME = /^(?:us|usa|u\.s\.a?\.?|united states(?: of america)?)$/i
-
-const REGIONS = new Intl.DisplayNames(["en"], { type: "region" })
 /** A country by its name: the code "CA" would read as California. */
-const countryName = (said: string): string =>
-  /^[a-z]{2}$/i.test(said) ? (REGIONS.of(said.toUpperCase()) ?? said) : said
+const countryName = (said: string): string => countryNamed(said) ?? said
 
 function placesOf(place: z.infer<typeof PlaceSchema>): ReadonlyArray<string> {
   const said = (place.address ?? []).flatMap((address) => {
@@ -217,18 +228,15 @@ function placesOf(place: z.infer<typeof PlaceSchema>): ReadonlyArray<string> {
       address.addressCountry == null
         ? null
         : countryName(address.addressCountry)
-    // The state alone, which its name would say as the city's.
-    if (addressLocality == null && addressRegion === "New York") return ["NY"]
-    const near = [addressLocality, addressRegion].filter((p) => p != null)
-    if (near.length === 0) return addressCountry == null ? [] : [addressCountry]
-    return [
-      [
-        ...near,
-        ...(addressCountry == null || HOME.test(addressCountry)
+    const near =
+      addressLocality == null
+        ? // The state alone, which its name would say as the city's.
+          addressRegion == null
           ? []
-          : [addressCountry]),
-      ].join(", "),
-    ]
+          : [`State of ${stateName(addressRegion) ?? addressRegion}`]
+        : [addressLocality, ...(addressRegion == null ? [] : [addressRegion])]
+    const all = [...near, ...(addressCountry == null ? [] : [addressCountry])]
+    return all.length === 0 ? [] : [all.join(", ")]
   })
   return said.length > 0 || place.name == null ? said : [place.name]
 }
@@ -275,7 +283,7 @@ function postingOf(job: JobPosting, url: string): PagePosting {
   const openTo = (job.applicantLocationRequirements ?? []).flatMap((p) =>
     p === null ? [] : [countryName(p.name)]
   )
-  const places = [...new Set(at.length > 0 ? at : openTo)].slice(0, MAX_PLACES)
+  const places = [...new Set(at.length > 0 ? at : openTo)]
   const description = said(job.description)
   const sections = [
     ["Requirements", job.requirementsSection],
@@ -314,7 +322,8 @@ export type PageReading =
   | { kind: "open"; posting: PagePosting }
   /** `on` is the day it ended, null when the page doesn't say. */
   | { kind: "ended"; on: string | null; posting: PagePosting }
-  /** The site didn't answer, so another day may. */
+  | { kind: "gone" }
+  /** The site didn't answer, or not now, so another day may. */
   | { kind: "no-answer"; why: string }
 
 const notRead = (why: string): PageReading => ({ kind: "unreadable", why })
@@ -351,10 +360,21 @@ const pageOf = (url: URL): URL => {
     : url
 }
 
+/** An address no posting is at: this machine's, a private network's, or a number. */
+const isNowhere = (hostname: string): boolean =>
+  /^[\d.]+$/.test(hostname) ||
+  hostname.startsWith("[") ||
+  !hostname.includes(".") ||
+  /\.(?:localhost|local|internal|lan|home|arpa)\.?$/i.test(hostname)
+
 /** Whether `robots`, a site's `robots.txt`, lets an agent read `url` into a model. */
 function mayRead(robots: string, url: URL): boolean {
   // Content Signals (contentsignals.org): `ai-input=no` keeps it from a model.
   if (/^[ \t]*content-signal:.*\bai-input[ \t]*=[ \t]*no\b/im.test(robots))
+    return false
+  if (url.pathname.length + url.search.length > MAX_PATH) return false
+  // Each star is a guess the matcher goes back over, so a rule of many is a bar.
+  if (robots.split("\n").some((line) => line.split("*").length > MAX_STARS + 1))
     return false
   const rules = robotsParser(new URL("/robots.txt", url).href, robots)
   return AGENTS.every((agent) => rules.isAllowed(url.href, agent) !== false)
@@ -364,22 +384,32 @@ type Got = { status: number; body: string; url: URL }
 
 /**
  * A reader of posting pages. It remembers each site's `robots.txt` for as long
- * as it is kept, one run, and adds each site that refused to `refused`, which
+ * as it is kept, and adds each site that refused to `refused`, which
  * is asked nothing more.
  */
 export function pageReader(
   get: GetPage,
   now: Date,
-  refused: Set<string>
+  refused: Refusals
 ): (link: string) => Promise<PageReading> {
   const robots = new Map<string, string>()
 
+  const noAnswer = (site: string, status: number): PageReading => ({
+    kind: "no-answer",
+    why: `${site} answered ${String(status)}`,
+  })
+  const refusal = (site: string, status: number): PageReading =>
+    isForNow(status) ? noAnswer(site, status) : notRead(`${site} refused`)
+
   /** Why `url` may not be asked for, of what its address alone says. */
-  const barred = (url: URL, site: string): string | null => {
-    if (url.protocol !== "https:") return "it is no https link"
-    if (REFUSES_AGENTS.test(url.hostname)) return `${url.host} refuses agents`
-    if (siteOf(url.href) !== site) return "it leads to another site"
-    return refused.has(site) ? `${site} refused` : null
+  const barred = (url: URL, site: string): PageReading | null => {
+    if (url.protocol !== "https:") return notRead("it is no https link")
+    if (isNowhere(url.hostname)) return notRead("it is no public address")
+    if (REFUSES_AGENTS.test(url.hostname))
+      return notRead(`${url.host} refuses agents`)
+    if (siteOf(url.href) !== site) return notRead("it leads to another site")
+    const status = refused.get(site)
+    return status === undefined ? null : refusal(site, status)
   }
 
   /** `from`, or where it leads within its site, each step `allowed` first. */
@@ -391,15 +421,15 @@ export function pageReader(
     let url = from
     for (let hops = 0; hops <= MAX_REDIRECTS; hops += 1) {
       const why = barred(url, site)
-      if (why !== null) return notRead(why)
+      if (why !== null) return why
       // oxlint-disable-next-line no-await-in-loop -- each step is known only from the one before
       const no = await allowed(url)
       if (no !== null) return no
       // oxlint-disable-next-line no-await-in-loop -- each step is known only from the one before
       const { status, body, location } = await get(url.href)
       if (isRefusal(status)) {
-        refused.add(site)
-        return notRead(`${site} refused`)
+        refused.set(site, status)
+        return refusal(site, status)
       }
       if (status < 300 || status >= 400 || location === null) {
         return { status, body: body.slice(0, MAX_PAGE), url }
@@ -409,11 +439,6 @@ export function pageReader(
     }
     return notRead("it leads on without end")
   }
-
-  const noAnswer = (site: string, status: number): PageReading => ({
-    kind: "no-answer",
-    why: `${site} answered ${String(status)}`,
-  })
 
   /** Null when its site's `robots.txt` lets `url` be read; else why it isn't. */
   const asked = async (url: URL): Promise<PageReading | null> => {
@@ -426,7 +451,7 @@ export function pageReader(
       if (![200, 404, 410].includes(got.status)) {
         return noAnswer(url.host, got.status)
       }
-      rules = got.status === 200 ? got.body : ""
+      rules = got.status === 200 ? got.body.slice(0, MAX_ROBOTS) : ""
       robots.set(url.host, rules)
     }
     return mayRead(rules, url)
@@ -444,8 +469,7 @@ export function pageReader(
       return { kind: "no-answer", why }
     }
     if ("kind" in got) return got
-    if (got.status === 404 || got.status === 410)
-      return notRead("its page is gone")
+    if (got.status === 404 || got.status === 410) return { kind: "gone" }
     if (got.status !== 200) return noAnswer(got.url.host, got.status)
     try {
       return postingOnPage(got.body, got.url.href, now)

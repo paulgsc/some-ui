@@ -4,10 +4,11 @@
   "by": "claude",
   "paths": [
     "some-ui:packages/job-desk/src/suggested.ts",
+    "some-ui:packages/job-desk/src/same-job.ts",
     "some-ui:packages/job-desk/src/posting-page.ts",
     "some-ui:packages/job-desk/src/posting-text.ts"
   ],
-  "chose": "A job a board suggested by email is read from the employer's own posting on a hiring system, else from another site's copy of it. Either counts only when its company, title and place are the ones suggested, and a copy only when it holds the whole list of what the job asks for. A copy is said to be one. A remote job open to the country named agrees with it, and how a job is worked (\"Remote\") is no part of its title. Anything less leaves the suggestion unread, never called poor. It is called closed only when the employer's own page says it ended on or after the email's day, of a posting put up at most 60 days before that email. A site is opened only when its robots.txt lets agents, Claude's by name among them, read it into a model; Indeed, LinkedIn and Glassdoor never are; the boards the run already reads are read as it reads them; and a site's first refusal ends it for the run.",
+  "chose": "A job a board suggested by email is read from the employer's own posting on a hiring system, else from another site's copy of it. Either counts only when its company, title and place are the ones suggested, and a copy only when it holds the whole list of what the job asks for. A copy is said to be one. Each of the three is the same, another or unknown, and it is the job only when all three are the same: a place not understood is unknown, a city with no state is unknown but for five no other is meant by, and how a job is worked (\"Remote\") is left out of a title only where a bracket or a mark sets it off. Anything less leaves the suggestion unread, never called poor. It is called closed only when the employer's own page says it ended on or after the email's day, of a posting put up at most 60 days before that email, and every other link was read and is surely not it or not open. A site is opened only when its robots.txt lets agents, Claude's by name among them, read it into a model; Indeed, LinkedIn and Glassdoor never are; the boards the run already reads are read as it reads them; and a site's first refusal ends it for the run.",
   "options": [
     "the employer's posting, else a whole copy of it, by exact company, title and place",
     "the employer's posting only",
@@ -15,7 +16,7 @@
     "Indeed's own connector"
   ],
   "gray": "The owner asked for these jobs to be looked at with a browser, and the board that sends them refuses agents. How sure is sure enough that another page is the same job, and whether a copy may stand for it, is Claude's reading. Tried on the real suggestions waiting on 2026-12-31, the boards the run already reads held none of them, and the connector had none of the four it was asked for.",
-  "undo": "Remove src/suggested.ts, src/posting-page.ts, src/posting-text.ts, src/us-states.ts and scripts/suggested.mjs from packages/job-desk. Nothing else calls them yet.",
+  "undo": "Remove src/suggested.ts, src/posting-page.ts, src/posting-text.ts, src/same-job.ts, src/place-names.ts and its scripts (suggested, suggested-one, in-turn, fetch-up-to) from packages/job-desk. Nothing else calls them yet.",
   "refs": [
     "#4721",
     "#1902"

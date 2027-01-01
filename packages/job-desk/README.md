@@ -83,7 +83,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   company, title and place stays the run's to read.
 - `pnpm --silent --filter @some-ui/job-desk suggested <file>` looks for the
   posting of each job a board suggested by email (#4721), from its company,
-  title and place (`src/suggested.ts`). First it prints the web searches to do;
+  title and place (`src/suggested.ts`; whether a posting is that job is one
+  table, `src/same-job.ts`, SJ1), a line of JSON for each as it is done. First it prints the web searches to do;
   with the links they found added, it prints the posting, or that it closed, or
   why none of them could be read as that job. A link off the run's own boards is
   read by the facts its page gives search engines (`src/posting-page.ts`), or

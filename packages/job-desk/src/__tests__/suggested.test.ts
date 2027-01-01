@@ -2,10 +2,8 @@
  * Made-up suggestions, each with the pages its searches would find. The pages
  * keep the shape of a real one of 2026-12-31 (Workable's), its words replaced.
  */
-import type { PagePosting, Posting } from "@job-desk/boards"
-import type { GetPage } from "@job-desk/posting-page"
+import type { GetPage, Refusals } from "@job-desk/posting-page"
 import {
-  differs,
   findSuggested,
   type Found,
   isWhole,
@@ -55,8 +53,9 @@ type Answer = string | { status: number; location?: string }
 async function find(
   links: ReadonlyArray<string>,
   answers: Readonly<Record<string, Answer>>,
-  job: Partial<Suggested> = {}
-): Promise<{ found: Found | undefined; asked: ReadonlyArray<string> }> {
+  job: Partial<Suggested> = {},
+  refused: Refusals = new Map()
+): Promise<{ found: Found; asked: ReadonlyArray<string> }> {
   const asked: Array<string> = []
   const getPage: GetPage = (url) => {
     asked.push(url)
@@ -69,20 +68,21 @@ async function find(
         : { status: answer.status, body: "", location: answer.location ?? null }
     )
   }
-  const [found] = await findSuggested([{ ...JOB, ...job, links: [...links] }], {
-    get: getPage,
-    getPage,
-    now: NOW,
-  })
+  const found = await findSuggested(
+    { ...JOB, ...job, links: [...links] },
+    { get: getPage, getPage, now: NOW, refused }
+  )
   return { found, asked }
 }
 
 describe("findSuggested", () => {
   it("gives the searches to do while no link is given", async () => {
-    const [found] = await findSuggested([JOB], {
-      get: () => Promise.reject(new Error("asked")),
-      getPage: () => Promise.reject(new Error("asked")),
+    const asks = (): Promise<never> => Promise.reject(new Error("asked"))
+    const found = await findSuggested(JOB, {
+      get: asks,
+      getPage: asks,
       now: NOW,
+      refused: new Map(),
     })
     expect(found).toMatchObject({ id: JOB.id, kind: "to-search" })
   })
@@ -115,7 +115,7 @@ describe("findSuggested", () => {
         [WORKABLE]: page(FACTS),
       }
     )
-    expect(found?.kind).toBe("read")
+    expect(found.kind).toBe("read")
     expect(asked).toHaveLength(3)
   })
 
@@ -189,18 +189,18 @@ describe("findSuggested", () => {
       [WORKABLE]: page(FACTS),
       [twin]: page(FACTS),
     })
-    expect(same.found?.kind).toBe("read")
+    expect(same.found.kind).toBe("read")
   })
 
   it("says it closed only when the job itself says so", async () => {
     const ended = await find([WORKABLE], {
       [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
     })
-    expect(ended.found?.kind).toBe("closed")
+    expect(ended.found.kind).toBe("closed")
     const today = await find([WORKABLE], {
       [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-31" }),
     })
-    expect(today.found?.kind).toBe("read")
+    expect(today.found.kind).toBe("read")
     for (const validThrough of [
       "2026-12-31T00:00:00",
       "2026-12-31T05:00:00Z",
@@ -214,7 +214,7 @@ describe("findSuggested", () => {
       const open = await find([WORKABLE], {
         [WORKABLE]: page({ ...FACTS, validThrough }),
       })
-      expect(open.found?.kind, validThrough).toBe("read")
+      expect(open.found.kind, validThrough).toBe("read")
     }
     const twin = await find([WORKABLE, `${WORKABLE}-2`], {
       [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
@@ -250,7 +250,7 @@ describe("findSuggested", () => {
     const { found } = await find([WORKABLE], {
       [WORKABLE]: page({ ...FACTS, ...facts }),
     })
-    expect(found?.kind).toBe(kind)
+    expect(found.kind).toBe(kind)
   })
 
   it.each([
@@ -267,6 +267,78 @@ describe("findSuggested", () => {
       job
     )
     expect(found).toMatchObject({ kind: "unreadable", why })
+  })
+
+  /** Every way a second link leaves it open whether the job still is (#4726). */
+  const TEASER = { ...FACTS, description: "<p>Keep it running…</p>" }
+  it.each([
+    ["a teaser", page(TEASER), "none-is-it"],
+    ["one that refused", { status: 403 }, "none-is-it"],
+    ["one that asks to slow down", { status: 429 }, "no-answer"],
+    ["one that is down", { status: 503 }, "no-answer"],
+    ["one undated", page({ ...FACTS, datePosted: undefined }), "none-is-it"],
+    ["one that says no job", "<html></html>", "none-is-it"],
+    [
+      "one of a place unsaid",
+      page({ ...FACTS, jobLocation: undefined }),
+      "none-is-it",
+    ],
+    [
+      "one that may be its parent",
+      page({ ...FACTS, hiringOrganization: "Quill" }),
+      "none-is-it",
+    ],
+  ] satisfies ReadonlyArray<[string, Answer, string]>)(
+    "isn't closed beside %s",
+    async (_, copy, why) => {
+      const { found } = await find([WORKABLE, COPY], {
+        [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
+        [COPY]: copy,
+      })
+      expect(found).toMatchObject({ kind: "unreadable", why })
+    }
+  )
+  it("isn't closed beside a board that refused, or a site asked not to be read", async () => {
+    const ended = page({ ...FACTS, validThrough: "2026-12-29" })
+    const board = "https://boards.greenhouse.io/quill/jobs/1"
+    const refused = await find([WORKABLE, board], {
+      [WORKABLE]: ended,
+      "https://boards-api.greenhouse.io/v1/boards/quill/jobs/1?pay_transparency=true":
+        { status: 403 },
+    })
+    expect(refused.found.kind).toBe("unreadable")
+    const barred = await find([WORKABLE, COPY], {
+      [WORKABLE]: ended,
+      "https://remote.example/robots.txt": "User-agent: *\nDisallow: /",
+    })
+    expect(barred.found.kind).toBe("unreadable")
+  })
+  it.each([
+    ["another job", page({ ...FACTS, title: "Porter" })],
+    ["a page that is gone", { status: 404 }],
+    ["a copy that ended", page({ ...FACTS, validThrough: "2026-12-29" })],
+  ] satisfies ReadonlyArray<[string, Answer]>)(
+    "is closed beside %s",
+    async (_, copy) => {
+      const { found } = await find([WORKABLE, COPY], {
+        [WORKABLE]: page({ ...FACTS, validThrough: "2026-12-29" }),
+        [COPY]: copy,
+      })
+      expect(found.kind).toBe("closed")
+    }
+  )
+  it("says a site asked to slow down may answer another day, and asks it no more", async () => {
+    const refused: Refusals = new Map()
+    const first = await find(
+      [COPY, `${COPY}-2`],
+      { [COPY]: { status: 429 } },
+      {},
+      refused
+    )
+    expect(first.found).toMatchObject({ why: "no-answer" })
+    expect(first.asked).toHaveLength(2)
+    const later = await find([COPY], {}, {}, refused)
+    expect([later.found, later.asked]).toMatchObject([{ why: "no-answer" }, []])
   })
 
   it("reads a copy still open before an ended page of the employer's", async () => {
@@ -289,7 +361,7 @@ describe("findSuggested", () => {
       { [WORKABLE]: page(facts) },
       { location: "United States" }
     )
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
   })
 
   it("tells a site that didn't answer from one that isn't the job", async () => {
@@ -355,14 +427,14 @@ describe("facts, however a site writes them", () => {
     ],
   ])("reads one %s", async (_, body) => {
     const { found } = await find([COPY], { [COPY]: body })
-    expect(found?.kind).toBe("read")
+    expect(found.kind).toBe("read")
   })
 
   it("reads no page of two postings", async () => {
     const { found } = await find([COPY], {
       [COPY]: page(FACTS, { ...FACTS, title: "Porter" }),
     })
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
   })
 
   it.each([
@@ -383,7 +455,7 @@ describe("facts, however a site writes them", () => {
   it("reads a remote job by its type, whatever its case", async () => {
     const facts = {
       ...FACTS,
-      jobLocation: undefined,
+      jobLocation: { address: { addressCountry: "US" } },
       jobLocationType: "Telecommute",
     }
     const { found } = await find(
@@ -391,7 +463,7 @@ describe("facts, however a site writes them", () => {
       { [COPY]: page(facts) },
       { location: "Remote" }
     )
-    expect(found?.kind).toBe("read")
+    expect(found.kind).toBe("read")
   })
 
   it.each([
@@ -405,7 +477,7 @@ describe("facts, however a site writes them", () => {
         [COPY]: noise,
         [WORKABLE]: page({ ...FACTS, hiringOrganization: "Quill Harbor" }),
       })
-      expect(found?.kind).toBe("read")
+      expect(found.kind).toBe("read")
     },
     5000
   )
@@ -447,7 +519,7 @@ describe("a page with no facts, only words", () => {
     "Platform Engineer Jobs | Some Nomads",
   ])("doesn't take %s", async (title) => {
     const { found } = await find([COPY], { [COPY]: words(title) })
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
   })
 })
 
@@ -465,7 +537,7 @@ describe("a page of words that could mislead", () => {
   const kindOf = async (
     html: string,
     job: Partial<Suggested> = {}
-  ): Promise<unknown> => (await find([COPY], { [COPY]: html }, job)).found?.kind
+  ): Promise<unknown> => (await find([COPY], { [COPY]: html }, job)).found.kind
 
   it("reads the plain one", async () => {
     expect(await kindOf(body(line("Oakland, CA")))).toBe("read")
@@ -503,7 +575,9 @@ describe("a page of words that could mislead", () => {
     expect(await kindOf(body(head))).toBe("unreadable")
   })
   it.each([
-    [line("Remote"), undefined, "read"],
+    [line("Remote", "USA"), undefined, "read"],
+    [line("Remote", "Germany"), undefined, "unreadable"],
+    [line("Remote"), undefined, "unreadable"],
     [line("Not remote"), undefined, "unreadable"],
     [line("Hybrid remote"), undefined, "unreadable"],
     [
@@ -539,7 +613,7 @@ describe("a page of words that could mislead", () => {
       "https://remote.example/robots.txt": "\n".repeat(200_000),
       [COPY]: body(line("Oakland, CA") + "[".repeat(1_000_000)),
     })
-    expect(found?.kind).toBeDefined()
+    expect(found.kind).toBeDefined()
   }, 5000)
 })
 
@@ -581,23 +655,6 @@ describe("the run's own boards", () => {
     const down = await find([LINK], { [api(1)]: { status: 503 } })
     expect(down.found).toMatchObject({ why: "no-answer" })
   })
-  it("never takes a Hacker News post, which names no job of its own", () => {
-    expect(
-      differs(JOB, {
-        source: "hackerNews",
-        title: null,
-        company: null,
-        places: null,
-        remote: null,
-        jobType: null,
-        pay: null,
-        applyUrl: null,
-        description: "Quill Harbor | Platform Engineer | Oakland, CA",
-        postedAt: "2026-12-22T20:00:00.000Z",
-        postedOn: "2026-12-22",
-      })
-    ).not.toBeNull()
-  })
 })
 
 describe("where an agent may read", () => {
@@ -614,7 +671,7 @@ describe("where an agent may read", () => {
     const { found, asked } = await find([link, COPY], {
       [COPY]: { status: 302, location: link },
     })
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
     expect(asked).toEqual(["https://remote.example/robots.txt", COPY])
   })
 
@@ -624,7 +681,7 @@ describe("where an agent may read", () => {
       [COPY]: { status: 301, location: www },
       [www]: page(FACTS),
     })
-    expect(near.found?.kind).toBe("read")
+    expect(near.found.kind).toBe("read")
     for (const location of [
       "https://other.example/1",
       "http://remote.example/1",
@@ -639,6 +696,27 @@ describe("where an agent may read", () => {
     expect(round.found).toMatchObject({ why: "none-is-it" })
   })
 
+  it.each([
+    "https://127.0.0.1/1",
+    "https://10.0.0.8/1",
+    "https://169.254.169.254/latest",
+    "https://2130706433/1",
+    "https://[::1]/1",
+    "https://localhost/1",
+    "https://home.local/1",
+  ])("never asks %s, which is no public address", async (link) => {
+    const { found, asked } = await find([link], { [link]: page(FACTS) })
+    expect([found.kind, asked]).toEqual(["unreadable", []])
+  })
+
+  it("isn't held up by a rule of many stars or a path without end", async () => {
+    const long = `${COPY}/${"a".repeat(12_000)}`
+    const stars = await find([long], {
+      "https://remote.example/robots.txt": `User-agent: *\nDisallow: /${"*".repeat(200_000)}b`,
+    })
+    expect(stars.found.kind).toBe("unreadable")
+  }, 2000)
+
   it("asks robots.txt of where a link leads, on that very host", async () => {
     const www = "https://www.remote.example/private/1"
     const { found, asked } = await find([COPY], {
@@ -647,20 +725,17 @@ describe("where an agent may read", () => {
         "User-agent: *\nDisallow: /private/",
       [www]: page(FACTS),
     })
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
     expect(asked).not.toContain(www)
   })
 
   it("goes on past links that are none, and a fetch that fails", async () => {
-    const jobs = [
-      { ...JOB, links: ["no link", "http://remote.example/1", COPY] },
-    ]
     const fails = (): Promise<never> => Promise.reject(new Error("no network"))
-    const [found] = await findSuggested(jobs, {
-      get: fails,
-      getPage: fails,
-      now: NOW,
-    })
+    const links = ["no link", "http://remote.example/1", COPY]
+    const found = await findSuggested(
+      { ...JOB, links },
+      { get: fails, getPage: fails, now: NOW, refused: new Map() }
+    )
     expect(found).toMatchObject({ kind: "unreadable", why: "no-answer" })
   })
 
@@ -700,7 +775,7 @@ describe("where an agent may read", () => {
       "https://remote.example/robots.txt": robots,
       [COPY]: page(FACTS),
     })
-    expect(found?.kind).toBe("unreadable")
+    expect(found.kind).toBe("unreadable")
     expect(asked).toEqual(["https://remote.example/robots.txt"])
   })
 
@@ -711,111 +786,6 @@ describe("where an agent may read", () => {
       expect(asked).toEqual(["https://remote.example/robots.txt", COPY])
     }
   )
-})
-
-const POSTING: PagePosting = {
-  source: "page",
-  title: "Platform Engineer",
-  company: "Quill Harbor LLC",
-  description: "",
-  places: ["San Francisco, CA", "Oakland, California, United States"],
-  remote: true,
-  jobType: null,
-  pay: null,
-  postedAt: "2026-12-22T20:00:00.000Z",
-  postedOn: "2026-12-22",
-  postedSince: null,
-  applyUrl: COPY,
-}
-
-describe("differs", () => {
-  it.each([
-    "Oakland, CA",
-    "Hybrid work in Oakland, CA 94601",
-    "Oakland",
-    "Hybrid remote in Oakland, CA",
-    "Remote",
-    "Remote in Fresno, CA",
-    "Not stated",
-  ])("takes %s", (location) => {
-    expect(differs({ ...JOB, location }, POSTING)).toBeNull()
-  })
-  it("refuses a city it doesn't name", () => {
-    expect(
-      differs({ ...JOB, location: "Berkeley, CA" }, POSTING)
-    ).not.toBeNull()
-  })
-})
-
-describe("a city, however it is written", () => {
-  it.each([
-    ["Washington DC", "Washington, DC"],
-    ["Hybrid - Oakland, CA", "Oakland, CA"],
-    ["Oakland, CA - Hybrid", "Oakland, CA"],
-    ["Oakland, CA", "US, CA, Oakland"],
-    ["Saint Louis, MO", "St. Louis, Missouri"],
-    ["New York City, NY", "New York, NY"],
-  ])("%s is %s", (location, place) => {
-    const posting = { ...POSTING, remote: false, places: [place] }
-    expect(differs({ ...JOB, location }, posting)).toBeNull()
-  })
-})
-
-describe("a place that is a country", () => {
-  const at = (places: ReadonlyArray<string>, remote = true): Posting => ({
-    ...POSTING,
-    places,
-    remote,
-  })
-  it.each([
-    ["United States", ["USA"]],
-    ["United States", ["U.S."]],
-    ["US", ["Remote - United States"]],
-    ["United States", ["Oakland, California"]],
-    ["United States", ["Anywhere"]],
-    ["United States", ["Remote - US", "Remote - Canada"]],
-    ["Remote", ["Remote, US"]],
-    ["United States", []],
-    ["Remote in United States", ["United States"]],
-  ])("%s takes a remote job in %j", (location, places) => {
-    expect(differs({ ...JOB, location }, at(places))).toBeNull()
-  })
-  it.each([
-    ["United States", ["Germany"], true],
-    ["Remote", ["Germany"], true],
-    ["Remote in Austin, TX", ["Toronto, Canada"], true],
-    ["United States", ["Remote - Germany"], true],
-    ["Remote in United States", ["Germany"], true],
-    ["United States", ["Oakland, CA"], false],
-  ])("%s refuses %j, remote %s", (location, places, remote) => {
-    expect(differs({ ...JOB, location }, at(places, remote))).not.toBeNull()
-  })
-})
-
-describe("how a job is worked is no part of its title", () => {
-  it.each([
-    "Remote Platform Engineer",
-    "Remote: Platform Engineer",
-    "Platform Engineer - Remote",
-    "Platform Engineer, Remote US",
-    "Platform Engineer (Remote - US)",
-    "Platform Engineer [Hybrid]",
-    "Fully Remote Platform Engineer",
-  ])("%s is Platform Engineer", (title) => {
-    expect(differs({ ...JOB, title }, POSTING)).toBeNull()
-  })
-  it.each([
-    ["Remote Senior Platform Engineer", "Platform Engineer"],
-    ["Remote Support Engineer", "Support Engineer"],
-    ["Hybrid Cloud Engineer", "Cloud Engineer"],
-    ["On-Site Manager", "Manager"],
-    ["Platform Engineer (Data)", "Platform Engineer"],
-    ["Remote", "Hybrid"],
-  ])("%s isn't %s", (mine, theirs) => {
-    expect(
-      differs({ ...JOB, title: mine }, { ...POSTING, title: theirs })
-    ).not.toBeNull()
-  })
 })
 
 describe("isWhole", () => {
@@ -852,6 +822,15 @@ describe("isWhole", () => {
     expect(isWhole(description)).toBe(whole)
   })
 })
+
+it("isn't held up by a line of dots or a page of places", async () => {
+  expect(isWhole(`Requirements\n * ${".".repeat(200_000)}a\n * SQL`)).toBe(true)
+  const jobLocation = Array.from({ length: 20_000 }, () => FACTS.jobLocation)
+  const { found } = await find([COPY], {
+    [COPY]: page({ ...FACTS, jobLocation }),
+  })
+  expect(found.kind).toBe("read")
+}, 2000)
 
 it("refuses a suggestion with a word too many", () => {
   expect(parseSuggested(JSON.stringify([{ ...JOB, pay: "$1" }])).ok).toBe(false)
