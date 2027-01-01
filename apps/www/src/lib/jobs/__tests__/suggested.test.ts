@@ -268,6 +268,39 @@ describe("a job a board suggested", () => {
       }
   })
 
+  it("is hidden once its role turned me down, however that is written, and another role there never is", () => {
+    const rejected = (title: string): JobEvent => ({
+      id: "e",
+      at: "2026-10-31T20:00:00Z",
+      on: TODAY,
+      type: "outcome",
+      fingerprint: `alder freight inc|${title}|remote`,
+      event: "rejected",
+      note: "",
+    })
+    const at = (title: string): string =>
+      suggestedJobs(
+        {
+          log: [
+            suggestion("mail-a", { title: "Senior Engineer" }),
+            rejected(title),
+          ],
+          digests: [answers("2026-10-31", ["mail-a", "waits"])],
+        },
+        TODAY
+      )[0].at
+    for (const same of [
+      "senior engineer",
+      "sr engineer",
+      "senior engineer remote",
+      "sr engineer hybrid tacoma wa",
+    ])
+      expect(at(same)).toBe("had")
+    for (const other of ["senior engineer in test", "senior platform engineer"])
+      expect(at(other)).toBe("waits")
+    expect(SUGGESTED_WORDS.at("had")).toBe("Already answered")
+  })
+
   it("is hidden by an answer that names no title, and not by an application that names none", () => {
     const of = { id: "e", at: "2026-10-31T20:00:00Z", on: TODAY } as const
     const fingerprint = "alder freight|not stated|not stated"

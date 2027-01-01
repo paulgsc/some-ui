@@ -18,7 +18,7 @@ const AT: Readonly<Record<SuggestedAt, string>> = {
   new: "Waiting for a turn",
   poor: "Read, and not a fit",
   closed: "No longer open",
-  had: "Already dealt with",
+  had: "Already answered",
   unknown: "Not known on this phone",
 }
 

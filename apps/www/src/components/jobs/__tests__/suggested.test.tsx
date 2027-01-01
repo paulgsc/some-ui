@@ -117,10 +117,8 @@ describe("the jobs suggested by email", () => {
         .getAttribute("href")
     ).toBe("/jobs/scout?suggested=unread")
     expect(screen.getByRole("link", { name: /Picked for you/ })).toBeTruthy()
-    expect(screen.getByText("Already dealt with")).toBeTruthy()
-    expect(
-      screen.queryByRole("link", { name: /Already dealt with/ })
-    ).toBeNull()
+    expect(screen.getByText("Already answered")).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /Already answered/ })).toBeNull()
     expect(screen.queryByText(/Birch Ledger|No longer open/)).toBeNull()
   })
 
