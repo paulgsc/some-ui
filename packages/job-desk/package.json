@@ -60,6 +60,7 @@
     "lint": "pnpm lint:js && pnpm typecheck",
     "lint:js": "oxlint --type-aware",
     "odds": "node scripts/odds.mjs",
+    "older": "node scripts/older.mjs",
     "owed": "node scripts/owed.mjs",
     "queue": "node scripts/queue.mjs",
     "read": "node scripts/read.mjs",

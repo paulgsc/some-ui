@@ -275,7 +275,9 @@ describe("TM3: an ask's email goes once it waits on me no more", () => {
             const isPlanned = is === "scheduled" || is === "go"
             const isAskOver =
               is === "no-go" ||
-              (said === null && word === "lapsed" && isAllPast(named)) ||
+              (said === null &&
+                word === "lapsed" &&
+                isAllPast(brief === null ? [step.due] : named)) ||
               (read !== "offer" &&
                 !isAhead &&
                 // With no deck, a day may have been named that nothing kept.
@@ -709,6 +711,30 @@ describe("TM3: an ask's email goes once it waits on me no more", () => {
     expect(run([second, first])).toEqual([ASK])
     // By its version, whatever order they were fetched in.
     expect(run([first, second], [1, 0])).toEqual([])
+  })
+
+  it("lets one that lapsed with no deck go once the day it lapsed by has passed (C3220)", () => {
+    const of = (due: string): unknown =>
+      trashed({
+        mail: [outcome(ASK, "screen"), { ...step, due, settled: "lapsed" }],
+      })
+    expect([of(PAST), of(TODAY), of(AHEAD)]).toEqual([[ASK], [], []])
+    // One whose deck was written and isn't here may name a later day.
+    const given = (held: ReadonlyArray<string>): unknown =>
+      stepWork({
+        mail: [
+          outcome(ASK, "screen"),
+          { ...step, due: PAST, settled: "lapsed" },
+        ],
+        recorded: [],
+        since: "2026-01-01",
+        held,
+        briefs: [],
+        picks: [],
+        today: TODAY,
+      }).trash
+    expect(given([`job-brief-${ASK}-r2.json`])).toEqual([])
+    expect(given(["job-brief-mail-other.json"])).toEqual([ASK])
   })
 })
 

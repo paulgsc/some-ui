@@ -177,7 +177,9 @@ export function trashable(
  *   where a run stopped (a file refused, one that couldn't be made to pass,
  *   cut off before its list, cut off before the trash).
  * - Tolerance: one in no list whose files were all sent before the start day
- *   is the older pass's, which kept one file of each. One whose list the
+ *   is the older pass's, which kept one file of each. While older mail is read
+ *   (C3220) that older day is the start day; one cut off in part as that is turned
+ *   off is the older pass's again. One whose list the
  *   mailbox has archived is held, and stays in the inbox. A file the mailbox took
  *   and home then refuses isn't known here: the two hold it to one shape, and
  *   what left the inbox can still be found (C3217). What the session itself picks to

@@ -4,7 +4,14 @@
  */
 import { existsSync, readFileSync } from "node:fs"
 import { mailRunFindings, parseMailRun, runName } from "@job-desk/mail-run"
-import { parseSeen, seenFileName, seenFindings } from "@job-desk/seen"
+import {
+  MAX_OLDER_PER_RUN,
+  olderFrom,
+  parseSeen,
+  seenFileName,
+  seenFindings,
+  startFrom,
+} from "@job-desk/seen"
 import { isTiesOn, parseTieFacts } from "@job-desk/tie-codes"
 import { pacificDay } from "@some-ui/core-utils"
 import { describe, expect, it } from "vitest"
@@ -50,6 +57,7 @@ describe("MAIL-EVERY.md", () => {
       "unread",
       "ties",
       "check",
+      "older",
       "finish",
       "steps",
       "flush",
@@ -160,6 +168,53 @@ describe("MAIL-EVERY.md", () => {
     // One still to come would leave mail that no check reads.
     expect(day <= pacificDay(new Date())).toBe(true)
     expect(read("MAIL.md")).toContain("\n**Every message: on.**\n")
+  })
+
+  it("reads older mail only once its line holds a day, after the new, and puts what ended a request before it (C3220)", () => {
+    expect(text.match(/^\*\*Older mail from: .*$/gm)).toEqual([
+      "**Older mail from: off.**",
+    ])
+    expect(olderFrom(text)).toBeNull()
+    expect(startFrom(text)).toBe("2026-12-31")
+    expect(MAX_OLDER_PER_RUN).toBe(30)
+    const plain = text.replace(/\s+/g, " ")
+    for (const words of [
+      "Any other word is off, and that part is skipped.",
+      "**not before 2027-01-08**",
+      "And only once a run has read new mail whole by itself.",
+      "only when steps 2 to 7 are done for the new mail",
+      "Take them in the order given, by steps 3 to 6, and put a list after every 10.",
+      "is `unrelated`, even while **Suggested jobs** is on",
+      "A `step-` or `booking-` file alone accounts for no request",
+      "it gets its own files in its own turn",
+      "While anything new isn't settled `older` is empty.",
+      "unless an earlier file accounts for it, which stays as it is but for a settlement that 2 still owes it",
+      "the request is still to put, under the id that file names",
+      "Then the first of these that is certain holds: 1. _A request kept already from another email asks the same step, and still stands:_ it waits, is booked, or I answered or did it. An email that moves the step, or calls its time off and asks for another, isn't this: go on to 2.",
+      "One that lapsed doesn't stand, and neither does one not kept yet. Put this one's settlement, `lapsed`, **first**, and the request only once that is kept",
+      "its entry is `unsure`, so it stays in my inbox",
+      "2. _It is booked for today or later,_ and not called off nor turned down since: put the request, then its settlement, `scheduled`, `on` that day.",
+      "3. _It is over:_ put its settlement first, as in 1. It is `done` when mail shows it done, and else `lapsed`: they turned me down for that job since, or called it off; it was booked for a day that has passed; or every day it gives has passed. Never for its age alone: one that gives no day, with nothing later that ends it, is 4 (C3092).",
+      "4. _None of these:_ put the request alone, so it waits on me.",
+      "`unsure` or `failed`; of mail from before the start day in no list, step 1 alone decides",
+      "makes no run `partly`",
+      "the summary counts only a request put alone or booked ahead",
+      "Its `due` is the last day the request gives, or today when it gives none.",
+      "**When it isn't certain, it is 4:**",
+      "For a day that has passed it gets no booking and no request. When a request of it waits on me, search for later mail as for a request: only when it is certain that nothing later moved the step, booked it again or asks for another time, put that request's settlement, `lapsed`. When it isn't certain, or something later did, it stays as it is.",
+      "while **Older mail from** holds a day it stays until it is read",
+      "add its `olderReached` to `found`",
+      "count as none of it, here and below: nothing is said of them",
+      'the last message ends with one more line: "The older mail is all read." While some is left, nothing is said of it.',
+    ])
+      expect(plain).toContain(words)
+    const places = [
+      "## 7. The exact request",
+      "**Older mail,** only while",
+      "## 8. The steps left past their day",
+    ].map((words) => plain.indexOf(words))
+    expect(places).toEqual([...places].sort((x, y) => x - y))
+    expect(places[0]).toBeGreaterThan(0)
   })
 
   it("has no link to an email written (C3114)", () => {

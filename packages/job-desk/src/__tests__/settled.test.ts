@@ -207,6 +207,127 @@ describe.each([
     expect(await printed(START)).toEqual([])
   })
 
+  it("holds older mail until it is read the new way, and `older` lists it after the new (C3220)", async () => {
+    const day = "2026-12-20"
+    for (const name of ["waiting-mail-1", "outcome-mail-2"])
+      put(
+        `outcome/${name}.json`,
+        JSON.stringify({
+          ...FileSchema.parse(
+            JSON.parse(readFileSync(join(at, `outcome/${name}.json`), "utf8"))
+          ),
+          on: day,
+          sent: noon(day),
+        })
+      )
+    const listed = (
+      name: string,
+      from: string,
+      messages: ReadonlyArray<readonly [string, string]>
+    ): void =>
+      put(
+        name,
+        JSON.stringify({
+          from,
+          pages: [
+            {
+              asked: null,
+              next: null,
+              threads: messages.map(([m, on]) => ({
+                id: m,
+                count: 1,
+                messages: [{ id: m, on, inbox: true }],
+              })),
+            },
+          ],
+        })
+      )
+    const older = (...more: ReadonlyArray<string>): Promise<unknown> =>
+      run("older", at, START, ...more)
+    // Off: what the older pass kept goes by its own rules, and none is read.
+    listed("older.json", day, [
+      ["1", day],
+      ["2", day],
+    ])
+    expect(await printed(START)).toEqual([id])
+    expect(await older(FIRST)).toEqual({ from: null })
+    vi.doMock("node:fs", () => ({
+      ...fs,
+      readFileSync: (path: string, as: "utf8"): string =>
+        path.endsWith("MAIL-EVERY.md")
+          ? `**Older mail from: ${day}.**`
+          : readFileSync(path, as),
+    }))
+    try {
+      expect(await printed(START)).toEqual([])
+      // New mail comes first: not listed yet, then not settled.
+      const waits = { from: day, problems: [], older: [], olderLeft: 2 }
+      expect(await older()).toEqual(waits)
+      listed("listing.json", START, [["9", START]])
+      expect(await older()).toEqual(waits)
+      settle(list(FIRST, { "9": "unrelated" }))
+      expect(await older(FIRST)).toEqual({
+        ...waits,
+        older: ["1", "2"],
+        olderReached: 0,
+      })
+      settle(list(SECOND, { "1": "asks", "2": "nothing-to-do" }))
+      expect(await printed(START)).toEqual([id])
+      expect(await older(SECOND)).toEqual({
+        ...waits,
+        olderLeft: 0,
+        olderReached: 2,
+      })
+      // New mail is listed from where the last check says, not whole from the
+      // start: a listing of it from another day is no whole one.
+      put(
+        "run/run-mail-20270125T153000Z.json",
+        JSON.stringify({
+          schema: "some-ui.routine-run/1",
+          routine: "mail",
+          startedAt: "2027-01-25T15:30:00Z",
+          finishedAt: "2027-01-25T15:40:00Z",
+          outcome: "done",
+          why: null,
+          found: 0,
+          reached: 0,
+          classes: { waits: 0, "nothing-to-do": 0 },
+          unsettled: 0,
+          unreadSince: null,
+          trash: {
+            planned: 0,
+            held: 0,
+            tried: 0,
+            seen: 0,
+            refused: 0,
+            unknown: 0,
+          },
+        })
+      )
+      const late = "2027-01-11"
+      listed("older.json", day, [["3", day]])
+      expect(await older()).toMatchObject({ older: [], olderLeft: 1 })
+      expect(await run("unread", at, START)).toMatchObject({
+        from: late,
+        unread: [],
+        unreadSince: late,
+      })
+      listed("listing.json", late, [])
+      expect(await older()).toMatchObject({ older: ["3"], olderLeft: 1 })
+      rmSync(join(at, "run/run-mail-20270125T153000Z.json"))
+      listed("listing.json", START, [["9", START]])
+      // What `unread` says of new mail is no other for it.
+      expect(await run("unread", at, START, SECOND)).toMatchObject({
+        from: START,
+        unread: [],
+        unreadSince: null,
+        reached: 2,
+      })
+    } finally {
+      vi.doUnmock("node:fs")
+    }
+  })
+
   /** A suggested job, as the message `id` names it, sent at `sent`. */
   const suggest = (jobId: string, on: string): void => {
     const sample = new URL("../sample.suggestion.json", import.meta.url)
@@ -338,6 +459,32 @@ describe.each([
           goes ? ["mail-1", "mail-3"] : ["mail-1"]
         )
       }
+    }
+  )
+
+  it.runIf(command === "steps")(
+    "`owed` puts new mail's decks first, by the text's own start day (C3220)",
+    async () => {
+      for (const [i, on] of [
+        ...Array.from({ length: 5 }, () => "2026-12-30"),
+        "2026-12-31",
+      ].entries())
+        put(
+          `outcome/outcome-mail-c${String(i)}.json`,
+          JSON.stringify({
+            schema: "some-ui.job-outcome/1",
+            id: `mail-c${String(i)}`,
+            fingerprint: `acme|job ${String(i)}|remote`,
+            outcome: "interview",
+            on,
+            sent: noon(on),
+            note: OUTCOME_NOTES.interview,
+          })
+        )
+      expect(await run("owed", at)).toMatchObject({
+        now: [{ outcomeId: "mail-c5" }, {}, {}, {}, {}],
+        later: 1,
+      })
     }
   )
 
