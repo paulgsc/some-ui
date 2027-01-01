@@ -488,6 +488,40 @@ describe("the notes of a form given up on (#2443)", () => {
   })
 })
 
+describe("a voice note of the scout form", () => {
+  it("is filed with my own scout, never with a suggested job's posting I pasted", () => {
+    const aside = step(
+      step(opened, {
+        type: "voice-kept",
+        note: {
+          id: "mine",
+          mimeType: "audio/webm",
+          durationMs: 1,
+          owner: SCOUT_OWNER,
+        },
+      }),
+      { type: "voice-set-aside", id: "mine", at: "2026-10-18T16:00:00Z" }
+    )
+    const filedBy = (suggestionId?: string): unknown =>
+      record(aside, {
+        type: "scout",
+        voice: [],
+        scout: {
+          id: "sc",
+          track: "software",
+          family: null,
+          postingText: null,
+          url: "https://jobs.example/1",
+          title: "Porter",
+          why: "",
+          ...(suggestionId === undefined ? {} : { suggestionId }),
+        },
+      }).voice[0].filed?.ref
+    expect(filedBy("mail-a")).toBeUndefined()
+    expect(filedBy()).toBe("sc")
+  })
+})
+
 describe("a file home refused", () => {
   it("is kept by what it said, the last of each kind, and an earlier build's by name let go", () => {
     const refuse = (

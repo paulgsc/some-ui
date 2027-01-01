@@ -74,6 +74,7 @@ import { hearsOnStop, SOUNDBITES_FIXTURES } from "./soundbites"
 import { STATUS_BOARD_FIXTURES } from "./status-board"
 import { FIT_CUTS, FIT_PRIMER_TEXT } from "./studio-seed"
 import { STUDY_LIST_FIXTURES } from "./study-list"
+import { SUGGESTED_FIXTURES } from "./suggested"
 import { TAKES_FIXTURES } from "./takes"
 import { TOPIK_FIXTURES } from "./topik"
 import { WING_BAR_FIXTURES } from "./wing-bar"
@@ -455,6 +456,8 @@ export const PHONE_FIXTURES = {
   ...ATTENTION_FIXTURES,
   /** A next step's deck, first card and last (`./brief`, `../brief-fit.spec.ts`). */
   ...BRIEF_FIXTURES,
+  /** The jobs boards suggested by email (`./suggested`, `../suggested-fit.spec.ts`). */
+  ...SUGGESTED_FIXTURES,
   /** The interview week (`./interview`, `../interview-fit.spec.ts`). */
   ...INTERVIEW_FIXTURES,
   /** Quickfire's sets and cards (`./quickfire`, `../quickfire-fit.spec.ts`). */

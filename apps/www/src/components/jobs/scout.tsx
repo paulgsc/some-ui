@@ -7,7 +7,6 @@
  * text; a page that shows no posted date is said so (ROUTINE.md §3).
  */
 import type { JSX } from "react"
-import { useState } from "react"
 import type { AdjacentFamily, Digest, Track } from "@some-ui/job-desk"
 import {
   ADJACENT_FAMILIES,
@@ -17,14 +16,22 @@ import {
   MAX_SCOUT_LOCATION,
   MAX_SCOUT_TITLE,
   MAX_URL,
+  NOT_STATED,
+  pacificDay,
   TRACKS,
 } from "@some-ui/job-desk"
 import { Badge, Button, Input, Label, Notice, Textarea } from "@some-ui/shared"
 import { ExternalLink } from "lucide-react"
 
+import { useMinuteClock } from "@/lib/clock"
 import { phoneJobs } from "@/lib/jobs"
+import type { ScoutFormDraft } from "@/lib/jobs/drafts"
+import { draftOf } from "@/lib/jobs/drafts"
 import { eventJourney } from "@/lib/jobs/journey"
-import { draftVoice, SCOUT_OWNER } from "@/lib/jobs/voice-forms"
+import type { SuggestedEvent } from "@/lib/jobs/suggested"
+import { everySuggested, scoutTitleOf } from "@/lib/jobs/suggested"
+import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
+import { draftVoice, SCOUT_OWNER, scoutOwner } from "@/lib/jobs/voice-forms"
 import {
   cantOpenLink,
   FILE_NAMES,
@@ -47,6 +54,7 @@ import {
   useVoiceBusy,
   VoiceNotes,
 } from "./parts"
+import { LookFor, SuggestedRows } from "./suggested"
 
 const TRACK_LABELS: Readonly<Record<Track, string>> = {
   software: "Software",
@@ -99,19 +107,55 @@ const Review = ({
   </div>
 )
 
-export const JobsScout = (): JSX.Element => {
-  const { state } = useJobs()
+/** The form with nothing in it, or what a suggested job's email named: never a link, since its board's search is no posting. */
+const startOf = (from: SuggestedEvent | null): ScoutFormDraft => ({
+  form: "scout",
+  url: "",
+  title: from === null ? "" : scoutTitleOf(from),
+  why: "",
+  postingText: "",
+  location: from === null || from.location === NOT_STATED ? "" : from.location,
+  posted: "",
+  notShown: false,
+  track: "software",
+  family: "data",
+})
+
+export const JobsScout = ({
+  paste,
+}: {
+  /** A suggested job whose posting I am pasting, by its id, until it is kept. */
+  paste?: string
+}): JSX.Element => {
+  const { state, drafts } = useJobs()
+  const isKept = state.log.some(
+    (e) => e.type === "scout" && e.scout.suggestionId === paste
+  )
+  // One that may have turned me down is named only where its row offers this
+  // (C1896). One past its month is, so what I had typed of it isn't lost.
+  const named = everySuggested(state, pacificDay(useMinuteClock())).find(
+    ({ job, at, canPaste }) =>
+      job.id === paste && at !== "unknown" && (at !== "had" || canPaste)
+  )
+  const from = isKept || named === undefined ? null : named.job
+  const owner = scoutOwner(from?.id)
+  const draft = draftOf(drafts, owner, "scout") ?? startOf(from)
   const jobs = phoneJobs()
-  const [url, setUrl] = useState("")
-  const [track, setTrack] = useState<Track>("software")
-  const [family, setFamily] = useState<AdjacentFamily>("data")
-  const [title, setTitle] = useState("")
-  const [why, setWhy] = useState("")
-  const [postingText, setPostingText] = useState("")
-  const [location, setLocation] = useState("")
-  const [posted, setPosted] = useState("")
-  const [notShown, setNotShown] = useState(false)
-  const voice = draftVoice(state, SCOUT_OWNER)
+  const change = (said: Partial<ScoutFormDraft>): void =>
+    jobs.draft(owner, { ...draft, ...said })
+  const {
+    url,
+    title,
+    why,
+    postingText,
+    location,
+    posted,
+    notShown,
+    track,
+    family,
+  } = draft
+  // What I said aloud is my own form's: a pasted posting takes none of it.
+  const voice = from === null ? draftVoice(state, SCOUT_OWNER) : []
   const context = useJourneyContext()
   const scouts = state.log.flatMap((e, index) =>
     e.type === "scout"
@@ -128,11 +172,12 @@ export const JobsScout = (): JSX.Element => {
     link !== null &&
     title.trim() !== "" &&
     (!needsText || postingText.trim() !== "")
+  const needsLink = from !== null && link === null
   const busy = useVoiceBusy(SCOUT_OWNER)
 
   const add = (): void => {
     if (link === null || !ready || busy) return
-    const kept = jobs.addScout(
+    jobs.addScout(
       {
         url: link,
         ...(track === "adjacent" ? { track, family } : { track, family: null }),
@@ -146,23 +191,19 @@ export const JobsScout = (): JSX.Element => {
           : posted === ""
             ? {}
             : { postedOn: posted }),
+        ...(from === null ? {} : { suggestionId: from.id }),
       },
       voice.map((v) => v.id)
     )
-    if (!kept) return
-    setUrl("")
-    setTitle("")
-    setWhy("")
-    setPostingText("")
-    setLocation("")
-    setPosted("")
-    setNotShown(false)
   }
 
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3 rounded-xl border p-3">
-        <h2 className="font-semibold">Found one yourself?</h2>
+        <h2 className="font-semibold">
+          {from === null ? "Found one yourself?" : SUGGESTED_WORDS.paste}
+        </h2>
+        {from !== null && <LookFor job={from} />}
         <Label htmlFor="scout-url" className={sectionHeading}>
           Link
         </Label>
@@ -172,13 +213,24 @@ export const JobsScout = (): JSX.Element => {
           maxLength={MAX_URL}
           placeholder="https://jobs.lever.co/…"
           value={url}
-          aria-describedby={needsText ? "scout-url-hint" : undefined}
-          onChange={(e) => setUrl(e.target.value)}
+          aria-describedby={
+            needsText
+              ? "scout-url-hint"
+              : needsLink
+                ? "scout-url-needed"
+                : undefined
+          }
+          onChange={(e) => change({ url: e.target.value })}
         />
         {needsText && (
           <Notice>
             <span id="scout-url-hint">{cantOpenLink}</span>
           </Notice>
+        )}
+        {from !== null && (
+          <p id="scout-url-needed" className="text-muted-foreground text-sm">
+            {SUGGESTED_WORDS.needsLink}
+          </p>
         )}
         <Label htmlFor="scout-title" className={sectionHeading}>
           Title and company
@@ -188,7 +240,7 @@ export const JobsScout = (): JSX.Element => {
           maxLength={MAX_SCOUT_TITLE}
           placeholder="SDET · Second Dinner"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => change({ title: e.target.value })}
         />
         <Label htmlFor="scout-location" className={sectionHeading}>
           {SCOUT_FIELD_WORDS.location}
@@ -198,7 +250,7 @@ export const JobsScout = (): JSX.Element => {
           maxLength={MAX_SCOUT_LOCATION}
           placeholder={SCOUT_FIELD_WORDS.locationHint}
           value={location}
-          onChange={(e) => setLocation(e.target.value)}
+          onChange={(e) => change({ location: e.target.value })}
         />
         <Label htmlFor="scout-posted" className={sectionHeading}>
           {SCOUT_FIELD_WORDS.posted}
@@ -208,7 +260,7 @@ export const JobsScout = (): JSX.Element => {
           type="date"
           value={posted}
           disabled={notShown}
-          onChange={(e) => setPosted(e.target.value)}
+          onChange={(e) => change({ posted: e.target.value })}
         />
         <Button
           type="button"
@@ -216,10 +268,7 @@ export const JobsScout = (): JSX.Element => {
           className="self-start rounded-full"
           variant={notShown ? "default" : "outline"}
           aria-pressed={notShown}
-          onClick={() => {
-            setNotShown(!notShown)
-            setPosted("")
-          }}
+          onClick={() => change({ notShown: !notShown, posted: "" })}
         >
           {SCOUT_FIELD_WORDS.notShown}
         </Button>
@@ -227,7 +276,7 @@ export const JobsScout = (): JSX.Element => {
           label="Track"
           options={TRACKS.map((t) => [t, TRACK_LABELS[t]] as const)}
           pressed={(t) => t === track}
-          onToggle={setTrack}
+          onToggle={(t) => change({ track: t })}
         />
         {track === "adjacent" && (
           <Chips
@@ -236,7 +285,7 @@ export const JobsScout = (): JSX.Element => {
               (f) => [f, FAMILY_LABELS[f]] as const
             )}
             pressed={(f) => f === family}
-            onToggle={setFamily}
+            onToggle={(f) => change({ family: f })}
           />
         )}
         <Label htmlFor="scout-why" className={sectionHeading}>
@@ -246,7 +295,7 @@ export const JobsScout = (): JSX.Element => {
           id="scout-why"
           maxLength={MAX_NOTE}
           value={why}
-          onChange={(e) => setWhy(e.target.value)}
+          onChange={(e) => change({ why: e.target.value })}
         />
         <Label htmlFor="scout-text" className={sectionHeading}>
           {postingTextLabel(needsText)}
@@ -257,9 +306,9 @@ export const JobsScout = (): JSX.Element => {
           placeholder={postingTextHint}
           maxLength={MAX_POSTING_TEXT}
           value={postingText}
-          onChange={(e) => setPostingText(e.target.value)}
+          onChange={(e) => change({ postingText: e.target.value })}
         />
-        <VoiceNotes owner={SCOUT_OWNER} hint={sayWhyAloud} />
+        {from === null && <VoiceNotes owner={SCOUT_OWNER} hint={sayWhyAloud} />}
         <Button type="button" disabled={!ready || busy} onClick={add}>
           Add to my scouts
         </Button>
@@ -319,6 +368,7 @@ export const JobsScout = (): JSX.Element => {
           </ul>
         </section>
       )}
+      <SuggestedRows />
       <FileProblem kind="scouts" />
     </div>
   )

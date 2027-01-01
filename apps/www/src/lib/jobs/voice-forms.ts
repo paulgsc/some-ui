@@ -151,3 +151,6 @@ export function abandonedVoice(
 }
 
 export const SCOUT_OWNER = "scout"
+/** The scout form's own draft, or that of one for a suggested job's posting. */
+export const scoutOwner = (suggestionId?: string): string =>
+  suggestionId === undefined ? SCOUT_OWNER : `${SCOUT_OWNER}:${suggestionId}`

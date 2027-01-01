@@ -791,14 +791,10 @@ export function createJobsRuntime(ports: JobsPorts): JobsRuntime {
     draft: setDraft,
     formOpen: forms.open,
     addScout: (scout, voice) =>
-      commit({
-        type: "record",
-        event: {
-          type: "scout",
-          scout: { ...scout, id: `sc-${ports.newId().slice(0, 8)}` },
-          voice,
-        },
-        stamp: stamp(),
+      record({
+        type: "scout",
+        scout: { ...scout, id: `sc-${ports.newId().slice(0, 8)}` },
+        voice,
       }),
     addOutcome: (fingerprint, event) =>
       commit({
