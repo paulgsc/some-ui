@@ -358,3 +358,25 @@ it("is on Today with no request waiting", async () => {
   )
   expect(screen.getByText(LEFT)).toBeTruthy()
 })
+
+it("shows the card over the picks I'm in, which stay as they are, and is kept aside though its yes is a day old", async () => {
+  const jobs = await seeded()
+  heard(jobs, false)
+  await todayWith(jobs)
+  const picks = (): HTMLElement =>
+    screen.getByRole("button", { name: /new picks/i, expanded: true })
+  fireEvent.click(screen.getByRole("button", { name: /new picks/i }))
+  expect(picks()).toBeTruthy()
+  heard(jobs, true)
+  fireEvent.click(screen.getByRole("button", { name: "Show it" }))
+  expect(screen.getByText(LEFT)).toBeTruthy()
+  expect(picks()).toBeTruthy()
+  // Away from home since.
+  vi.setSystemTime(new Date("2026-12-30T17:01:00Z"))
+  act(() => {
+    jobs.addOutcome("acme|data analyst|remote", "viewed")
+  })
+  fireEvent.click(screen.getByRole("button", { name: "Put aside" }))
+  heard(jobs, true)
+  expect(screen.queryByText("An email asks something of you.")).toBeNull()
+})

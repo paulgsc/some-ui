@@ -678,6 +678,11 @@ const Today = ({
     setOnward(false)
     onToday()
   }
+  // The card alone: the list, and what I'm writing in the picks, stay.
+  const showLeft = (): void => {
+    setIsLeft(true)
+    onToday()
+  }
   const notices = (
     <>
       <Problem />
@@ -685,7 +690,7 @@ const Today = ({
       {isLeftNow && !isLeft && !isLeftLetGo && fresh === 0 && (
         <Notice
           onDismiss={() => setIsLeftLetGo(true)}
-          action={{ label: CONCERN_WORDS.show(1), onClick: show }}
+          action={{ label: CONCERN_WORDS.show(1), onClick: showLeft }}
         >
           {CONCERN_WORDS.leftSince}
         </Notice>
@@ -761,7 +766,7 @@ const Today = ({
         <AskLeft
           onAside={() => {
             // Once home says it no more, there is nothing left to put aside.
-            if (isLeftNow) {
+            if (state.home.asksLeftAt !== null) {
               // One that wasn't kept says so itself (`Problem`), and stays.
               if (!phoneJobs().putAskLeftAside()) return
               setIsPutAside(true)
