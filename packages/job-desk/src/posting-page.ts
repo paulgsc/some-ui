@@ -157,12 +157,10 @@ const isJobPosting = (node: unknown): boolean =>
 
 /** A script's JSON, however a site wrapped it, or undefined for none. */
 function jsonIn(script: string): unknown {
-  const bare = script
-    .replace(/^\s*(?:<!--|(?:\/\/)?\s*<!\[CDATA\[)/, "")
-    .trimEnd()
-    .replace(/(?:-->|(?:\/\/)?\s?\]\]>)$/, "")
-    .trimEnd()
-    .replace(/;$/, "")
+  // Its own brackets end a CDATA section; past them, what isn't JSON is wrapping.
+  const inner = script.replace("<![CDATA[", "").replace(/\]\]>\s*$/, "")
+  const end = Math.max(inner.lastIndexOf("}"), inner.lastIndexOf("]")) + 1
+  const bare = inner.slice(0, end).replace(/^[^{[]*/, "")
   // A raw line break inside a string is no JSON; as a space it is, everywhere.
   // oxlint-disable-next-line no-control-regex -- the point is to replace control characters
   for (const text of [bare, bare.replace(/[\u0000-\u001f]/g, " ")]) {
