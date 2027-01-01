@@ -3,6 +3,7 @@
  * nothing no check has settled for good is trashed, by the rule and by the
  * commands that print what goes.
  */
+import * as fs from "node:fs"
 import {
   mkdirSync,
   mkdtempSync,
@@ -104,15 +105,17 @@ describe("TM2: what no check has settled is never trashed", () => {
     // The next run stops before it reads it again.
     lists.push(list(SECOND, { b2: "unrelated" }))
     expect(goes(mail, lists)).toEqual([])
-    // One reads it whole and keeps the rest: news that it goes on holds it
-    // (TM1), and with nothing more to keep, it goes.
+    // One reads it whole and keeps the rest: a request holds it (TM1), and
+    // with nothing more to keep, it goes.
     lists.push(list(THIRD, { a1: "nothing-to-do" }))
     const more: MailEvent = {
-      schema: "some-ui.job-going-on/1",
+      schema: "some-ui.job-outcome/1",
       id: "mail-a1-a2",
       fingerprint: "acme|clerk|remote",
+      outcome: "interview",
       on: START,
       sent: noon(START),
+      note: OUTCOME_NOTES.interview,
     }
     expect(goes([...mail, more], lists)).toEqual([])
     expect(goes(mail, lists)).toEqual(["mail-a1"])
@@ -202,6 +205,135 @@ describe.each([
     settle(list(THIRD, { b2: "unrelated" }))
     expect(await printed(START)).toEqual([])
   })
+
+  it.runIf(command === "steps")(
+    "goes by the picks I took and by today, as it is given them",
+    async () => {
+      const ask = (
+        id: string,
+        outcome: "interview" | "rejected",
+        on: string
+      ): void =>
+        put(
+          `outcome/outcome-${id}.json`,
+          JSON.stringify({
+            schema: "some-ui.job-outcome/1",
+            id,
+            fingerprint: "acme|analyst|remote",
+            outcome,
+            on,
+            sent: noon(on),
+            note: OUTCOME_NOTES[outcome],
+          })
+        )
+      // The index has that job picked on Dec 1, before this request.
+      ask("mail-3", "interview", "2026-12-02")
+      ask("mail-4", "rejected", "2026-12-05")
+      const step = {
+        schema: "some-ui.job-step/1",
+        id: "step-mail-3",
+        outcomeId: "mail-3",
+        due: "2026-12-04",
+      }
+      expect(await printed()).toEqual(["mail-1", "mail-3"])
+      // Picked again the day of the request, it may be of the later sending.
+      ask("mail-3", "interview", "2026-12-01")
+      expect(await printed()).toEqual(["mail-1"])
+      rmSync(join(at, "outcome/outcome-mail-4.json"))
+      for (const [on, goes] of [
+        ["2027-01-05", true],
+        ["2027-01-06", false],
+      ] as const) {
+        put(
+          "outcome/step-mail-3.json",
+          JSON.stringify({
+            ...step,
+            settled: "scheduled",
+            on,
+            evidence: "invite",
+          })
+        )
+        expect(await printed()).toEqual(
+          goes ? ["mail-1", "mail-3"] : ["mail-1"]
+        )
+      }
+    }
+  )
+
+  it.runIf(command === "steps")(
+    "`flush` reads the label's listing beside the same folder",
+    async () => {
+      const kept = (id: string): unknown => ({
+        id,
+        day: "2026-07-01",
+        kept: true,
+        inbox: false,
+        starred: false,
+      })
+      const flush = (...args: ReadonlyArray<string>): Promise<unknown> =>
+        run("flush", at, ...args)
+      await expect(flush("2027-01-06")).rejects.toThrow("kept.json")
+      put("kept.json", JSON.stringify({ messages: [kept("f1")] }))
+      const none = { flush: [], later: 0 }
+      // Switched off, as MAIL-EVERY.md has it.
+      expect(await flush("2027-01-06")).toEqual(none)
+      vi.doMock("node:fs", () => ({
+        ...fs,
+        readFileSync: (path: string, as: "utf8"): string =>
+          path.endsWith("MAIL-EVERY.md")
+            ? "**Empty the kept label: on.**"
+            : readFileSync(path, as),
+      }))
+      try {
+        const gone = { flush: ["mail-f1"], later: 0 }
+        expect(await flush("2027-01-06")).toEqual(gone)
+        expect(await flush("2026-12-27")).toEqual(none)
+        // Each thing it reads beside the listing can hold it.
+        const booked = "outcome/booking-mail-f1-f2.json"
+        put(
+          booked,
+          JSON.stringify({
+            schema: "some-ui.job-booking/1",
+            id: "booking-mail-f1-f2",
+            outcomeId: "mail-f1",
+            sent: "2027-01-02T18:00:00Z",
+            says: "cancelled",
+          })
+        )
+        expect(await flush("2027-01-06")).toEqual(none)
+        rmSync(join(at, booked))
+        put(
+          "brief/job-brief-mail-f1.json",
+          JSON.stringify({
+            ...FileSchema.parse(
+              JSON.parse(
+                readFileSync(
+                  new URL("../sample.brief.json", import.meta.url),
+                  "utf8"
+                )
+              )
+            ),
+            outcomeId: "mail-f1",
+          })
+        )
+        put("kept.json", JSON.stringify({ messages: [kept("f1"), kept("1")] }))
+        rmSync(join(at, "outcome/waiting-mail-1.json"))
+        // The deck's day is Dec 12, and the index has my answer of Dec 2.
+        expect(await flush("2026-12-30")).toEqual(none)
+        expect(await flush("2027-01-06")).toEqual({
+          flush: ["mail-1"],
+          later: 0,
+        })
+        expect(await flush("2027-02-01")).toEqual({
+          flush: ["mail-1", "mail-f1"],
+          later: 0,
+        })
+      } finally {
+        vi.doUnmock("node:fs")
+      }
+      await expect(flush("2027-01-06", START)).rejects.toThrow("usage:")
+    }
+  )
 
   it("stops, printing nothing, rather than guess", async () => {
     settle(list(FIRST, { "1": "asks", "2": "nothing-to-do" }))

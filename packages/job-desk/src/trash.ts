@@ -11,15 +11,17 @@ import { type Seen, verdictsOf } from "./seen"
  * Which messages the mail pass may trash, decided by the message and never by
  * one ask of it (#4555, gate 1): one email may hold several asks, or reject
  * one job and ask about another, and trashing it for one would lose the
- * others.
+ * others. Where a job email goes from the inbox, the hidden label `Jobs kept`,
+ * is `MAIL-EVERY.md` step 8's (C3217): "trash" here is that it leaves.
  *
  * TM1 (promise, Change-Kind: story):
  * - Claim: a message is given to trash only when every file kept of it lets
  *   it go. A file lets it go when it is a rejection or a viewed, a board's
- *   notice of a known application, or a confirmation; or an ask I let pass
- *   and nothing else. An ask I haven't answered, or answered any other way,
- *   an outcome I took back, what a message says of a booking, and news that
- *   an application goes on, hold it.
+ *   notice of a known application, a confirmation, or news that an
+ *   application goes on; an ask I let pass; or an ask or a booking that waits
+ *   on me no more, with what I still need of it kept (`isOver`, TM3 in
+ *   `./over`). Any other ask or booking, and an outcome I took back,
+ *   hold it.
  * - Family: every mix of up to three files of one message, over what each is
  *   and what I said of it, in any order, and an id that names the message in
  *   no form an ask has.
@@ -27,12 +29,13 @@ import { type Seen, verdictsOf } from "./seen"
  *   phone recorded, is its own message. What a message asks and the pass
  *   never kept isn't known here, so a rejection beside it is kept only
  *   after it (MAIL.md, step 6), and what no check has settled is held by TM2,
- *   below. A step's settlement names no message.
+ *   below. A step's settlement names no message, and
+ *   what ties a message to others says nothing of whether it may go.
  * - Proof: `__tests__/trash.test.ts`, which goes through the whole Family.
  */
 
-/** Why a message may go: I let its asks pass, or it asks nothing. */
-type Leave = "let-pass" | "asks-nothing"
+/** Why a message may go: its asks are over, or it asks nothing. */
+type Leave = "over" | "asks-nothing"
 
 /** A mail id's message, though what follows it is no ask's `-a2` to `-a9`. */
 const NEAR_ASK_ID = /^mail-([0-9a-f]+)/i
@@ -46,7 +49,7 @@ type From = {
 }
 
 /** The message a kept file was read from, or null when it names none. */
-function messageIn(e: MailEvent): From | null {
+export function messageIn(e: MailEvent): From | null {
   switch (e.schema) {
     case "some-ui.job-outcome/1":
     case "some-ui.job-waiting/1":
@@ -63,7 +66,8 @@ function messageIn(e: MailEvent): From | null {
       const message = BOOKING_MESSAGE.exec(e.id)?.[1]
       return message === undefined ? null : { message, isSure: true }
     }
-    case "some-ui.job-step/1": {
+    case "some-ui.job-step/1":
+    case "some-ui.job-ties/1": {
       return null
     }
     default: {
@@ -74,12 +78,14 @@ function messageIn(e: MailEvent): From | null {
 
 /**
  * The `mail-<message id>` of each message that may go, by why, from the
- * outcomes taken back (`withdrawn`): once I let any ask of it pass it is
- * `let-pass`, and `asks-nothing` otherwise, so no message is in both.
+ * outcomes taken back (`withdrawn`) and what says an ask or a booking is
+ * over (`isOver`; without it, only an ask I let pass is): once any of it is
+ * over it is `over`, and `asks-nothing` otherwise, so no message is in both.
  */
 export function trashable(
   { mail, recorded }: Pick<OwedInput, "mail" | "recorded">,
-  withdrawn: ReadonlySet<string>
+  withdrawn: ReadonlySet<string>,
+  isOver: (e: MailEvent) => boolean = () => false
 ): Readonly<Record<Leave, ReadonlyArray<string>>> {
   const answers = standingAnswers(recorded.flatMap((d) => d.nextSteps))
   /** Why this file lets its message go, or null when it holds it. */
@@ -87,7 +93,8 @@ export function trashable(
     const isLetPass =
       answers.get(e.id)?.answer === "no-go" && !withdrawn.has(e.id)
     switch (e.schema) {
-      case "some-ui.job-application/1": {
+      case "some-ui.job-application/1":
+      case "some-ui.job-going-on/1": {
         return "asks-nothing"
       }
       case "some-ui.job-outcome/1": {
@@ -95,15 +102,19 @@ export function trashable(
           e.outcome === "rejected" ||
           e.outcome === "viewed" ||
           (e.outcome === "reply" && noticeBoardOf(e.note) !== undefined)
-        if (isLetPass) return "let-pass"
-        return asksNothing && !withdrawn.has(e.id) ? "asks-nothing" : null
+        if (withdrawn.has(e.id)) return null
+        if (isLetPass) return "over"
+        if (asksNothing) return "asks-nothing"
+        return isOver(e) ? "over" : null
       }
       case "some-ui.job-waiting/1": {
-        return isLetPass ? "let-pass" : null
+        return !withdrawn.has(e.id) && (isLetPass || isOver(e)) ? "over" : null
       }
-      case "some-ui.job-booking/1":
-      case "some-ui.job-going-on/1":
-      case "some-ui.job-step/1": {
+      case "some-ui.job-booking/1": {
+        return isOver(e) ? "over" : null
+      }
+      case "some-ui.job-step/1":
+      case "some-ui.job-ties/1": {
         return null
       }
       default: {
@@ -119,7 +130,7 @@ export function trashable(
     const [held, own] = [messages.get(message), isSure ? leaves(e) : null]
     messages.set(
       message,
-      held === null || own === null ? null : held === "let-pass" ? held : own
+      held === null || own === null ? null : held === "over" ? held : own
     )
   }
   const going = (why: Leave): ReadonlyArray<string> =>
@@ -135,7 +146,7 @@ export function trashable(
       )
       .sort()
   return {
-    "let-pass": going("let-pass"),
+    over: going("over"),
     "asks-nothing": going("asks-nothing"),
   }
 }
@@ -157,7 +168,7 @@ export function trashable(
  *   is the older pass's, which kept one file of each. One whose list the
  *   mailbox has archived is held, and stays in the inbox. A file the mailbox took
  *   and home then refuses isn't known here: the two hold it to one shape, and
- *   Gmail keeps what is trashed for 30 days. What the session itself picks to
+ *   what left the inbox can still be found (C3217). What the session itself picks to
  *   trash (promotions, confirmations already known) is its text's to hold.
  * - Proof: `__tests__/settled.test.ts`.
  */

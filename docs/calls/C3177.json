@@ -1,0 +1,22 @@
+{
+  "id": "C3177",
+  "made": "2026-12-31",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/job-desk/src/graph.ts",
+    "some-ui:packages/job-desk/src/company-name.ts"
+  ],
+  "chose": "Which emails and applications are one company's, and one application's, is worked out by a small closed set of rules in code, as a view and never a record. What is likely is enough to show things together, with why. It never decides what is trashed. The same meeting, posting, email thread or scheduling link is enough alone, unless the two name two jobs or two places, were sent long apart, or, but for a meeting, name unlike companies. Else it takes the same company name, or its own address, and the same job, or the only application there. An email that could be of two is said to be unknown, never guessed, but that one naming a job sent twice is taken for the last sent before it. An address several unlike names write from is an agency's: neither it nor the agency's own name joins anything alone. The owner's own word on two entries stands over every rule. Outcomes are not read, so nothing joined can hint at a rejection (C1896). Reach: built, since what counts as evidence here is ours, and the need was seen in real use: one interview kept as three cards.",
+  "options": [
+    "a closed set of rules that say why, tried on made-up inboxes, two sets of them written by an author not shown the rules (chosen)",
+    "Splink or dedupe, open tools that match records; not tried: both are Python, and the phone has to run the same rules as the mail check; and they give a score, where the owner is owed a reason in plain words",
+    "a job tracker made by others; rejected: the owner's mail would go to a third party",
+    "join only what is certain, as the mail check does; rejected: it leaves one company as several strangers, which is the problem"
+  ],
+  "gray": "Two mistakes pull against each other: one company shown as two, and two shown as one. The owner described the first, and set no line between them.",
+  "undo": "Nothing kept changes, so stop reading `graphOf`: each request is then listed by itself again.",
+  "refs": [
+    "#4548",
+    "#4720"
+  ]
+}

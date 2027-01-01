@@ -80,16 +80,16 @@ const passedThenTakenBack = (id: string): Partial<Recorded> => ({
 
 /**
  * Every kind of file, by whether it lets its message go, holds it, is an ask
- * I let pass, or says nothing of it.
+ * or a booking that is over (`./over.test.ts` has when), or says nothing of it.
  */
 const FILES: Readonly<
-  Record<string, readonly ["go" | "hold" | "pass" | "none", Make]>
+  Record<string, readonly ["go" | "hold" | "over" | "none", Make]>
 > = {
   rejected: ["go", outcome("rejected")],
   viewed: ["go", outcome("viewed")],
   notice: ["go", outcome("reply", undefined, BOARD_NOTICE_NOTES.indeed)],
   "notice, let pass": [
-    "pass",
+    "over",
     outcome("reply", answered("no-go"), BOARD_NOTICE_NOTES.indeed),
   ],
   "an interview noted as a board's": [
@@ -100,17 +100,18 @@ const FILES: Readonly<
   "confirmation, answered": ["go", confirmation(answered("no-go"))],
   "rejected, taken back": ["hold", outcome("rejected", takenBack)],
   "an open ask": ["hold", outcome("interview")],
-  "an ask I did": ["hold", outcome("screen", answered("done"))],
-  "an ask I scheduled": ["hold", outcome("offer", answered("scheduled"))],
-  "an ask I let pass": ["pass", outcome("screen", answered("no-go"))],
+  "an ask I did": ["over", outcome("reply", answered("done"))],
+  "an ask I scheduled": ["hold", outcome("screen", answered("scheduled"))],
+  "an offer I answered": ["hold", outcome("offer", answered("done"))],
+  "an ask I let pass": ["over", outcome("screen", answered("no-go"))],
   "an ask I let pass, then took back": [
     "hold",
     outcome("reply", passedThenTakenBack),
   ],
   "a reply that waits": ["hold", waiting("reply")],
-  "a reply that waits, done": ["hold", waiting("reply", answered("done"))],
+  "a reply that waits, done": ["over", waiting("reply", answered("done"))],
   "a reply that waits, let pass": [
-    "pass",
+    "over",
     waiting("interview", answered("no-go")),
   ],
   "a reply that waits, let pass, then taken back": [
@@ -129,8 +130,22 @@ const FILES: Readonly<
       },
     }),
   ],
-  "a booking": [
-    "hold",
+  "what ties it to others": [
+    "none",
+    (): Kept => ({
+      file: {
+        schema: "some-ui.job-ties/1",
+        id: `ties-${MESSAGE}`,
+        role: "Role",
+        cleaned: 1,
+        sender: null,
+        ties: [],
+        ...mailed,
+      },
+    }),
+  ],
+  "a booking called off": [
+    "over",
     (): Kept => ({
       file: {
         schema: "some-ui.job-booking/1",
@@ -141,8 +156,21 @@ const FILES: Readonly<
       },
     }),
   ],
-  "news that it goes on": [
+  "a booking with no time": [
     "hold",
+    (): Kept => ({
+      file: {
+        schema: "some-ui.job-booking/1",
+        id: `booking-mail-18f0000000000002-${MESSAGE}`,
+        outcomeId: "mail-18f0000000000002",
+        sent: SENT,
+        says: "booked",
+        appointment: { at: null, mode: null, join: null, place: null },
+      },
+    }),
+  ],
+  "news that it goes on": [
+    "go",
     (id): Kept => ({
       file: {
         schema: "some-ui.job-going-on/1",
@@ -169,6 +197,7 @@ const work = (
       since: "2026-01-01",
       held: [],
       briefs: [],
+      picks: [],
       today: ON,
     }).trash,
     finish: finishWork({ mail, recorded }),
@@ -191,17 +220,17 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
       })
       const goes =
         !roles.includes("hold") && roles.some((role) => role !== "none")
-      const isLetPass = goes && roles.includes("pass")
+      const isOver = goes && roles.includes("over")
       const expected = {
-        trash: isLetPass ? [ids[0]] : [],
-        finish: goes && !isLetPass ? [ids[0]] : [],
+        trash: isOver ? [ids[0]] : [],
+        finish: goes && !isOver ? [ids[0]] : [],
       }
       const got = work(kept)
       return JSON.stringify(got) === JSON.stringify(expected)
         ? []
         : [{ mix, expected, got }]
     })
-    expect(mixes).toHaveLength(20 + 20 ** 2 + 20 ** 3)
+    expect(mixes).toHaveLength(23 + 23 ** 2 + 23 ** 3)
     expect(wrong).toEqual([])
   })
 
@@ -224,7 +253,7 @@ describe("what a message is trashed for (TM1; #4555, gate 1)", () => {
         one(
           first,
           answered("no-go", early)(first),
-          answered("done", late)(first)
+          answered("scheduled", late)(first)
         ),
         one(
           second,

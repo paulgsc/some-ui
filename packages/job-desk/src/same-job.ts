@@ -1,5 +1,5 @@
 import { companyName, type Posting } from "./boards"
-import { nameKey } from "./fingerprint"
+import { folded } from "./fingerprint"
 import { stateName } from "./place-names"
 
 /**
@@ -45,7 +45,7 @@ const AFTER = new RegExp(
 
 /** A title to compare: C++ and C# are two languages. */
 const titleKey = (title: string): string =>
-  nameKey(title.replaceAll("+", " plus ").replaceAll("#", " sharp "))
+  folded(title.replaceAll("+", " plus ").replaceAll("#", " sharp "))
 
 /** A title without any word that may only say how the job is worked. */
 const looseTitle = (title: string): string =>
@@ -71,8 +71,8 @@ function titleIs(wanted: string, said: string): Is {
 
 function companyIs(wanted: string, said: string): Is {
   const [mine, theirs] = [
-    nameKey(companyName(wanted)),
-    nameKey(companyName(said)),
+    folded(companyName(wanted)),
+    folded(companyName(said)),
   ]
   if (mine === theirs) return "same"
   // "Quill Harbor" may be "Quill Harbor Health", or its parent, or neither.
@@ -90,7 +90,7 @@ export type Where =
 /** A city by its name and its state's; null when that is no state's. */
 export function cityOf(name: string, region: string): Where | null {
   const state = stateName(region)
-  return state === null ? null : { is: "city", city: nameKey(name), state }
+  return state === null ? null : { is: "city", city: folded(name), state }
 }
 
 /** "Oakland, CA" and no word more, but for its post code and its country. */

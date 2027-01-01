@@ -11,7 +11,7 @@ import { parseWith, SentSchema, type Parsed } from "./shared"
  * closed sets alone: no message, sender, subject, company or address.
  *
  * Confirmations, rejections, views and mail about no job are one class, and
- * trash is one total, so no number says how many were rejections (C1896).
+ * what left the inbox, for `Jobs kept` or for Trash, is one total, so no number says how many were rejections (C1896).
  */
 
 const RUN_SCHEMA = z.literal("some-ui.routine-run/1")
@@ -57,14 +57,14 @@ const MailRunSchema = z.strictObject({
   unsettled: Count,
   /** The day of the oldest message still unread; null with none, or not known with `found` null. */
   unreadSince: z.iso.date().nullable(),
-  /** The messages in the inbox it meant to trash, and what became of each. */
+  /** The messages it meant to take out of the inbox, to `Jobs kept` or to Trash, or out of `Jobs kept`, and what became of each. */
   trash: z.strictObject({
     /** All of them: those held and those tried. */
     planned: Count,
     /** Left on purpose: starred. */
     held: Count,
     tried: Count,
-    /** Read back in Trash afterwards. An answer without an error is no proof. */
+    /** Read back where it was to go. An answer without an error is no proof. */
     seen: Count,
     refused: Count,
     /** Tried, and what became of it couldn't be read back. */
@@ -108,10 +108,14 @@ export function mailRunFindings(
     findings.push("What it reached is each class and the unsettled, added up.")
   }
   if (trash.planned !== trash.held + trash.tried) {
-    findings.push("What was to be trashed is what was held and what was tried.")
+    findings.push(
+      "What was to leave the inbox is what was held and what was tried."
+    )
   }
   if (trash.tried !== trash.seen + trash.refused + trash.unknown) {
-    findings.push("Each one tried was seen in Trash, refused or is unknown.")
+    findings.push(
+      "Each one tried was seen where it was to go, refused or is unknown."
+    )
   }
   if (outcome === "stopped") {
     if (why === null || why === "out-of-time") {

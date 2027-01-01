@@ -4,18 +4,23 @@
  */
 import type { JSX } from "react"
 import { useId, useState } from "react"
+import { pacificDay } from "@some-ui/job-desk"
 import { Button, Notice } from "@some-ui/shared"
 import { Link } from "@tanstack/react-router"
 
-import { dayOf } from "@some-ui/core-utils"
 import { hasAudience } from "@/lib/build-profile"
 import { useMinuteClock } from "@/lib/clock"
 import { phoneJobs } from "@/lib/jobs"
 import { ASK_WORDS } from "@/lib/jobs/ask-words"
 import { BRIEF_WORDS as W } from "@/lib/jobs/brief-words"
 import type { Booked } from "@/lib/jobs/briefs"
-import { booked, goingThrough, isMeeting, stepKindOf } from "@/lib/jobs/briefs"
-import { standingAnswers } from "@/lib/jobs/course"
+import {
+  answersOn,
+  booked,
+  goingThrough,
+  isMeeting,
+  stepKindOf,
+} from "@/lib/jobs/briefs"
 import { sectionHeading } from "@/components/job-reading"
 
 import { MailSays } from "./ask-slides"
@@ -114,7 +119,7 @@ const BookedRow = ({
             describedBy={id}
           />
         </span>
-        {standing !== "called-off" && (
+        {standing !== "called-off" && !row.isTooSoon && (
           <Button
             type="button"
             size="sm"
@@ -152,7 +157,7 @@ export const ComingUp = ({
   only?: "all" | "appointments"
 }): JSX.Element | null => {
   const { state } = useJobs()
-  const today = dayOf(useMinuteClock())
+  const today = pacificDay(useMinuteClock())
   // Read once, as it opens: the rows this visit shows, each as it stood. No
   // news and no midnight moves one; my own answer takes it off.
   const [shown] = useState(() => booked(state, today))
@@ -168,7 +173,7 @@ export const ComingUp = ({
     ),
   ]
   const [notKept, setNotKept] = useState(false)
-  const answers = standingAnswers(state.log)
+  const answers = answersOn(state, today)
   const rows = listed.filter((b) => {
     const mine = answers.get(b.outcomeId)
     return (

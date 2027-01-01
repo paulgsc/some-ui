@@ -4,8 +4,8 @@
  * what it says about itself, normalized: company, title and location.
  */
 
-/** A name to compare: its letters and figures alone, in lower case. */
-export const nameKey = (value: string): string =>
+/** `value`'s words, one space between: lower case, with no accent or punctuation. */
+export const folded = (value: string): string =>
   value
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -13,7 +13,7 @@ export const nameKey = (value: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
 
-const part = (value: string): string => nameKey(value) || "-"
+const part = (value: string): string => folded(value) || "-"
 
 export type FingerprintInput = {
   company: string

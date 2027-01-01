@@ -9,7 +9,7 @@ import {
   postingRef,
   type Reading,
 } from "./boards"
-import { nameKey } from "./fingerprint"
+import { folded } from "./fingerprint"
 import { RUN_HOSTS } from "./policy"
 import {
   type GetPage,
@@ -241,11 +241,11 @@ function bestOf<M extends Match>(
   const isRemote = /\bremote\b/i.test(job.location)
   const [said = ""] = job.location.replace(/^hybrid\b.*\bin /i, "").split(",")
   const city =
-    isRemote || job.location === NOT_STATED ? null : ` ${nameKey(said)} `
+    isRemote || job.location === NOT_STATED ? null : ` ${folded(said)} `
   const whereOf = (m: M): string => m.posting.places?.join("; ") ?? ""
   const there = all.filter((m) => m.place === "same")
   const named = all.filter(
-    (m) => city !== null && ` ${nameKey(whereOf(m))} `.includes(city)
+    (m) => city !== null && ` ${folded(whereOf(m))} `.includes(city)
   )
   const near = there.length > 0 ? there : named
   if (near.length === 0 && city !== null && new Set(all.map(whereOf)).size > 1)

@@ -5841,12 +5841,15 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
   const APPLIED = sample("sample.application.json")
   const WAITING = sample("sample.waiting.json")
   const GOING_ON = sample("sample.going-on.json")
+  const TIES = sample("sample.ties.json")
   const APPLIED_BODY: Record<string, unknown> = JSON.parse(APPLIED)
   const WAITING_BODY: Record<string, unknown> = JSON.parse(WAITING)
   const APPLIED_AS = `applied-${String(APPLIED_BODY.id)}.json`
   const WAITING_AS = `waiting-${String(WAITING_BODY.id)}.json`
   const GOING_ON_BODY: Record<string, unknown> = JSON.parse(GOING_ON)
   const GOING_ON_AS = `going-on-${String(GOING_ON_BODY.id)}.json`
+  const TIES_BODY: Record<string, unknown> = JSON.parse(TIES)
+  const TIES_AS = `${String(TIES_BODY.id)}.json`
   const asRoutine = (d: Deps, name: string, body: string): Promise<Response> =>
     put(d, "outcome", name, { body })
 
@@ -5856,8 +5859,9 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
     expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(201)
     expect((await asRoutine(d, WAITING_AS, WAITING)).status).toBe(201)
     expect((await asRoutine(d, GOING_ON_AS, GOING_ON)).status).toBe(201)
+    expect((await asRoutine(d, TIES_AS, TIES)).status).toBe(201)
     expect((await asRoutine(d, APPLIED_AS, APPLIED)).status).toBe(200)
-    expect(rings).toEqual(["outcome", "outcome", "outcome"])
+    expect(rings).toEqual(["outcome", "outcome", "outcome", "outcome"])
     const read = await send(d, "GET", `/v1/outcome/items/${APPLIED_AS}`, {
       token: HOME,
     })
@@ -5902,6 +5906,73 @@ describe("the rest of the family of jobs events read from mail (C1940)", () => {
       422,
       expect.stringContaining(why),
     ])
+  })
+
+  it.each([
+    [
+      { ...TIES_BODY, from: "sam@acme.example" },
+      "from is not part of a file of ties",
+    ],
+    [{ ...TIES_BODY, id: "ties-other" }, "the name must carry the email's id"],
+    [{ ...TIES_BODY, role: "Data\nAnalyst" }, "role must be the job"],
+    [{ ...TIES_BODY, role: undefined }, "role must be the job"],
+    [{ ...TIES_BODY, cleaned: 2 }, "cleaned must be 1"],
+    [
+      { ...TIES_BODY, sender: { site: "acme.example", isLikeName: true } },
+      "sender must be its domain's code",
+    ],
+    [
+      { ...TIES_BODY, sender: { site: "4f2a9c01d7be3386" } },
+      "sender must be its domain's code",
+    ],
+    [
+      { ...TIES_BODY, ties: [{ is: "link", code: "https://x.example/sam" }] },
+      "ties must each be a kind and its code",
+    ],
+    [
+      { ...TIES_BODY, ties: [{ is: "subject", code: "4f2a9c01d7be3386" }] },
+      "ties must each be a kind and its code",
+    ],
+    [
+      {
+        ...TIES_BODY,
+        ties: [{ is: "link", code: "4f2a9c01d7be3386", url: "x.example" }],
+      },
+      "ties must each be a kind and its code",
+    ],
+    [
+      {
+        ...TIES_BODY,
+        ties: Array.from({ length: 13 }, () => ({
+          is: "link",
+          code: "4f2a9c01d7be3386",
+        })),
+      },
+      "ties must each be a kind and its code",
+    ],
+    [{ ...TIES_BODY, on: "2026-02-30" }, "on must be the day the message"],
+  ])("refuses the ties %j", async (body, why) => {
+    const response = await asRoutine(deps(), TIES_AS, JSON.stringify(body))
+    expect([response.status, await response.text()]).toEqual([
+      422,
+      expect.stringContaining(why),
+    ])
+  })
+
+  it("refuses ties whose text holds more than they read as", async () => {
+    const twice = JSON.stringify(TIES_BODY).replace(
+      '"role":',
+      '"role":"they wrote no","role":'
+    )
+    expect(JSON.parse(twice)).toEqual(TIES_BODY)
+    for (const [name, text] of [
+      [TIES_AS, twice],
+      [
+        "ties-sam-at-acme.json",
+        JSON.stringify({ ...TIES_BODY, id: "ties-sam-at-acme" }),
+      ],
+    ] as const)
+      expect((await asRoutine(deps(), name, text)).status).toBe(422)
   })
 
   it("takes U+FEFF at an edge, as job-desk does: it is no White_Space", async () => {

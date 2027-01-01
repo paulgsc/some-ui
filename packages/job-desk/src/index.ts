@@ -50,6 +50,8 @@ export type {
   TakenPick,
 } from "./applications"
 export { applicationsOf, unnamedIn } from "./applications"
+export type { JobTies } from "./ties"
+export { parseJobTies, tiesFileName, tiesFindings } from "./ties"
 export type { JobGoingOn } from "./going-on"
 export {
   goingOnFileName,
@@ -81,6 +83,8 @@ export {
   settledIn,
   stepState,
 } from "./step"
+export type { SetDayInput } from "./set-day"
+export { answerOn, setDayOf } from "./set-day"
 export { finishWork, missingFolderProblem } from "./finish"
 export type { Booked, Due, StepWorkInput } from "./step-work"
 export { MAX_DUE_PER_RUN, stepWork } from "./step-work"
@@ -132,6 +136,7 @@ export {
 } from "./request"
 export { messageOf } from "./ask-id"
 export { settledOnly } from "./trash"
+export { flushWork, isFlushOn, parseKept } from "./kept"
 export type { MailEvent } from "./mail"
 export {
   MAIL_SCHEMAS,

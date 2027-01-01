@@ -273,10 +273,10 @@ export const AskSlide = ({
           )}
           {board === null && (
             <p className="text-muted-foreground text-sm">
-              {!view.mailed
+              {view.wrote === null
                 ? W.byHand
                 : step?.act == null
-                  ? W.noExact
+                  ? W.noExact(view.wrote)
                   : W.noExactOnly}
             </p>
           )}
@@ -445,7 +445,7 @@ export const CompanySlide = ({
 
 /** The way to do it: their page, my reply, or whatever leads to them. */
 const DoIt = ({
-  view: { brief, board, wrote },
+  view: { brief, board, wrote, step, replacedBy },
   opened,
   onOpen,
 }: {
@@ -505,7 +505,15 @@ const DoIt = ({
               brief !== null &&
               request !== null &&
               wrote !== null
-            ? W.inEmail(brief.company, wrote, request.excerpt !== null)
+            ? [
+                W.inEmail(brief.company, wrote),
+                ...(step.state !== "owed" || replacedBy !== null
+                  ? []
+                  : [
+                      W.findIt(request.excerpt === null ? brief.company : null),
+                      W.thenSay,
+                    ]),
+              ].join(" ")
             : W.thenSay
       )}
     </div>

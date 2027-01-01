@@ -242,7 +242,7 @@ describe("JT1: every ask that waits on me is on Today once", () => {
       ])
       // Its own screen says the same, and each has its job's name.
       const { state } = jobs.getSnapshot()
-      const view = briefView(state, outcomeId)
+      const view = briefView(state, outcomeId, TODAY)
       expect(view.ask !== null && view.step.state === "owed").toBe(
         SINCE[since].waits
       )
@@ -292,8 +292,8 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
     )
     expect(owed).toContain(now)
     expect(owed).not.toContain(old)
-    expect(briefView(state, old).replacedBy).toBe(now)
-    expect(briefView(state, now).replacedBy).toBeNull()
+    expect(briefView(state, old, TODAY).replacedBy).toBe(now)
+    expect(briefView(state, now, TODAY).replacedBy).toBeNull()
     // Though I had said I booked it before then, with a day or none.
     for (const answer of [
       { answer: "scheduled" },
@@ -382,7 +382,7 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
         }),
       }))
       jobs.keeping.briefsFetched(files, files.at(-1)?.name ?? "", [])
-      return briefView(jobs.getSnapshot().state, id).insteadOf
+      return briefView(jobs.getSnapshot().state, id, TODAY).insteadOf
     }
     const set = (when: When): Partial<Request> => ({
       happens: { is: "set", at: when },
@@ -623,7 +623,7 @@ describe("an ask a later email took the place of (#4555, gate 4)", () => {
       const { state } = jobs.getSnapshot()
       return [
         booked(state, TODAY).map((b) => b.outcomeId),
-        goingBriefs(state, [old, now]),
+        goingBriefs(state, [old, now], TODAY),
       ]
     }
     const sent = inbox()
@@ -731,7 +731,7 @@ describe("asksOf", () => {
     redo("mail-18f0000000000013", { role: "Platform Engineer" })
     const names = (id: string): unknown => {
       const ask = asksIn(jobs).find((a) => a.id === id)
-      const view = briefView(jobs.getSnapshot().state, id).names
+      const view = briefView(jobs.getSnapshot().state, id, TODAY).names
       expect(view).toEqual({ company: ask?.company, role: ask?.role })
       return [ask?.company, ask?.role]
     }

@@ -32,11 +32,12 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - `MAIL.md` is the mail pass's instructions, a routine of its own on its own
   scheduled task: it reads my email for the jobs I applied to, records each
   reply it is sure of as that job's outcome (`some-ui.job-outcome/1`,
-  `src/outcome.ts`), and trashes promotions, rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
+  `src/outcome.ts`), and trashes promotions and takes out of the inbox (to a hidden label, `Jobs kept`, C3217) rejections, viewed notes, the message notices it recorded as replies from the boards `BOARD_NOTICE_NOTES` lists (which kept files' messages it finishes trashing is code: `pnpm --filter @some-ui/job-desk finish <run>`, `src/finish.ts`) and confirmations of applications it holds: a job email stays only when I must read it to act (C2433). What it reads from mail
   is one family, `MailEventSchema` (`src/mail.ts`, C1940): a reply, an application a
   board's confirmation records (`src/application.ts`), and a reply that waits on me
-  but answers no application it can name (`src/waiting.ts`), and news that an
-  application goes on, asking nothing (`src/going-on.ts`; #4607), each one file for each thing a message says, with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
+  but answers no application it can name (`src/waiting.ts`), news that an
+  application goes on, asking nothing (`src/going-on.ts`; #4607), each one file for each thing a message says, and what
+  ties a message to others, as codes, one file a message (`src/ties.ts`; #4720, which no text has the pass write yet), all with a sample beside the code (`src/sample.*.json`). Its `**Mail pass: …**` line is the
   switch: it runs only while that reads `on` (#3789).
 - `MAIL-EVERY.md` is what the mail pass follows instead of most of `MAIL.md`
   once its `**Every message: …**` line reads `on`: every message in the inbox
@@ -61,7 +62,8 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
 - Each step has one course (`src/step.ts`, JOBMAIL-ACT), jobs' member of
   the owed task in `@some-ui/core-utils` (#3826, C2047): owed, then
   scheduled, done, declined or lapsed, my answer standing over what my mail
-  showed. The mail pass's step 9 trashes a reply I let pass, and settles a
+  showed. The mail pass's step 9 takes out of the inbox a reply that waits on me no more
+  (`src/over.ts`, C3168), and settles a
   step I left past its day from my mail (`some-ui.job-step/1`); code decides
   both (`pnpm --filter @some-ui/job-desk steps <run> <today>`,
   `src/step-work.ts`). What a message says of an appointment, booked or called off,
@@ -97,6 +99,10 @@ database), beside Drive. `ROUTINE.md` §0.4 says how the routine uses it, and
   beside them (`src/mail-run.ts`): counts alone, with no count of rejections
   (C1896). `MAIL-EVERY.md` has the pass write both. The connector never returns Spam, so
   neither covers it.
+- Which emails and applications are one company's, and one application's, is
+  worked out by code (`graphOf`, `src/graph.ts`, C3177, #4720), with why. It is
+  a view, for what is shown together and never for what is trashed. How often
+  it is wrong is counted in its test, over made-up inboxes.
 - `pnpm --filter @some-ui/job-desk odds --day <today> <facts.json>` works out
   each posting's odds and `oddsWhy` by the rubric `ODDS` in `src/policy.ts`
   (`src/odds.ts`), from the facts the run read.

@@ -20,6 +20,7 @@ import type {
   When,
 } from "@some-ui/job-desk"
 import {
+  answerOn,
   appliedOf,
   byOwnTime,
   movedOn,
@@ -27,6 +28,7 @@ import {
   ownTime,
   pacificDay,
   requestOf,
+  setDayOf,
   settledIn,
   standingBriefs,
   stepOf,
@@ -64,6 +66,98 @@ function settlementOf(e: JobEvent): Settlement | null {
   return null
 }
 
+/** The day the step of the reply `outcomeId` is set for, by the newest word of it (`setDayOf`) but the events `without`, or null. */
+function setDayFor(
+  state: JobsState,
+  outcomeId: string,
+  without: ReadonlyArray<string> = []
+): string | null {
+  const event = state.log.find((e) => e.id === outcomeId)
+  if (event?.type !== "outcome" && event?.type !== "mail-waiting") return null
+  return setDayOf({
+    outcomeId,
+    outcome: event.event,
+    sent: event.at,
+    deck: standingBriefs(state.briefs).get(outcomeId),
+    mail: state.log.flatMap((e) =>
+      without.includes(e.id) ? [] : (settlementOf(e) ?? [])
+    ),
+    answers: state.log.flatMap((e) =>
+      e.type === "answered" && e.answer !== "later" ? [e] : []
+    ),
+  })
+}
+
+/**
+ * My standing answers as they read on `today`: a done I gave before the day
+ * its step is set for is still ahead till then (JT9, `answerOn`), but for one
+ * a later request took the place of. Where they called the step off after
+ * it, and before its day, what they say stands, so it doesn't go without a
+ * word. Worked out once a state and day, since every application asks.
+ */
+export function answersOn(
+  state: JobsState,
+  today: string
+): ReadonlyMap<string, Answered> {
+  const known = readOn.get(state)
+  if (known?.today === today) return known.answers
+  const over = overAsks(state)
+  const settled = settledSteps(state)
+  const answers = new Map(
+    [...standingAnswers(state.log)].flatMap(
+      ([id, answer]): ReadonlyArray<[string, Answered]> => {
+        if (answer.answer !== "done" || over.has(id)) return [[id, answer]]
+        const mail = settled.get(id)
+        if (
+          mail?.schema === "some-ui.job-booking/1" &&
+          mail.says === "cancelled"
+        ) {
+          // They may say it twice: by the day it had before the first.
+          const offs = byRecorded(
+            state.log.filter(
+              (e) =>
+                e.type === "step-booking" &&
+                e.outcomeId === id &&
+                e.says === "cancelled" &&
+                Date.parse(e.at) > Date.parse(answer.at)
+            )
+          )
+          const first = offs.at(0)
+          if (first === undefined) return [[id, answer]]
+          const day = setDayFor(
+            state,
+            id,
+            offs.map((e) => e.id)
+          )
+          const then = pacificDay(new Date(first.at))
+          return answerOn(answer, day, then) === answer ? [[id, answer]] : []
+        }
+        const read = answerOn(answer, setDayFor(state, id), today)
+        return [[id, read === answer ? answer : { ...read, type: "answered" }]]
+      }
+    )
+  )
+  readOn.set(state, { today, answers })
+  return answers
+}
+
+const readOn = new WeakMap<
+  JobsState,
+  { readonly today: string; readonly answers: ReadonlyMap<string, Answered> }
+>()
+
+/** The day a step is set for, while it is to come and nothing took its place (JT9), else null. */
+function aheadOn(
+  state: JobsState,
+  outcomeId: string,
+  today: string
+): string | null {
+  const day = setDayFor(state, outcomeId)
+  return day !== null && day > today && !overAsks(state).has(outcomeId)
+    ? day
+    : null
+}
+
 /** Where the step of the reply `outcomeId` stands: my answer over what mail showed. */
 function stateOf(
   answer: Answered | undefined,
@@ -80,13 +174,13 @@ export type BriefView = {
   readonly brief: JobBrief | null
   readonly answer: Answered | null
   readonly step: StepState
+  /** The day it is set for, when that is still to come (JT9), else null. */
+  readonly aheadOn: string | null
   readonly board: Board | null
   /** The company and role of a reply, as the record has them; null for one it lacks. */
   readonly names: Names | null
   /** Whether it is a reply that matched no job here (C1942). */
   readonly unmatched: boolean
-  /** Whether it was read from my mail, so letting it pass trashes its email. */
-  readonly mailed: boolean
   /** The day they wrote it, when it was read from my mail. */
   readonly wrote: string | null
   /** Its application's fingerprint, or null when it matched none. */
@@ -111,13 +205,6 @@ export type BriefView = {
   readonly replacedBy: string | null
   /** What it asks and the day it came; null once it was taken back or its job ended (`openAskIds`). */
   readonly ask: Omit<Owed, "id"> | null
-}
-
-/** Whether the event `id` was read from my mail, not recorded by me. */
-function isFromMail(state: JobsState, id: string): boolean {
-  return state.log.some(
-    (e) => e.id === id && "source" in e && e.source === "mail"
-  )
 }
 
 /** Whether a deck's saved application holds anything at all. */
@@ -287,8 +374,13 @@ const isAt = (at: When): ((other: When) => boolean) => {
 }
 
 /** The deck, answer and step for the reply recorded as `outcomeId`. */
-export function briefView(state: JobsState, outcomeId: string): BriefView {
-  const answer = standingAnswers(state.log).get(outcomeId)
+export function briefView(
+  state: JobsState,
+  outcomeId: string,
+  today: string
+): BriefView {
+  const said = standingAnswers(state.log).get(outcomeId)
+  const answer = answersOn(state, today).get(outcomeId)
   const settled = settledSteps(state).get(outcomeId)
   const event = state.log.find((e) => e.id === outcomeId)
   const open =
@@ -296,8 +388,9 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     (event?.type === "outcome" && openAskIds(state.log).has(outcomeId))
   return {
     brief: standingBriefs(state.briefs).get(outcomeId) ?? null,
-    answer: answer ?? null,
+    answer: said ?? null,
     step: stateOf(answer, settled),
+    aheadOn: aheadOn(state, outcomeId, today),
     beside: besideOf(answer, settled),
     appointment:
       answer === undefined || goingThrough(answer)
@@ -306,7 +399,6 @@ export function briefView(state: JobsState, outcomeId: string): BriefView {
     board: noticeBoard(state.log, outcomeId),
     names: namesOf(state, applicationsOf(state), outcomeId),
     unmatched: event?.type === "mail-waiting",
-    mailed: isFromMail(state, outcomeId),
     wrote:
       (event?.type === "outcome" || event?.type === "mail-waiting") &&
       event.source === "mail"
@@ -366,10 +458,11 @@ export const overAsks = (state: JobsState): ReadonlySet<string> =>
  */
 export function goingBriefs(
   state: JobsState,
-  outcomes: ReadonlyArray<string>
+  outcomes: ReadonlyArray<string>,
+  today: string
 ): ReadonlyArray<string> {
   const briefs = standingBriefs(state.briefs)
-  const answers = standingAnswers(state.log)
+  const answers = answersOn(state, today)
   const settled = settledSteps(state)
   const over = overAsks(state)
   return outcomes
@@ -404,6 +497,8 @@ export type Booked = {
    * nothing said of how it went, or called off, which is said for a week.
    */
   readonly standing: "ahead" | "passed" | "called-off"
+  /** Whether its set day is still to come, so it can't be done yet (JT9). */
+  readonly isTooSoon: boolean
   /** What my mail has of the appointment, whether or not it agrees with me. */
   readonly appointment: Appointment | null
   /** What my mail says otherwise than my answer, which stands (`besideOf`). */
@@ -611,7 +706,7 @@ export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
   }
   const briefs = standingBriefs(state.briefs)
   const applications = applicationsOf(state)
-  const answers = standingAnswers(state.log)
+  const answers = answersOn(state, today)
   const settled = settledSteps(state)
   const over = overAsks(state)
   const mailedDay = (e: Settlement | undefined): string | null => {
@@ -673,6 +768,7 @@ export function booked(state: JobsState, today: string): ReadonlyArray<Booked> {
             : days.length > 0 && days.every((day) => day < today)
               ? "passed"
               : "ahead",
+          isTooSoon: aheadOn(state, a.outcomeId, today) !== null,
           appointment: appointmentOf(mail),
           beside,
           kind: brief === null ? null : stepOf(brief).kind,

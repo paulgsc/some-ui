@@ -216,6 +216,7 @@ const SAID: Readonly<Record<keyof typeof words, ReadonlyArray<string>>> = {
     }),
   ],
   inboxWaitsWhy: [words.inboxWaitsWhy],
+  inboxWaitsThere: [words.inboxWaitsThere],
   recordLacking: [
     words.recordLacking(1, true) ?? "",
     words.recordLacking(1, false) ?? "",

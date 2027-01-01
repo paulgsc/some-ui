@@ -368,8 +368,10 @@ export const boardNoticeSays = (board: Board): string =>
   `A message on ${boardLabels[board]}. Open it there: what it says isn’t known here.`
 
 /** On a reply that matched no job here: why it names only a company. */
-export const inboxWaitsWhy =
-  "It named no job I could match. The email is still in your inbox."
+export const inboxWaitsWhy = "It named no job I could match."
+
+/** Beside it, while the reply still waits on me, so its email does too (C3168). */
+export const inboxWaitsThere = "The email is still in your inbox."
 
 /**
  * That this phone lacks some of the record home holds (`home.recordLacks`),

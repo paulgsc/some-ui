@@ -8,7 +8,7 @@ that waits on me but names no job it can match, on home, through the
 mailbox's `outcome` folder, and trashes promotions, the confirmations it recorded or
 already holds, the rejections, the notes that my application was viewed
 and the board's message notices it matched to an application from a board
-`BOARD_NOTICE_NOTES` lists, and the replies I let pass on the phone. It is its own job, with its own connector and its own ways to
+`BOARD_NOTICE_NOTES` lists, and the replies that wait on me no more. It is its own job, with its own connector and its own ways to
 fail, so it runs on its own (C1897, CLAUDE.md "One job per file, one job
 per process").
 
@@ -67,14 +67,16 @@ then that should be there in my job mobile app. So basically, the only
 reason an email would still be there is if I need to read it directly,
 because the follow-up requires me to read it. Otherwise, it shouldn't be
 there." Claude's reading: a job email stays in my inbox only when I must
-read the email itself to act. So what I recorded on home, or the pass holds
-already, goes as the steps below say (C2434, C2435), and these stay:
+read the email itself to act. And (the owner, 2026-12-31, C3167): "emails are
+trashed unless for some reason they must remain there". So what I recorded on
+home, or the pass holds already, goes as the steps below say (C2434, C2435),
+and these stay:
 
 - a reply a person wrote to me in the email itself, an interview invitation
   or a scheduling message (steps 4 and 9 read those too), and anything that
-  asks me something;
-- a reply that waits but names no job the pass can match: the phone tells
-  me it is in my inbox;
+  asks me something, until it waits on me no more (step 9);
+- a reply that waits but names no job the pass can match, until then: the
+  phone tells me it is in my inbox;
 - a board's notice step 5 leaves (sent more than 14 days ago, or within 7
   days after a reply of its application), which may be a new message from
   the employer, and any notice from a board `BOARD_NOTICE_NOTES` doesn't
@@ -116,7 +118,7 @@ pnpm turbo run build --filter=@some-ui/job-desk
 
 **What it may do, and nothing else.** Search and read messages in my inbox,
 and, in step 7 and step 9, ask for one message's labels by its id, and in
-step 9 read one I let pass;
+step 9 read one that waits on me no more;
 trash a message as steps 1, 3, 6, 7 and 9 say; and, for step 8 only, search the
 web and read public pages over HTTPS, and read this repo's résumé evidence
 (`ROUTINE.md` §1). It never replies, sends, forwards,
@@ -839,12 +841,13 @@ summary or any PR, but for a ready reply's address, subject and body
    It prints `trash`, `due` and `later`. Never add to any list or skip
    one.
 
-   **A reply I let pass.** Each id in `trash` is a message whose every ask I
-   let pass on the phone, and that holds nothing else to
-   keep it for (TM1, `src/trash.ts`) (the owner, 2026-12-10: "I don't feel comfortable,
-   so actually you can go ahead and trash the email"). My answer is what
-   makes the pass sure of it, so this is the one reply that asks something
-   it trashes. Ask Gmail for that one message's labels by the Gmail id after
+   **A reply that waits on me no more.** Each id in `trash` is a message whose
+   every ask is over, and that holds nothing else to keep it for (TM1,
+   `src/trash.ts`): I let it pass on the phone (the owner, 2026-12-10: "I don't
+   feel comfortable, so actually you can go ahead and trash the email") or did
+   it, its day passed, or another of the ways `src/over.ts` holds (TM3, C3168).
+   Code is what makes the pass sure of it, so these are the only replies that
+   ask something it trashes. Ask Gmail for that one message's labels by the Gmail id after
    `mail-`: if it is in Trash, gone, out of the inbox or starred, there is
    nothing to do. A board's message notice (its note a line of
    `BOARD_NOTICE_NOTES`) asks one thing, so in the inbox it is trashed by
@@ -854,7 +857,7 @@ summary or any PR, but for a ready reply's address, subject and body
    Otherwise read that one message, never its thread's others, and trash it
    only when all it asks of me is the one thing its file was kept for (its
    deck's step, when it has a deck). One email keeps one file, so what else
-   it asks was never put before me, and my no wasn't to that (JM2, #4598).
+   it asks was never put before me, and isn't over with it (JM2, #4598).
 
    It asks for **more** when its own words ask another step or a question
    of me for the same job, or anything of me about another job. Several ways
@@ -909,7 +912,8 @@ summary or any PR, but for a ready reply's address, subject and body
       and that one stands; anything else: don't retry, and the step stays
       due.
 
-   A settlement never moves a message: what it found stays where it was.
+   What was found stays where it is for this run: a later run's `trash` says
+   whether an email of it may go.
 
 **In the summary,** by count only, never by subject, sender or company,
 and never in a way that says how many were rejections (C1896): whether
@@ -937,8 +941,8 @@ settled, and how many couldn't be put. Of step 9's deadlines: whether
 they ran or were off; how many
 steps it settled, by how (scheduled, done, lapsed), how many it left due
 for being unsure, how many couldn't be put, and how many wait for `later`.
-Never a count of replies I let pass that it trashed: that is the phone's
-record, not the pass's.
+Never a count of replies step 9 trashed: that is the phone's record, not the
+pass's, and one that ended with its application would tell of it (C1896).
 
 ## Promises
 
@@ -956,7 +960,7 @@ record, not the pass's.
   is starred or another file kept of it holds it (TM1, `src/trash.ts`), in step 6 or, on a later run, in step 7, whose list
   `finishWork` (`src/finish.ts`) decides; and in steps 6 and 7 trashes no
   other `reply`, nor a notice from a board the table doesn't list (step 9
-  trashes a reply I let pass, C2044, under its own rule).
+  trashes one that waits on me no more, C3168, under its own rule).
 - _Family:_ each job board that carries messages (Indeed, LinkedIn,
   ZipRecruiter) × the notice's shape (a subject naming the company
   and the role, a body that is only a link, or the role named only in the
@@ -1064,9 +1068,9 @@ record, not the pass's.
   only while it is younger, so that one bad entry doesn't stop the pass for
   good (C2933), and Gmail keeps what is trashed 30 days.
 
-**JM2: My no to one request never trashes an email that asks for more.**
+**JM2: One request being over never trashes an email that asks for more.**
 
-- _Claim:_ MAIL.md's step 9 trashes a reply I let pass only once it has read
+- _Claim:_ MAIL.md's step 9 trashes a reply whose ask is over (TM3) only once it has read
   that one message then and found it asks nothing of me beyond what its file
   was kept for and tells nothing of another job, any doubt, or a deck that
   says it asks for more, leaving it in the inbox, except a board's message
@@ -1087,7 +1091,7 @@ record, not the pass's.
   this rule isn't looked at again. The phone still says the email of any I
   let pass goes to the trash.
 - _Falsified by_ a hunk of this file or of `MAIL-EVERY.md` that has the pass
-  trash a reply I let pass that is in no `run-mailseen-` list
+  trash a reply whose ask is over that is in no `run-mailseen-` list
   without reading it, but for a board's notice, or on a doubt; that has it
   read less than the whole of that one message; that drops, rewords or
   moves the line step 8 writes, or the condition it is written on; that

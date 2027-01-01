@@ -79,7 +79,7 @@ and only while that file's switch reads `on`.
   whatever company it names (C1945). Those last two reach mail the pass
   didn't read before: the owner asked that it reconcile every job,
   whether or not home holds it (2026-12-09, #3789).
-- **What it trashes:** Promotions-category mail, never a starred message,
+- **What it takes out of the inbox:** Promotions-category mail, never a starred message,
   and never one that names the company of a job the owner applied to (any
   pick they took, and any application a confirmation recorded), nor one
   that reads as a confirmation of an application or a reply about one,
@@ -95,13 +95,22 @@ and only while that file's switch reads `on`.
   from a board with its own note (Indeed and LinkedIn today), and
   a reply that only says an application was viewed (C2435): a notice's
   words are on the board, and a viewed asks nothing. And a reply the owner
-  said "not this one" to on the phone (C2044), once the pass has read it
-  again and found it asks nothing else (JM2). A job email stays
+  said "not this one" to on the phone (C2044), or that waits on them no more:
+  done, past every day known of it, called off, replaced, or its application
+  ended, and nothing of it booked ahead (C3167, C3168); one from before each request was kept on
+  its own only once the pass has read it again and found it asks nothing else
+  (JM2). And news that an application goes on, once that is kept, and an email
+  that says only that a step was done, read whole in that run, once its
+  settlement is kept (C3168). A job email stays
   only when the owner must read it to act (C2433).
-  Never one that another file kept of it still holds: an ask not let pass, a
-  booking, news that an application goes on, or an outcome taken back (TM1, `packages/job-desk/src/trash.ts`).
-  Single messages, never a thread, and to Gmail's trash, which keeps them 30
-  days. Nothing else is trashed, and it never replies, sends or labels.
+  Never one that another file kept of it still holds: an ask or a booking that isn't
+  over (TM3, `packages/job-desk/src/over.ts`), or an outcome taken back (TM1, `packages/job-desk/src/trash.ts`).
+  Single messages, never a thread. Job mail goes to a hidden Gmail label,
+  `Jobs kept`, in the owner's own mailbox, where a later run can still find it
+  (C3217), and from there to Gmail's trash 180 days after it was sent, once a
+  switch in `MAIL-EVERY.md` is on (C3219); Promotions-category mail about no job goes to Gmail's trash, which
+  keeps it 30 days, and a board's or a hiring system's stays in the inbox. Nothing else leaves the inbox, and it never replies or
+  sends, nor gives any other label.
 - **What leaves the mail:** one file per message it is sure of, in the
   mailbox's `outcome` folder (`MailEventSchema`,
   `packages/job-desk/src/mail.ts`): for a reply about an application, the
@@ -151,10 +160,14 @@ names, never the files, and what it says of itself (the day and time to answer
 by, the times offered, how long, how and where they meet, how many attempts,
 the rule on AI help, their page and who a reply goes to); an appointment's
 time, how and where they meet and the link that joins it; that an employer
-wrote that an application goes on, and the day (#4638); and, in the mailbox's
+wrote that an application goes on, and the day (#4638); once its texts say so, the job
+an email names, and codes of its thread, meeting, scheduling link, posting and sender's
+domain, and whether that domain reads like the company's
+name (C3178); and, in the mailbox's
 `run` folder, Gmail's own ids of the messages read, each with a coarse class
 that never tells a rejection from a view or a receipt (C1896). No link to an
-email is kept (C3114).
+email is kept (C3114). A code says that two emails share something; who already suspects
+one exact link or domain can confirm it by its code (C3179).
 
 JOBMAIL-ACT (#3789; the owner, 2026-12-10: "I don't want to be at the email
 until like I need to be") adds no third party. From the deck's /3 on (MAIL.md's
