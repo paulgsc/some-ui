@@ -10,6 +10,7 @@
 import type { HomeAnswer, HomeCall } from "@some-ui/core-utils"
 import { inMemoryStorage } from "@some-ui/core-utils"
 import type { QuickfirePick } from "@some-ui/interview-week"
+import { setIdOf } from "@some-ui/interview-week"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
@@ -25,6 +26,7 @@ import {
   pickedOf,
   pickOn,
   saidForOf,
+  setsAsked,
 } from "@/lib/quickfire/runtime"
 import type { QuickfireStore } from "@/lib/quickfire/store"
 import { pickId, quickfireStore } from "@/lib/quickfire/store"
@@ -194,7 +196,7 @@ function phoneOn(home: Home, stands = (): boolean => true): Phone {
       watching.add(listener)
       return (): void => void watching.delete(listener)
     },
-    sets: () => store.sets().map(({ id }) => id),
+    sets: (held) => setsAsked(store, held, now),
     ask: async (id) => ({
       kind: "answered",
       answer: await home.send("GET", `/quickfire-sets/${id}/record`),
@@ -297,25 +299,77 @@ describe("this week's sets", () => {
     expect(home.asked.filter((ask) => ask.endsWith("rust"))).toHaveLength(1)
   })
 
-  it("are the newest ten, the oldest leaving first", () => {
+  it("answered long ago are asked for again only as they are opened", async () => {
+    const later = { ...REACT, id: `${REACT.id}-2` }
+    const home = homeWith(REACT, later)
+    const phone = phoneOn(home)
+    await phone.run()
+    phone.quickfire.pick(REACT.id, "q1", "A")
+    phone.quickfire.pick(later.id, "q1", "A")
+    await phone.run()
+    home.asked.length = 0
+    await phone.read()
+    expect(home.asked).toEqual([`GET /quickfire-sets/${later.id}/record`])
+    // The other phone changes its mind on the first round.
+    home.picks.push({
+      set: REACT.id,
+      card: "q1",
+      choice: "B",
+      at: new Date(NOW + 60_000).toISOString(),
+    })
+    phone.quickfire.opened(REACT.id)
+    await phone.read()
+    phone.quickfire.refresh()
+    const { picks } = phone.quickfire.getSnapshot()
+    expect(pickedOf(picks, REACT.id, "q1")).toBe("B")
+    const both = [later.id, REACT.id].map(
+      (id) => `GET /quickfire-sets/${id}/record`
+    )
+    // Every read asks for it while it is on screen, once each, and none after.
+    home.asked.length = 0
+    await phone.read()
+    expect([...home.asked].sort()).toEqual([...both].sort())
+    phone.quickfire.opened(null)
+    home.asked.length = 0
+    await phone.read()
+    expect(home.asked).toEqual([both[0]])
+    // Opening it is enough to ask.
+    home.asked.length = 0
+    phone.quickfire.opened(REACT.id)
+    await vi.waitFor(() => expect(home.asked).toContain(both[1]))
+    phone.quickfire.opened(null)
+    await phone.read()
+    // One the next read asks for anyway starts none of its own.
+    home.asked.length = 0
+    phone.quickfire.opened(later.id)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(home.asked).toEqual([])
+    await phone.read()
+    expect(home.asked).toEqual([both[0]])
+  })
+
+  it("are the newest forty, so a week of a round a day stays whole, the oldest leaving first", () => {
     const store = quickfireStore(inMemoryStorage())
     for (const [week, monday] of ["04", "11", "18", "25"].entries()) {
       for (const topic of ["react", "rust", "typescript"] as const) {
         const due = new Date(Date.UTC(2027, 0, Number(monday) + 6))
         const set = {
           ...REACT,
-          id: `2027-w0${week + 1}-${topic}`,
           topic,
           opens: `2027-01-${monday}T00:00:00-08:00`,
           due: `${due.toISOString().slice(0, 10)}T23:59:00-08:00`,
           cards: REACT.cards.map((card) => ({ ...card, subject: topic })),
         }
-        expect(store.hold(set)).toBe(true)
+        for (const round of [1, 2, 3, 4, 5, 6, 7]) {
+          const id = setIdOf(`2027-w0${week + 1}`, topic, round)
+          expect(store.hold({ ...set, id })).toBe(true)
+        }
       }
     }
     const ids = store.sets().map(({ id }) => id)
-    expect(ids).toHaveLength(10)
-    expect(ids[0]).toBe("2027-w01-typescript")
+    expect(ids).toHaveLength(40)
+    expect(ids.filter((id) => id.startsWith("2027-w04-"))).toHaveLength(21)
+    expect(ids.filter((id) => /-w0[12]-/.test(id))).toEqual([])
   })
 })
 

@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import type { QuickfireCard, QuickfireSet } from "@some-ui/interview-week"
-import { reasonRef } from "@some-ui/interview-week"
+import { reasonRef, roundOf } from "@some-ui/interview-week"
 import {
   Button,
   CardLink,
@@ -35,7 +35,12 @@ import { useMinuteClock } from "@/lib/clock"
 import { useNoCards } from "@/lib/home-link/quickfire"
 import type { QuickfireTakes } from "@/lib/quickfire"
 import type { Quickfire, QuickfireSnapshot } from "@/lib/quickfire/runtime"
-import { pickedOf, pickOn, saidForOf } from "@/lib/quickfire/runtime"
+import {
+  isAnswered,
+  pickedOf,
+  pickOn,
+  saidForOf,
+} from "@/lib/quickfire/runtime"
 import { QUICKFIRE_WORDS as WORDS } from "@/lib/quickfire/words"
 
 export type QuickfireProps = {
@@ -250,6 +255,11 @@ const Deck = ({
 } & Omit<QuickfireProps, "open">): JSX.Element => {
   const [page, setPage] = useState(initialPage)
   const held = useTakePattern(takes.pattern).take.kind !== "idle"
+  // Another phone may have changed a pick on it since this one last asked.
+  useEffect(() => {
+    quickfire.opened(set.id)
+    return (): void => quickfire.opened(null)
+  }, [quickfire, set.id])
   return (
     <div className="flex flex-1 flex-col gap-4">
       <Button
@@ -280,6 +290,42 @@ const Deck = ({
         ))}
       </PagedDeck>
     </div>
+  )
+}
+
+/** The week's rounds: those still to answer, then those answered, newest first. */
+const Rounds = ({
+  snapshot: { sets, picks },
+  onOpen,
+}: {
+  snapshot: QuickfireSnapshot
+} & Pick<QuickfireProps, "onOpen">): JSX.Element => {
+  const newestFirst = [...sets].sort((a, b) => roundOf(b) - roundOf(a))
+  const answered = newestFirst.filter((set) => isAnswered(set, picks))
+  const newest = (set: QuickfireSet): boolean =>
+    newestFirst.find(({ topic }) => topic === set.topic) === set
+  const card = (set: QuickfireSet, line: string): JSX.Element => (
+    <CardLink key={set.id} asChild className="p-4">
+      <button type="button" onClick={() => onOpen(set.id)}>
+        <CardLinkBody className="gap-0">
+          <span className="font-bold">{WORDS.set(set)}</span>
+          <span className="text-muted-foreground text-sm">{line}</span>
+        </CardLinkBody>
+      </button>
+    </CardLink>
+  )
+  return (
+    <>
+      {newestFirst
+        .filter((set) => !answered.includes(set))
+        .map((set) => card(set, WORDS.openUntil(set)))}
+      {answered.length > 0 && (
+        <h2 className="text-sm font-semibold">{WORDS.answered}</h2>
+      )}
+      {answered.map((set) =>
+        card(set, newest(set) ? WORDS.next(set.topic) : WORDS.openUntil(set))
+      )}
+    </>
   )
 }
 
@@ -322,18 +368,7 @@ export const QuickfireScreen = ({
             <h1 className="text-2xl font-bold tracking-tight">{WORDS.title}</h1>
             <p className="text-muted-foreground">{noCards ?? WORDS.line}</p>
           </header>
-          {snapshot.sets.map((each) => (
-            <CardLink key={each.id} asChild className="p-4">
-              <button type="button" onClick={() => onOpen(each.id)}>
-                <CardLinkBody className="gap-0">
-                  <span className="font-bold">{WORDS.topic(each.topic)}</span>
-                  <span className="text-muted-foreground text-sm">
-                    {WORDS.openUntil(each)}
-                  </span>
-                </CardLinkBody>
-              </button>
-            </CardLink>
-          ))}
+          <Rounds snapshot={snapshot} onOpen={onOpen} />
         </>
       ) : (
         <Deck

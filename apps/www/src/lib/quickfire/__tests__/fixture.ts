@@ -75,6 +75,7 @@ export const NO_HOME: Pick<QuickfirePorts, "home" | "hear"> = {
     subscribe: () => () => undefined,
     watch: () => () => undefined,
     refresh: () => Promise.resolve(),
+    onScreen: () => undefined,
   },
   hear: () => Promise.resolve({ kind: "unpaired" }),
 }

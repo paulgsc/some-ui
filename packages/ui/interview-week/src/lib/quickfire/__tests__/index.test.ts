@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs"
 import { offer, readKey } from "@interview-week/lib/quickfire/key"
-import { readSet, SUBJECTS } from "@interview-week/lib/quickfire/set"
+import {
+  readSet,
+  roundOf,
+  setIdOf,
+  SUBJECTS,
+} from "@interview-week/lib/quickfire/set"
 import { describe, expect, it } from "vitest"
 
 const NOW = new Date("2027-01-12T12:00:00-08:00")
@@ -129,6 +134,19 @@ describe("what the phone gets", () => {
     }
     expect(readSet({ ...set, cards: [card, other] }).ok).toBe(true)
     expect(readSet({ ...set, opens: "1800-01-01T00:00:00Z" }).ok).toBe(false)
+  })
+
+  it("reads a week's later rounds, 2 to 7, by their own ids", () => {
+    const { set } = offered(sample()[0])
+    for (const round of [2, 3, 4, 5, 6, 7]) {
+      const later = { ...set, id: `${set.id}-${round}` }
+      expect(readSet(later)).toEqual({ ok: true, set: later })
+      expect(roundOf(later)).toBe(round)
+      expect(setIdOf("2027-w02", set.topic, round)).toBe(later.id)
+    }
+    expect(roundOf(set)).toBe(1)
+    for (const round of ["0", "1", "8", "02", "2-2", "r2", ""])
+      expect(readSet({ ...set, id: `${set.id}-${round}` }).ok).toBe(false)
   })
 
   it("refuses a choice that says whether it is right", () => {

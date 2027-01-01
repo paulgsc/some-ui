@@ -6459,8 +6459,8 @@
     {
       "store": "phone:quickfire-sets",
       "class": "cache",
-      "growth": "bounded: the sets of Quickfire cards home gave this phone (#4471), the newest 10 (`CONTENT_CACHES.quickfireSets`) of at most 12 cards, a few KB each (`some-ui:quickfire.sets`).",
-      "horizon": "past 10 the oldest set leaves; home holds every one",
+      "growth": "bounded: the sets of Quickfire cards home gave this phone (#4471), the newest 40 (`CONTENT_CACHES.quickfireSets`) of at most 12 cards, a few KB each (`some-ui:quickfire.sets`).",
+      "horizon": "past 40 the oldest set leaves; home holds every one",
       "family": "what-is-kept"
     },
     {

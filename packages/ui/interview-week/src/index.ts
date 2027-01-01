@@ -16,6 +16,8 @@ export {
   QuickfirePickSchema,
   readSet,
   reasonRef,
+  roundOf,
+  ROUNDS_MOST,
   setIdOf,
   SUBJECT_NAMES,
   SUBJECTS,

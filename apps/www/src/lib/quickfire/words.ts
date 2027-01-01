@@ -1,10 +1,10 @@
 /**
  * Every word Quickfire puts on the phone (QF2), in one pure table. It never
- * says whether a pick was right, only that the week's video tells it.
+ * says whether a pick was right, only that the week's video goes over them.
  */
 import { assertNever, pacificClock, pacificWeekday } from "@some-ui/core-utils"
 import type { Level, QuickfireSet, Topic } from "@some-ui/interview-week"
-import { SUBJECT_NAMES } from "@some-ui/interview-week"
+import { roundOf, SUBJECT_NAMES } from "@some-ui/interview-week"
 import type { HeardAnswer, NoRoom } from "@some-ui/voice-capture"
 
 import { whenSaid } from "@/lib/journey"
@@ -113,6 +113,16 @@ export const QUICKFIRE_WORDS = {
       ? "This week's cards aren't on this phone. They come from home, and this phone isn't paired with it."
       : `This week's cards aren't on this phone yet. ${whyNone(why, now)}`,
   topic,
+  /** A set in the list: its topic, and its round past the week's first. */
+  set: (of: Pick<QuickfireSet, "id" | "topic">): string =>
+    roundOf(of) === 1
+      ? topic(of.topic)
+      : `${topic(of.topic)}, round ${roundOf(of)}`,
+  /** Over the rounds answered, below those still to answer. */
+  answered: "Answered this week",
+  /** Of a topic's newest round, once every card of it has a pick. */
+  next: (of: Topic): string =>
+    `Answered. Once home has your picks, new ${topic(of)} cards are written overnight.`,
   level: (of: Level): string => LEVELS[of],
   openUntil: ({ due }: Pick<QuickfireSet, "due">): string =>
     `Open until ${pacificWeekday(due)} ${pacificClock(due)}`,
@@ -125,8 +135,8 @@ export const QUICKFIRE_WORDS = {
   /** Over what home heard in the reason above. */
   heard: "What home heard",
   heardWords,
-  /** Under a card once something is picked. */
-  told: "This week's video tells the answer. You can still change your pick.",
+  /** Under a card once something is picked. The video teaches a dozen of the week's cards. */
+  told: "This week's video goes over what you missed, as far as it has room. You can still change your pick.",
   copy: "Copy for a chatbot",
   copied: "Copied. Paste it into any chatbot to hear what it thinks.",
   copyFailed: "This phone wouldn't copy it. Select it here instead",

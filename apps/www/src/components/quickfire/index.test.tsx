@@ -8,6 +8,7 @@ import { useState } from "react"
 import type { JSX } from "react"
 import { heard } from "@/test-support/pairing"
 import { inMemoryStorage } from "@some-ui/core-utils"
+import type { QuickfireSet } from "@some-ui/interview-week"
 import type { HeardAnswer } from "@some-ui/voice-capture"
 import { heldTakes, letHeldGo, microphoneOwner } from "@some-ui/voice-capture"
 import { simulatedMicrophone, takeButton } from "@some-ui/voice-capture/testing"
@@ -54,6 +55,9 @@ const flush = async (ms = 0): Promise<void> => {
   })
 }
 
+/** Told which set is on screen. */
+const onScreen = vi.fn<(set: string | null) => void>()
+
 /** The way out the phone's own Back takes, past the screen's buttons. */
 let systemBack: () => void = () => undefined
 
@@ -64,11 +68,14 @@ function open(
     hear,
     keeps = true,
     refusing,
+    also = [],
   }: {
     write?: () => Promise<void>
     hear?: QuickfirePorts["hear"]
     keeps?: boolean
     refusing?: "quickfire"
+    /** Later rounds, beside the week's first. */
+    also?: ReadonlyArray<QuickfireSet>
   } = {}
 ): TestDesk {
   const mic = simulatedMicrophone({ now: Date.now })
@@ -84,8 +91,10 @@ function open(
   const store = quickfireStore(inMemoryStorage())
   store.hold(TYPESCRIPT)
   store.hold(REACT)
+  for (const set of also) store.hold(set)
   const quickfire = createQuickfire({
     ...NO_HOME,
+    home: { ...NO_HOME.home, onScreen },
     store: keeps ? store : { ...store, pick: (): boolean => false },
     ...(hear === undefined ? {} : { hear }),
     write: write ?? ((): Promise<void> => Promise.resolve()),
@@ -235,6 +244,51 @@ it("opens a set part-way through on its first card not picked", () => {
   fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
   fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
   expect(screen.getByText(/checks an object/)).toBeTruthy()
+})
+
+it("puts a round once answered below the others, and says when new cards are written", () => {
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  fireEvent.click(screen.getByRole("button", { name: /next/i }))
+  fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  const sets = (): Array<string> =>
+    screen.getAllByRole("button").map(({ textContent }) => textContent)
+  // One card picked is not a round answered.
+  expect(sets()[0]).toMatch(/^TypeScript/)
+  expect(screen.queryByText(WORDS.answered)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /^TypeScript/ }))
+  fireEvent.click(choice(/^A ?satisfies/))
+  fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  expect(sets()).toEqual([
+    expect.stringMatching(/^React/),
+    `TypeScript${WORDS.next("typescript")}`,
+  ])
+  expect(screen.getByText(WORDS.answered)).toBeTruthy()
+})
+
+it("lists a later round by its number, and only the newest says new cards come", () => {
+  const later = { ...REACT, id: `${REACT.id}-2` }
+  open(undefined, { also: [later] })
+  fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  for (const name of [/^React(?!,)/, /^React, round 2/]) {
+    fireEvent.click(screen.getByRole("button", { name }))
+    fireEvent.click(choice(/^B ?useRef/))
+    fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  }
+  expect(screen.getAllByText(WORDS.next("react"))).toHaveLength(1)
+  expect(
+    screen.getByRole("button", { name: /^React, round 2/ }).textContent
+  ).toContain(WORDS.next("react"))
+})
+
+it("tells which set is on screen once as it opens, and none as it is left", async () => {
+  onScreen.mockClear()
+  open()
+  fireEvent.click(choice(/^A ?300/))
+  await flush(130_000)
+  expect(onScreen.mock.calls).toEqual([[TYPESCRIPT.id]])
+  fireEvent.click(screen.getByRole("button", { name: WORDS.back }))
+  expect(onScreen.mock.calls).toEqual([[TYPESCRIPT.id], [null]])
 })
 
 it("says in words that it keeps no more reasons until home has some", async () => {

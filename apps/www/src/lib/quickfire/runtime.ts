@@ -16,7 +16,7 @@ import {
   startCopy,
 } from "@some-ui/core-utils"
 import type { QuickfirePick, QuickfireSet } from "@some-ui/interview-week"
-import { copyForChat, reasonRef } from "@some-ui/interview-week"
+import { copyForChat, reasonRef, roundOf } from "@some-ui/interview-week"
 import type { HeardAnswer } from "@some-ui/voice-capture"
 
 import type { PickOnCard } from "./reasons"
@@ -29,8 +29,10 @@ export type PicksAtHome = {
   readonly subscribe: (listener: () => void) => () => void
   /** Asks home now and as the app comes back to the front, until the returned stop. */
   readonly watch: () => () => void
-  /** Asks home now, for the sets open now; never rejects. */
+  /** Asks home now, for what `setsAsked` says and the set on screen; never rejects. */
   readonly refresh: () => Promise<void>
+  /** The set on screen, which every read asks for while it is; null for none. */
+  readonly onScreen: (set: string | null) => void
 }
 
 export type QuickfirePorts = {
@@ -73,6 +75,12 @@ export type Quickfire = {
   readonly closeNotKept: () => void
   /** Reads again what this phone holds and which weeks run: a set that came, a week that ended. */
   readonly refresh: () => void
+  /**
+   * The set on screen, or null as it is left. One the next read would pass
+   * over, answered and not its topic's newest, is asked for as it opens:
+   * another phone may have changed a pick.
+   */
+  readonly opened: (set: string | null) => void
   /** Follows what this phone and home hold, until the returned stop. */
   readonly watch: () => () => void
   /** Asks home what it heard in `take`, unless it has given words or is being asked. */
@@ -109,6 +117,40 @@ export const pickedOf = (
   set: string,
   card: string
 ): string | null => pickOn(picks, reasonRef(set, card))?.choice ?? null
+
+/** Whether every card of `set` has a pick: a round answered, whatever was said (#4696). */
+export const isAnswered = (
+  set: QuickfireSet,
+  picks: ReadonlyArray<QuickfirePick>
+): boolean => set.cards.every(({ id }) => pickedOf(picks, set.id, id) !== null)
+
+/**
+ * The open sets whose picks to ask home for: each not answered as far as this
+ * phone knows, and each topic's newest. A week can hold 28, and every ask
+ * takes a turn on the one pace to home, so an older one answered is asked for
+ * as it is opened.
+ */
+export const setsToAsk = (
+  open: ReadonlyArray<QuickfireSet>,
+  picks: ReadonlyArray<QuickfirePick>
+): ReadonlyArray<QuickfireSet> =>
+  open.filter(
+    (set) =>
+      !isAnswered(set, picks) ||
+      !open.some(
+        (each) => each.topic === set.topic && roundOf(each) > roundOf(set)
+      )
+  )
+
+/** The ids to ask home for at `now`, of what this phone keeps in `store` and the picks it knows home holds. */
+export const setsAsked = (
+  store: Pick<QuickfireStore, "sets" | "picks">,
+  atHome: ReadonlyArray<QuickfirePick>,
+  now: number
+): ReadonlyArray<string> =>
+  setsToAsk(openSets(store.sets(), now), [...atHome, ...store.picks()]).map(
+    ({ id }) => id
+  )
 
 /** What a reason was said for, by its take; null when nothing tells. */
 export const saidForOf = (
@@ -247,6 +289,11 @@ export function createQuickfire({
     closeCopy: () => set({ copy: noCopy() }),
     closeNotKept: () => set({ notKept: false }),
     refresh,
+    opened: (id): void => {
+      home.onScreen(id)
+      if (id !== null && !setsAsked(store, home.held(), now()).includes(id))
+        void home.refresh()
+    },
     watch: (): (() => void) => {
       const stops = [
         store.subscribe(refresh),

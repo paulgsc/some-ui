@@ -86,7 +86,7 @@ export const COPIES = {
   },
   quickfirePicks: {
     key: "some-ui:quickfire.home-picks",
-    // Over two hundred cards, one pick each: a week is at most 60.
+    // Over two hundred cards, one pick each: a week is at most 28 sets of 5.
     bytes: 32 * 1024,
     holds: "newest",
   },
