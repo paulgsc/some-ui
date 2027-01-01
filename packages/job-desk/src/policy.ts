@@ -67,6 +67,8 @@ export const MAX_SET_ASIDE = 40
  */
 export const MAX_COVER_LETTER_WORDS = 250
 export const MAX_ANSWER_WORDS = 150
+/** The longest answer to a message I pasted, in words (ROUTINE.md §2, C3171). */
+export const MAX_REPLY_WORDS = 400
 
 /**
  * Terms no draft may use: `FORBIDDEN_TERMS` in `@some-ui/resume`'s

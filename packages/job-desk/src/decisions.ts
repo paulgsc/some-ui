@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { MessageReadSchema } from "./message-read"
 import { NextStepAnswerSchema } from "./next-step"
 import {
   EventIdSchema,
@@ -166,6 +167,12 @@ export const DecisionsSchema = z.object({
    * brief for a step I already answered. Files before it had none.
    */
   nextSteps: z.array(NextStepAnswerSchema).default([]),
+  /**
+   * Each message I read behind a login, with what it asks as I pasted it
+   * (`./message-read`), for the run to draft an answer to (ROUTINE.md §2).
+   * Absent when there is none, as in every file before it.
+   */
+  messages: z.array(MessageReadSchema).optional(),
 })
 
 export type Decisions = z.infer<typeof DecisionsSchema>
