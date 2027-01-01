@@ -268,6 +268,25 @@ describe("a job a board suggested", () => {
       }
   })
 
+  it("is hidden by an answer that names no title, and not by an application that names none", () => {
+    const of = { id: "e", at: "2026-10-31T20:00:00Z", on: TODAY } as const
+    const fingerprint = "alder freight|not stated|not stated"
+    const at = (event: JobEvent): string =>
+      suggestedJobs(
+        {
+          log: [suggestion("mail-a"), event],
+          digests: [answers("2026-10-31", ["mail-a", "waits"])],
+        },
+        TODAY
+      )[0].at
+    expect(at({ ...of, type: "going-on", fingerprint, source: "mail" })).toBe(
+      "waits"
+    )
+    expect(
+      at({ ...of, type: "outcome", fingerprint, event: "rejected", note: "" })
+    ).toBe("had")
+  })
+
   it("isn't taken for new by an old digest kept for a pick of mine", () => {
     const days = Array.from({ length: 30 }, (_, i) =>
       digest(`2026-10-${String(i + 2).padStart(2, "0")}`)

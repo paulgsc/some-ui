@@ -36,7 +36,7 @@ const To: PageLink<ListedAt> = ({ page, children, ...props }) => (
   </Link>
 )
 
-export function useSuggested(): ReadonlyArray<SuggestedJob> {
+function useSuggested(): ReadonlyArray<SuggestedJob> {
   const { state } = useJobs()
   return suggestedJobs(state, pacificDay(useMinuteClock()))
 }

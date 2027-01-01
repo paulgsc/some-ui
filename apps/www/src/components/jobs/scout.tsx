@@ -17,17 +17,19 @@ import {
   MAX_SCOUT_TITLE,
   MAX_URL,
   NOT_STATED,
+  pacificDay,
   TRACKS,
 } from "@some-ui/job-desk"
 import { Badge, Button, Input, Label, Notice, Textarea } from "@some-ui/shared"
 import { ExternalLink } from "lucide-react"
 
+import { useMinuteClock } from "@/lib/clock"
 import { phoneJobs } from "@/lib/jobs"
 import type { ScoutFormDraft } from "@/lib/jobs/drafts"
 import { draftOf } from "@/lib/jobs/drafts"
 import { eventJourney } from "@/lib/jobs/journey"
 import type { SuggestedEvent } from "@/lib/jobs/suggested"
-import { isListedAt, scoutTitleOf } from "@/lib/jobs/suggested"
+import { everySuggested, isListedAt, scoutTitleOf } from "@/lib/jobs/suggested"
 import { SUGGESTED_WORDS } from "@/lib/jobs/suggested-words"
 import { draftVoice, SCOUT_OWNER, scoutOwner } from "@/lib/jobs/voice-forms"
 import {
@@ -52,7 +54,7 @@ import {
   useVoiceBusy,
   VoiceNotes,
 } from "./parts"
-import { LookFor, SuggestedRows, useSuggested } from "./suggested"
+import { LookFor, SuggestedRows } from "./suggested"
 
 const TRACK_LABELS: Readonly<Record<Track, string>> = {
   software: "Software",
@@ -129,8 +131,9 @@ export const JobsScout = ({
   const isKept = state.log.some(
     (e) => e.type === "scout" && e.scout.suggestionId === paste
   )
-  // One that may have turned me down is never named, here either (C1896).
-  const named = useSuggested().find(
+  // One that may have turned me down is never named, here either (C1896). One
+  // past its month is, so what I had typed of it isn't lost.
+  const named = everySuggested(state, pacificDay(useMinuteClock())).find(
     ({ job, at }) => job.id === paste && isListedAt(at)
   )
   const from = isKept || named === undefined ? null : named.job

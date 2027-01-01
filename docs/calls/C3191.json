@@ -7,7 +7,7 @@
     "some-ui:apps/www/src/lib/jobs/suggested-words.ts",
     "some-ui:apps/www/src/components/jobs/suggested.tsx"
   ],
-  "chose": "Jobs a board suggested by email are listed under Jobs › Scout, in a closed row for each way they stand, and asked of nobody: no count on Today, no notice. One that couldn't be read keeps its search on the board and a way to paste its posting. One I had, or have dealt with since, and one whose answer this phone doesn't hold, are counted and never named. Each drops off 30 days after its email, but for a good one no place came free for, which stays 30 more under a line of its own.",
+  "chose": "Jobs a board suggested by email are listed under Jobs › Scout, in a closed row for each way they stand, and asked of nobody: no count on Today, no notice. One that couldn't be read keeps its search on the board and a way to paste its posting. One I had, or have dealt with since, and one whose answer this phone doesn't hold, are counted and never named. Each drops off 30 days after its email, but for a good one no place came free for, which stays up to 30 more under a line of its own.",
   "options": [
     "closed rows under Scout, asking for nothing",
     "a list on Today, with each one that couldn't be read asking for its posting",

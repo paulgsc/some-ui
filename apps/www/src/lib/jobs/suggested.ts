@@ -10,6 +10,7 @@
 import { addDays, assertNever } from "@some-ui/core-utils"
 import type { Board, Digest } from "@some-ui/job-desk"
 import {
+  isUntitled,
   mayBeRole,
   MAX_POSTING_AGE_DAYS,
   MAX_SCOUT_TITLE,
@@ -148,12 +149,18 @@ function endOf({ suggested, verdict, pickId, rule }: Answer): End {
   return rule === "no longer open" ? "closed" : "poor"
 }
 
-/** Each role my record holds an application or an answer to, by its fingerprint. */
+/**
+ * Each role my record holds an application or an answer to, by its
+ * fingerprint. An answer that names no title may be to any job there; an
+ * application that names none turned down nothing, and hides nothing.
+ */
 const heardOf = ({ log }: JobsState): ReadonlyArray<string> => [
   ...new Set(
     [
       ...standingOutcomes(log),
-      ...log.filter((e) => e.type === "applied" || e.type === "going-on"),
+      ...log
+        .filter((e) => e.type === "applied" || e.type === "going-on")
+        .filter((e) => !isUntitled(e.fingerprint)),
     ].map(({ fingerprint }) => fingerprint)
   ),
 ]
@@ -162,12 +169,8 @@ const heardOf = ({ log }: JobsState): ReadonlyArray<string> => [
 export const lastDayOf = ({ on }: Pick<SuggestedEvent, "on">): string =>
   addDays(on, MAX_POSTING_AGE_DAYS)
 
-/**
- * Every suggestion of the last 30 days, newest first. A good one that waited
- * past them stays 30 more, as `late`, unless I paste its posting: none goes
- * without a word.
- */
-export function suggestedJobs(
+/** Every suggestion on record, however old, newest first. */
+export function everySuggested(
   state: JobsState,
   today: string
 ): ReadonlyArray<SuggestedJob> {
@@ -225,12 +228,21 @@ export function suggestedJobs(
       const at = standsAt(job, answer)
       return { job, at, answer, search: boardSearch(job) }
     })
-    .filter(
-      ({ job, at }) =>
-        addDays(lastDayOf(job), at === "late" ? MAX_POSTING_AGE_DAYS : 0) >=
-        today
-    )
 }
+
+/**
+ * Those of the last 30 days. A good one that waited past them stays up to 30
+ * more, as `late`, while this phone holds its answer and I haven't pasted its
+ * posting.
+ */
+export const suggestedJobs = (
+  state: JobsState,
+  today: string
+): ReadonlyArray<SuggestedJob> =>
+  everySuggested(state, today).filter(
+    ({ job, at }) =>
+      addDays(lastDayOf(job), at === "late" ? MAX_POSTING_AGE_DAYS : 0) >= today
+  )
 
 /** What a pick's page says of the suggestion it was made from. */
 export type SuggestedPick = {

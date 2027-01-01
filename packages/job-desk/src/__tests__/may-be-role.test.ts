@@ -20,6 +20,9 @@ describe("whether a record may be of a job, so it is never named (C1896)", () =>
     // Its parent, or a part of it: not known, so it may be.
     ["Quill Harbor Health", "Backend Engineer"],
     ["Quill Harbor", "Not stated"],
+    ["Quill Harbor", "Backend Engineer (Remote - California)"],
+    ["Quill Harbor", "Backend Engineer (Full-time)"],
+    ["Quill Harbor", "Backend Engineer - Work from home"],
   ])("%s, %s", (company, title) => {
     const job = { company: "Quill Harbor", title: "Backend Engineer" }
     expect(mayBeRole(printOf(company, title), job)).toBe(true)
@@ -47,6 +50,18 @@ describe("whether a record may be of a job, so it is never named (C1896)", () =>
       "Remote",
     ])
       expect(mayBeRole(printOf(company, title), { company, title })).toBe(true)
+  })
+  it("takes a title's short forms for the words", () => {
+    for (const [short, long] of [
+      ["Sr. Backend Engineer", "Senior Backend Engineer"],
+      ["Jr Porter", "Junior Porter"],
+    ]) {
+      const of = (title: string): Array<boolean> =>
+        [short, long].map((t) =>
+          mayBeRole(printOf("Quill", title), { company: "Quill", title: t })
+        )
+      expect([...of(short), ...of(long)]).not.toContain(false)
+    }
   })
   it("takes an ampersand for the word", () => {
     expect(

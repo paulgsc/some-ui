@@ -357,5 +357,10 @@ describe("the jobs suggested by email", () => {
     cleanup()
     render(<JobsScout paste="mail-c" />)
     expect(why().value).toBe("Theirs")
+    // Its month ends while I am at it.
+    cleanup()
+    vi.setSystemTime(new Date("2026-11-18T22:00:00Z"))
+    render(<JobsScout paste="mail-c" />)
+    expect(why().value).toBe("Theirs")
   })
 })
