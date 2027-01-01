@@ -107,7 +107,8 @@ export function listingIn(at, name = "listing.json") {
   return listing.value
 }
 
-const everyMail = () =>
+/** MAIL-EVERY.md, whose lines are the switches. */
+export const everyMail = () =>
   readFileSync(
     fileURLToPath(new URL("../MAIL-EVERY.md", import.meta.url)),
     "utf8"

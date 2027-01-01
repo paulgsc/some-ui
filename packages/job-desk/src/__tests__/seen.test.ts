@@ -4,7 +4,10 @@ import {
   type Coverage,
   type Listing,
   type Seen,
+  asksLeft,
+  asksToTryAgain,
   coverage,
+  isAsksLeftOn,
   listFrom,
   MAX_OLDER_PER_RUN,
   MAX_UNREAD_PER_RUN,
@@ -18,6 +21,7 @@ import {
   seenFileName,
   seenFindings,
   startFrom,
+  triedAgain,
 } from "@job-desk/seen"
 import { describe, expect, it } from "vitest"
 
@@ -428,6 +432,272 @@ describe("what a check reached", () => {
       classes: { waits: 1, "nothing-to-do": 2 },
       unsettled: 2,
     })
+  })
+})
+
+describe("an ask left in the inbox (C3221)", () => {
+  type Entry = Seen["entries"][number]
+  const entry = (
+    at: string,
+    part: Partial<Entry> = {},
+    startedAt?: string
+  ): Seen => {
+    const of = list(at, { a1: "unsure" }, startedAt)
+    const [only] = of.entries
+    if (only === undefined) throw new Error("no entry")
+    return { ...of, entries: [{ ...only, ...part }] }
+  }
+  const asks = (until: string | null = null): Partial<Entry> => ({
+    asks: { until },
+  })
+  // Left at 07:10 on Wednesday the 6th, in Los Angeles.
+  const LEFT = "2027-01-06T15:10:00Z"
+  const inInbox = inbox([["a1", "2027-01-06"]])
+  /** What a check at `now` says, having read each ask of `lists` again itself, or not. */
+  const told = (
+    now: string,
+    lists: ReadonlyArray<Seen>,
+    {
+      listing = inInbox,
+      isTried = true,
+      isAllRead = true,
+    }: { listing?: Listing; isTried?: boolean; isAllRead?: boolean } = {}
+  ): boolean => {
+    const last = [...lists].sort((a, b) => a.at.localeCompare(b.at)).at(-1)
+    const again =
+      isTried && last !== undefined
+        ? [{ ...last, startedAt: now, at: now }]
+        : []
+    return asksLeft(listing, [...lists, ...again], {
+      startedAt: now,
+      now: new Date(now),
+      isAllRead,
+    })
+  }
+
+  it("is told of a day after it was first left, and not before", () => {
+    const left = [entry(LEFT, asks())]
+    expect(told("2027-01-07T15:09:59Z", left)).toBe(false)
+    expect(told("2027-01-07T15:10:00Z", left)).toBe(true)
+    // Left again since, it was still first left then.
+    const again = entry("2027-01-07T03:40:00Z", asks())
+    for (const lists of [
+      [...left, again],
+      [again, ...left],
+    ])
+      expect(told("2027-01-07T15:10:00Z", lists)).toBe(true)
+  })
+
+  it("is told of at the next check when it gives a day sooner than that, never by the one that left it", () => {
+    const next = "2027-01-06T21:40:00Z"
+    for (const [until, is] of [
+      ["2027-01-06", true],
+      ["2027-01-07", true],
+      ["2027-01-08", false],
+    ] as const) {
+      const lists = [entry(LEFT, asks(until))]
+      expect([until, told(next, lists)]).toEqual([until, is])
+      expect(
+        asksLeft(inInbox, lists, {
+          startedAt: lists[0]?.startedAt ?? "",
+          now: new Date("2027-01-06T15:20:00Z"),
+          isAllRead: true,
+        })
+      ).toBe(false)
+    }
+  })
+
+  it("ends once its last day has passed where I am, it is kept, or the inbox doesn't list it", () => {
+    const left = entry(LEFT, asks("2027-01-09"))
+    expect(told("2027-01-10T07:59:00Z", [left])).toBe(true)
+    expect(told("2027-01-10T08:00:00Z", [left])).toBe(false)
+    const now = "2027-01-08T15:40:00Z"
+    for (const is of ["asks", "nothing-to-do", "unrelated", "failed"] as const)
+      expect(
+        told(now, [
+          left,
+          entry("2027-01-07T15:40:00Z", { ...asks("2027-01-09"), is }),
+        ])
+      ).toBe(false)
+    expect(told(now, [left], { listing: inbox([["b1", "2027-01-06"]]) })).toBe(
+      false
+    )
+    const [page] = inInbox.pages
+    if (page === undefined) throw new Error("no page")
+    const moved = {
+      ...inInbox,
+      pages: [
+        {
+          ...page,
+          threads: page.threads.map((t) => ({
+            ...t,
+            messages: t.messages.map((m) => ({ ...m, inbox: false })),
+          })),
+        },
+      ],
+    }
+    expect(told(now, [left], { listing: moved })).toBe(false)
+  })
+
+  it("isn't told of once its thread has another message from that day on, which may turn me down (C1896)", () => {
+    const now = "2027-01-09T15:40:00Z"
+    const thread = (on: string, isMoved = false): Listing => ({
+      from: START,
+      pages: [
+        ...inbox([["b1", START]]).pages,
+        {
+          asked: null,
+          next: null,
+          threads: [
+            {
+              id: "t",
+              count: 2,
+              messages: [
+                { id: "b2", on, inbox: !isMoved },
+                { id: "a1", on: "2027-01-06", inbox: true },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const left = [entry(LEFT, asks())]
+    for (const isMoved of [false, true]) {
+      expect(told(now, left, { listing: thread("2027-01-05", isMoved) })).toBe(
+        true
+      )
+      for (const on of ["2027-01-06", "2027-01-08"])
+        expect(told(now, left, { listing: thread(on, isMoved) })).toBe(false)
+    }
+  })
+
+  it("is tried again by each check while it stands, and counted by the one that did", () => {
+    const first = entry(LEFT, asks())
+    const again = entry("2027-01-06T21:10:00Z", asks())
+    const kept = entry("2027-01-07T03:40:00Z", { is: "asks" })
+    const two = inbox([
+      ["a1", "2027-01-06"],
+      ["b1", "2027-01-06"],
+    ])
+    const twice = { ...two, pages: [...two.pages, ...two.pages] }
+    expect(asksToTryAgain(twice, [], START)).toEqual([])
+    expect(asksToTryAgain(twice, [first, again], START)).toEqual(["a1"])
+    expect(asksToTryAgain(twice, [first, again, kept], START)).toEqual([])
+    expect(asksToTryAgain(twice, [first], "2027-01-07")).toEqual([])
+    const moved = {
+      ...two,
+      pages: two.pages.map((p) => ({
+        ...p,
+        threads: p.threads.map((t) => ({
+          ...t,
+          messages: t.messages.map((m) => ({ ...m, inbox: false })),
+        })),
+      })),
+    }
+    expect(asksToTryAgain(moved, [first], START)).toEqual([])
+    // It is settled: nothing is unread for it.
+    expect(left(two, first)).toMatchObject({
+      unread: ["b1"],
+      unreadSince: "2027-01-06",
+    })
+    const tries = [first, again, kept].map(({ startedAt }) =>
+      triedAgain([first, again, kept], startedAt)
+    )
+    expect(tries).toEqual([0, 1, 1])
+  })
+
+  it("keeps to the clock of when it was first left so, and the last day it was last said to give", () => {
+    // Unsure or failed before, it wasn't left so then.
+    const before = [
+      entry("2027-01-05T15:10:00Z"),
+      entry("2027-01-05T21:10:00Z", { is: "failed" }),
+    ]
+    const at = entry(LEFT, asks("2027-01-20"))
+    expect(told("2027-01-07T15:09:59Z", [...before, at])).toBe(false)
+    expect(told("2027-01-07T15:10:00Z", [...before, at])).toBe(true)
+    const now = "2027-01-08T15:40:00Z"
+    const moved = entry("2027-01-07T15:10:00Z", asks("2027-01-07"))
+    expect(told(now, [at, moved])).toBe(false)
+    // Left at 23:50 UTC, the day after is still the 7th where I am.
+    const late = entry("2027-01-07T03:10:00Z", asks("2027-01-08"))
+    expect(told("2027-01-07T15:40:00Z", [late])).toBe(false)
+  })
+
+  it("is told of only by a check that read it again, and all that is new, since either may say I was turned down (C1896)", () => {
+    const now = "2027-01-08T15:40:00Z"
+    const left = [entry(LEFT, asks())]
+    expect(told(now, left)).toBe(true)
+    expect(told(now, left, { isTried: false })).toBe(false)
+    expect(told(now, left, { isAllRead: false })).toBe(false)
+  })
+
+  it("is never told of one unsure for another reason, or that turned out so (C1896)", () => {
+    const now = "2027-01-09T15:40:00Z"
+    expect(told(now, [entry(LEFT)])).toBe(false)
+    expect(
+      told(now, [entry(LEFT, asks()), entry("2027-01-07T15:40:00Z")])
+    ).toBe(false)
+  })
+
+  it("is in the record of a check that read the mail, never of one that stopped", () => {
+    const name = runName("mail", RUN.startedAt)
+    expect(mailRunFindings({ ...RUN, asksLeft: true }, name)).toEqual([])
+    const stopped: MailRun = {
+      ...RUN,
+      outcome: "stopped",
+      why: "no-mail",
+      found: null,
+      reached: 0,
+      classes: { waits: 0, "nothing-to-do": 0 },
+      unsettled: 0,
+      unreadSince: null,
+      trash: {
+        planned: 0,
+        held: 0,
+        tried: 0,
+        seen: 0,
+        refused: 0,
+        unknown: 0,
+      },
+    }
+    expect(mailRunFindings(stopped, name)).toEqual([])
+    for (const asksLeft of [true, false])
+      expect(mailRunFindings({ ...stopped, asksLeft }, name)).toHaveLength(1)
+  })
+
+  it("is a yes or a no in the record and a day or null in a list, and nothing else", () => {
+    const record = (value: unknown): boolean =>
+      parseMailRun(JSON.stringify({ ...RUN, asksLeft: value })).ok
+    expect([true, false].map(record)).toEqual([true, true])
+    expect([null, "yes", 1].map(record)).toEqual([false, false, false])
+    const seen = (value: unknown): boolean => {
+      const of = list(LEFT, { a1: "unsure" })
+      return parseSeen(
+        JSON.stringify({
+          ...of,
+          entries: of.entries.map((e) => ({ ...e, asks: value })),
+        })
+      ).ok
+    }
+    expect([{ until: null }, { until: "2027-01-09" }].map(seen)).toEqual([
+      true,
+      true,
+    ])
+    for (const wrong of [null, {}, { until: "null" }, { until: null, of: "a" }])
+      expect(seen(wrong)).toBe(false)
+  })
+
+  it("is said of an unsure message alone, and only while its line says so", () => {
+    const name = "run-mailseen-20270106T151000Z.json"
+    expect(seenFindings(entry(LEFT, asks()), name)).toEqual([])
+    for (const is of ["asks", "nothing-to-do", "failed"] as const)
+      expect(seenFindings(entry(LEFT, { ...asks(), is }), name)).toHaveLength(1)
+    expect(isAsksLeftOn("a\n**Tell of an ask left in my inbox: on.**\nb")).toBe(
+      true
+    )
+    expect(isAsksLeftOn("**Tell of an ask left in my inbox: off.**")).toBe(
+      false
+    )
   })
 })
 

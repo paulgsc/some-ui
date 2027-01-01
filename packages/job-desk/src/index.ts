@@ -235,7 +235,10 @@ export type { MailRun } from "./mail-run"
 export { mailRunFindings, parseMailRun } from "./mail-run"
 export type { Listing, Seen } from "./seen"
 export {
+  asksLeft,
+  asksToTryAgain,
   coverage,
+  isAsksLeftOn,
   listFrom,
   olderCoverage,
   olderFrom,
@@ -245,5 +248,6 @@ export {
   reachedBy,
   seenFindings,
   startFrom,
+  triedAgain,
 } from "./seen"
 export { mayBeAt } from "./company-name"

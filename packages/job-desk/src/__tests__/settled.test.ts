@@ -207,6 +207,122 @@ describe.each([
     expect(await printed(START)).toEqual([])
   })
 
+  it.runIf(command === "steps")(
+    "an ask left in the inbox is printed for the record, which `check` takes, only while it is told of (C3221)",
+    async () => {
+      const startedAt = "2027-01-05T15:30:00Z"
+      put(
+        "listing.json",
+        JSON.stringify({
+          from: START,
+          pages: [
+            {
+              asked: null,
+              next: null,
+              threads: [
+                {
+                  id: "t",
+                  count: 1,
+                  messages: [{ id: "9", on: START, inbox: true }],
+                },
+              ],
+            },
+          ],
+        })
+      )
+      const left = list(FIRST, { "9": "unsure" })
+      settle({
+        ...left,
+        entries: left.entries.map((e) => ({ ...e, asks: { until: null } })),
+      })
+      const name = "run-mail-20270105T153000Z.json"
+      put(
+        name,
+        JSON.stringify({
+          schema: "some-ui.routine-run/1",
+          routine: "mail",
+          startedAt,
+          finishedAt: "2027-01-05T15:40:00Z",
+          outcome: "done",
+          why: null,
+          found: 0,
+          reached: 0,
+          classes: { waits: 0, "nothing-to-do": 0 },
+          unsettled: 0,
+          unreadSince: null,
+          trash: {
+            planned: 0,
+            held: 0,
+            tried: 0,
+            seen: 0,
+            refused: 0,
+            unknown: 0,
+          },
+          asksLeft: true,
+        })
+      )
+      const unread = (): Promise<unknown> => run("unread", at, START, startedAt)
+      const check = async (of = name): Promise<unknown> => {
+        try {
+          return await run("check", join(at, of))
+        } finally {
+          process.exitCode = undefined
+        }
+      }
+      expect(await unread()).not.toHaveProperty("asksLeft")
+      const seen = `run/${seenFileName(FIRST)}`
+      expect(await check()).toEqual([expect.stringContaining("asksLeft")])
+      expect(await check(seen)).toEqual([expect.stringContaining("asks")])
+      expect(await run("unread", at, START)).not.toHaveProperty("again")
+      vi.doMock("node:fs", () => ({
+        ...fs,
+        readFileSync: (path: string, as: "utf8"): string =>
+          path.endsWith("MAIL-EVERY.md")
+            ? "**Tell of an ask left in my inbox: on.**"
+            : readFileSync(path, as),
+      }))
+      vi.useFakeTimers({ now: new Date(startedAt), toFake: ["Date"] })
+      try {
+        // Not before this check has read it again itself.
+        expect(await unread()).toMatchObject({ asksLeft: false, triedAgain: 0 })
+        const again = list("2027-01-05T15:29:00Z", { "9": "unsure" })
+        settle({
+          ...again,
+          startedAt,
+          at: startedAt,
+          entries: again.entries.map((e) => ({ ...e, asks: { until: null } })),
+        })
+        expect(await unread()).toMatchObject({ asksLeft: true, triedAgain: 1 })
+        // Nor while something new is unread.
+        const whole = readFileSync(join(at, "listing.json"), "utf8")
+        put(
+          "listing.json",
+          whole.replace(
+            '"threads":[',
+            `"threads":[{"id":"u","count":1,"messages":[{"id":"8","on":"${START}","inbox":true}]},`
+          )
+        )
+        expect(await unread()).toMatchObject({ unread: ["8"], asksLeft: false })
+        put("listing.json", whole)
+        expect(await unread()).not.toHaveProperty("again")
+        expect(await run("unread", at, START)).toMatchObject({
+          unread: [],
+          again: ["9"],
+        })
+        expect(await check()).toEqual([])
+        expect(await check(seen)).toEqual([])
+        vi.setSystemTime(new Date("2027-01-05T15:29:59Z"))
+        expect(await unread()).toMatchObject({ asksLeft: false })
+        // Before the inbox is listed, it says only the day to list from.
+        rmSync(join(at, "listing.json"))
+        expect(await run("unread", at, START)).toEqual({ from: START })
+      } finally {
+        vi.useRealTimers()
+        vi.doUnmock("node:fs")
+      }
+    }
+  )
+
   it("holds older mail until it is read the new way, and `older` lists it after the new (C3220)", async () => {
     const day = "2026-12-20"
     for (const name of ["waiting-mail-1", "outcome-mail-2"])

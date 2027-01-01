@@ -70,6 +70,12 @@ const MailRunSchema = z.strictObject({
     /** Tried, and what became of it couldn't be read back. */
     unknown: Count,
   }),
+  /**
+   * Whether the phone is to say that an email asking something of me is still
+   * in my inbox (`asksLeft`, `./seen`; C3221). Only while MAIL-EVERY.md has it
+   * told: a home from before that can't read a record that has it.
+   */
+  asksLeft: z.boolean().optional(),
 })
 
 type MailStart = z.infer<typeof MailStartSchema>
@@ -125,10 +131,11 @@ export function mailRunFindings(
       found !== null ||
       reached > 0 ||
       trash.planned > 0 ||
-      run.unreadSince !== null
+      run.unreadSince !== null ||
+      run.asksLeft !== undefined
     ) {
       findings.push(
-        "A run that stopped listed, read and trashed nothing: found and unreadSince are null."
+        "A run that stopped listed, read and trashed nothing: found and unreadSince are null, and it has no asksLeft."
       )
     }
     return findings
