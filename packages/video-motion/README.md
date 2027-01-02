@@ -176,6 +176,84 @@ same bytes twice"). They need `ffmpeg` on `PATH` and Playwright's Chromium **hea
 found under `PLAYWRIGHT_BROWSERS_PATH` or Playwright's cache, or named with `--chrome`
 (`src/browser.ts`). The full Chrome is refused (see "The pins, and why").
 
+## Objects that go through each other, in a Blender scene
+
+`blender/pass_through.py` (C3230) lists every pair of objects in a Blender scene that cut through
+each other, or lie one wholly inside the other. It draws nothing: for each picture of a range, and
+the moments between two, it takes the moved shapes and computes. The same scene gives the same
+file.
+
+```sh
+python3.13 -m venv ~/scratch/blender && ~/scratch/blender/bin/pip install bpy==5.3.1
+~/scratch/blender/bin/python packages/video-motion/blender/pass_through.py scene.blend \
+  --from 1 --to 180 --rules rules.json --out result.json [--between 1]
+```
+
+Install Blender in a folder outside the checkout (about 430 MB). It is GPL-3.0 and this repository
+is MIT, so it is never in `package.json`, a lockfile or a published image (C3131).
+
+The scene is a `.blend` file, whose own scripts are run, or a Python file that builds it. That
+file may define `put(i)`, which moves the scene to picture `i` (`i` is a fraction between two
+pictures); without it, the scene's own animation is played. `--between` is how many moments are
+tested between two pictures. It exits with 0 when nothing is left, 1 when something is, and 2 when
+it couldn't check.
+
+What may touch is named in the rules, each with its reason. A name is a pattern (`re.search`) over
+the object's path from its topmost parent, such as `figure/arm/hand`:
+
+```json
+{
+  "notSolid": [{ "name": "steam", "why": "steam is air" }],
+  "allowed": [
+    {
+      "a": "^cup",
+      "b": "^table",
+      "by": 0.01,
+      "why": "it stands there",
+      "scenes": ["kitchen"]
+    }
+  ]
+}
+```
+
+- **`allowed`** means: moved by `by` in one of 26 directions, `a` and `b` come apart. A cup on a table
+  does; a long rod through a wall doesn't, however thin the wall. Keep `by` well under the
+  thickness of both: a nail shorter than `by` comes out of the wall too. An excused pair where one
+  is thinner than twice `by` is printed with "LOOK". Touching counts as a cut, so what stands on
+  something needs an allowance. `scenes`, the scene's file name without its ending, may be left
+  out.
+- Every pair is tested at every moment, moving or not, so nothing has to be named to be tested.
+- Everything excused is printed with its reason, and so is a rule nothing used.
+
+For each pair it gives the first and last picture, the length across the cut, about how large the part
+the camera sees is in pixels (0 is hidden), and the worst picture.
+
+What it can't find, or only says:
+
+- **Parts of one thing** (the same topmost parent) aren't tested against each other. It says how many
+  each has, and stops when everything has the same one. The copies an object draws (particles,
+  instances) are parts of it.
+- **Something fast** can pass a thin thing between two moments. It warns "not tested finely enough"
+  when that may have happened, and then `--between` should be higher. It takes the
+  way between two moments to be straight and each object to move as one, so a fast turn, or one
+  part of a mesh that moves while the rest stands still (a hand of a one-mesh figure), can escape
+  it or be warned about for nothing. Raise `--between` for those.
+- **"LOOK" goes by the whole object**, so a thin part of a thick one (a table's top on its legs, a
+  bowl's wall) isn't marked. Keep `by` small there.
+- **A collection hidden in one place and shown in another**, both inside one instance, can be left
+  out.
+- **Inside an open shape** (an edge with one face, as a sheet or a glass with no thickness) can't
+  be told, so the pair is listed as "inside not tested".
+- **Two flat sheets in exactly one plane** count as apart.
+- **Faces that point the wrong way** in part of a shape can make something beside it read as
+  "inside".
+- **Glass hides what is behind it** when it says what the camera sees, unless it is `notSolid`.
+- Hair, points, volumes and drawn strokes aren't read, nor is a material's displacement. It names
+  the ones it leaves out, but not the displacement. Only the scene's active view layer is read.
+
+`blender/pass_through_test.py` holds the cases it must get right. No job on GitHub has Blender, so
+CI doesn't run it: run it by hand with the same Python when you change the check.
+
 ## The pins, and why
 
 `src/pin.ts` holds every one, and its test holds them.
