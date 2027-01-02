@@ -24,8 +24,8 @@ kept only for what the mailbox can't carry or the phone can't reach:
 - **Build Journal audio** (`Build Journal/voice/primers`, `voice/takes`, `ideas`): the phone
   shares takes and ideas there for the `build-journal` skill's cloud splicer. The mailbox
   refuses audio by design.
-- **The study-context export** (`Study ledger/study-context/<date>/`): a hand-off to the
-  owner's own agent. No routine reads it.
+- **The study-context export** (`Study ledger/study-context/<date>/`): an export for the
+  owner's own agent, kept as the SOP says, never temporary. No routine reads it.
 - **LeetType** (`LeetType/`): the session files the phone picks back, and the weekly review
   routine's folders (`packages/ui/leetype/REVIEW-ROUTINE.md`).
 - **Copies for refreshing away from home** (D4, #2183): the phone can't reach home there, so
@@ -42,6 +42,7 @@ kept only for what the mailbox can't carry or the phone can't reach:
   had HF2 since 2026-10-31 and files every Jobs file home, so no new one is expected (#2393).
 - **Rendered episodes for the owner** in `podcast/<episode>/`: a video too big for the
   connector goes there as below ("A file too big for the connector").
+- **Files with a short life** in `Inbox/Temporary/` (below, "Kept or temporary").
 - **The rest of the tree:** `Inbox/`, `Vlog/playoff-delta/week-NN` and `published`,
   `some-ui jobs/Recommended resume`, `Archive/`, and the `Publish ledger` sheet. The doc
   carries each folder's id.
@@ -51,6 +52,23 @@ there: none writes a folder description, and none moves a drama set to `Dramas/p
 routine's `ROUTINE.md` (`packages/job-desk`, `packages/ui/topik`) says, under "What still
 needs Drive", which files only Drive holds and why, what it reads there, and what it can't do
 without the connector.
+
+## Kept or temporary
+
+Decide it as you write the file (owner, 2027-01-01); the SOP's `Inbox/Temporary/` section is the
+rule. In short:
+
+- **Keep** (the owner's voice and recordings, scripts, finished videos, anything a routine
+  reads) goes to its home. Unsure is Keep.
+- **Remakeable** (drafts and versions never given to the owner or green-lit, working zips, test
+  renders) and **hand-offs** (a bundle for another account or session) go in `Inbox/Temporary/`,
+  one folder each, named and described as the SOP says. The receiver first moves anything worth
+  keeping to its home, then adds `received <date>` to the folder's description.
+- **Never the only copy** of something worth keeping: that goes to its home, and the hand-off
+  holds a copy. Where a folder's own section keeps a draft or a version (Vlog's `draft-*.md`, an
+  episode's `-v<n>` already in its folder), that section wins.
+- **A backup of Drive skips that folder,** and nothing in it deletes itself: when space runs
+  short, bring the owner one list and trash only what they say yes to.
 
 ## What the SOP settles
 
@@ -79,8 +97,8 @@ or the change's author's to make, so name it in the PR.
 
 The connector refuses an upload over about 7 MB, which every rendered video passes. Such a file
 goes to Drive whole, through the Drive service account (`DRIVE_SA_KEY_B64`), and nowhere else.
-Its folder is the SOP's home for its kind (a rendered episode: `podcast/<episode>/`, named
-`<name>-v<n>.mp4`).
+Its folder is the SOP's home for its kind (a finished episode: `podcast/<episode>/`, named
+`<name>-v<n>.mp4`; a draft or a hand-off: `Inbox/Temporary/`).
 
 1. **Check the account can write there.** Check `[ -n "$DRIVE_SA_KEY_B64" ]` (never print the
    key), take a token for the `drive` scope with the same `service_account.Credentials` lines

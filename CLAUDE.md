@@ -1102,6 +1102,17 @@ never "sounds like good practice."
   is the authoritative filter list. Wait for the job itself to complete, not its last
   substantive step: a failing post step can mark it red.
 
+## Drive: kept or temporary, said when it is written
+
+The owner (2027-01-01) asked that hand-offs between accounts and drafts, whose useful life is
+one moment, be told apart in their Google Drive from what is kept. So whoever writes a file to
+Drive decides then: a file worth keeping goes to its home, and a hand-off, draft or working zip
+goes in `Inbox/Temporary/`, which is never backed up
+and so never holds the only copy of something worth keeping. Unsure means kept. Nothing there deletes
+itself: when Drive is short of space, it is the first list put to the owner. The rule in full is
+Drive's own `README — Drive SOP`, which every account reads; `.claude/skills/drive-sop/SKILL.md`
+says how to find it.
+
 ## Multi-session relay work
 
 Some stories in this repo span many sessions. A new session has no memory of earlier ones, so
