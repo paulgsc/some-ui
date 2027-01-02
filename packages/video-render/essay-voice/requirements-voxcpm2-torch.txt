@@ -1,0 +1,7 @@
+# PyTorch for the explainer voicer's VoxCPM2, CPU only, as
+# requirements-torch.txt is for Chatterbox. It is apart because voxcpm 2.0.3
+# doesn't import on a PyTorch without `torch.jit.script` (2.16), so the two
+# engines move on their own.
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu

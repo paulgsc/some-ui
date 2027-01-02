@@ -2,19 +2,19 @@
 
 The Python half of `pnpm --filter www record:explainer`
 (`apps/www/tests/record/explainer.ts`), which owns the cast, the policy and
-the order of the steps and passes every value here; this file decides none of
-them. Three commands:
+the order of the steps and passes every value here; this file decides only which
+commit of a model is loaded. Four commands:
 
-- `reference`: read the cast from Drive (`podcast/reference/cast.json`,
-  `podcast.cast/1`) with the service account in `DRIVE_SA_KEY_B64` (read
-  only), fetch the owner's take it names, check its md5 against Drive's
-  `md5Checksum` on every run, and keep the span the cast names as a mono wav:
-  the clip the owner's voice is copied from.
+- `cast`: read the cast from Drive (`podcast/reference/cast.json`) with the
+  service account in `DRIVE_SA_KEY_B64` (read only) and write it as it is. The
+  entry point reads what it says (`explainer-cast.ts`).
+- `reference`: fetch the owner's take the cast names, check its md5 against
+  Drive's `md5Checksum` on every run, and keep the span the cast names as a
+  mono wav: the clip the owner's voice is copied from.
 - `lines`: for each line of a lines file (`[{id, voice, said}]`), say it with
-  Chatterbox in its voice (`stock`, the model's own; or `owner`, the copy made
-  from the reference), then hear it with faster-whisper, writing `<id>.wav`
-  and `<id>.heard.json` beside each other. A line already said with the same
-  words, voice, reference, seed and hearing model is kept, so a reworded line is the only one said again.
+  the engine named (`SAYERS`), then hear it with faster-whisper, writing
+  `<id>.wav` and `<id>.heard.json` beside each other. A line already said with the same words, voice, reference,
+  seed, settings and hearing model is kept, so a reworded line is the only one said again.
 - `hear`: hear each of the owner's takes the script plays (`<name>.m4a`) with
   faster-whisper, writing `<name>.heard.json`; one unchanged since it was heard is kept.
 
@@ -33,10 +33,12 @@ from importlib.resources import files
 from pathlib import Path
 from types import ModuleType
 
-VOICES = ("stock", "owner")
-
-
-CAST_SCHEMA = "podcast.cast/1"
+# VoxCPM2 at the commit of its page that was heard and chosen, so a later
+# upload there can't change the voice.
+VOXCPM2 = {
+    "model": "openbmb/VoxCPM2",
+    "revision": "7936080b41163874f38610f46f438e2c0757f9fd",
+}
 
 
 def drive_get(headers: dict, file_id: str, params: dict):
@@ -48,7 +50,9 @@ def drive_get(headers: dict, file_id: str, params: dict):
         params={**params, "supportsAllDrives": True},
         timeout=300,
     )
-    r.raise_for_status()
+    # Only the status: `raise_for_status` prints the address, which holds the file's id.
+    if not r.ok:
+        sys.exit(f"Drive answered {r.status_code} for a file the cast needs")
     return r
 
 
@@ -82,10 +86,7 @@ def drive_find(headers: dict, path: str) -> str:
     return parent
 
 
-def reference(args: argparse.Namespace) -> None:
-    """The clip the owner's voice is copied from, as the cast in Drive names
-    it. Drive's md5 of the take is read on every run, so a take replaced in
-    Drive, or a cast that names another, is fetched again."""
+def drive_headers() -> dict:
     from google.auth.transport.requests import Request
     from google.oauth2 import service_account
 
@@ -94,17 +95,41 @@ def reference(args: argparse.Namespace) -> None:
         scopes=["https://www.googleapis.com/auth/drive.readonly"],
     )
     creds.refresh(Request())
-    headers = {"Authorization": f"Bearer {creds.token}"}
-    cast = drive_get(headers, drive_find(headers, args.cast), {"alt": "media"}).json()
-    try:
-        if cast["schema"] != CAST_SCHEMA:
-            raise KeyError("schema")
-        guide, owner = cast["guide"], cast["owner"]
-        ref = {k: owner["reference"][k] for k in ("driveId", "startSeconds", "seconds")}
-    except (KeyError, TypeError):
-        sys.exit(f"{args.cast} is not {CAST_SCHEMA}")
-    if guide != {"engine": "chatterbox", "voice": "stock"} or owner.get("engine") != "chatterbox":
-        sys.exit(f"{args.cast} names a cast this voicer doesn't say: Chatterbox's stock guide and its copy of the owner")
+    return {"Authorization": f"Bearer {creds.token}"}
+
+
+def cast(args: argparse.Namespace) -> None:
+    headers = drive_headers()
+    body = drive_get(headers, drive_find(headers, args.path), {"alt": "media"}).content
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(body)
+
+
+def quiet_end_ms(clip: Path) -> int:
+    """How much quiet the clip ends in: the time at its end more than 30 dB
+    under its loud parts, read back from the end 20 ms at a time."""
+    import numpy as np
+    import soundfile
+
+    samples, rate = soundfile.read(clip, dtype="float32")
+    step = rate // 50
+    level = np.array([
+        np.sqrt(np.mean(samples[i:i + step] ** 2))
+        for i in range(len(samples) - step, -1, -step)
+    ])
+    if not len(level):
+        sys.exit("the clip is empty: the cast's span starts past the end of its take")
+    said = np.flatnonzero(level > np.percentile(level, 95) * 10 ** (-30 / 20))
+    return 20 * (int(said[0]) if len(said) else len(level))
+
+
+def reference(args: argparse.Namespace) -> None:
+    """The clip the owner's voice is copied from, as the cast in Drive names
+    it. Drive's md5 of the take is read on every run, so a take replaced in
+    Drive, or a cast that names another, is fetched again."""
+    ref = json.loads(Path(args.cast).read_text())["owner"]["reference"]
+    headers = drive_headers()
     md5 = drive_get(headers, ref["driveId"], {"fields": "md5Checksum"}).json().get("md5Checksum")
     if not md5:
         sys.exit("Drive gives no md5 for the owner's take, so it can't be checked")
@@ -131,6 +156,11 @@ def reference(args: argparse.Namespace) -> None:
              "-ar", str(args.rate), str(clip)],
             check=True,
         )
+        if args.quiet_end_least_ms is not None:
+            quiet = quiet_end_ms(clip)
+            if quiet < args.quiet_end_least_ms:
+                sys.exit(f"the clip ends in {quiet} ms of quiet, and at least {args.quiet_end_least_ms} is needed: "
+                         "a word is cut there, or the room is loud. Move the end of the cast's span")
         # Kept under its name only once whole, so a clip cut short is never
         # taken for the reference.
         clip.rename(out)
@@ -162,7 +192,75 @@ def heard_words(model, wav: Path) -> list[dict]:
     ]
 
 
+def chatterbox(args: argparse.Namespace, settings: dict):
+    """Chatterbox's own voice, and its copy of the owner's."""
+    # resemble-perth, Chatterbox's watermark, finds its weights through
+    # pkg_resources, which setuptools dropped in 82.
+    finder = ModuleType("pkg_resources")
+    finder.resource_filename = lambda package, name: str(files(package) / name)
+    sys.modules["pkg_resources"] = finder
+
+    from chatterbox.tts import ChatterboxTTS
+
+    model = ChatterboxTTS.from_pretrained(device="cpu")
+    conds = {"stock": model.conds}
+    if args.reference:
+        model.prepare_conditionals(args.reference)
+        conds["owner"] = model.conds
+
+    def say(line: dict):
+        # The conditionals persist after `prepare_conditionals`, so they are set
+        # on every line, or a stock line comes out in the owner's voice. They
+        # are swapped, never deep-copied: a copy raises.
+        model.conds = conds[line["voice"]]
+        return model.generate(line["said"]).squeeze(0).numpy(), model.sr
+
+    return say
+
+
+def voxcpm2(args: argparse.Namespace, settings: dict):
+    """VoxCPM2's copy of the owner's voice: it carries on from the clip, whose
+    words it is given."""
+    from huggingface_hub import snapshot_download
+    from voxcpm import VoxCPM
+
+    model = VoxCPM.from_pretrained(
+        snapshot_download(VOXCPM2["model"], revision=VOXCPM2["revision"]),
+        load_denoiser=False,
+        optimize=False,
+        device="cpu",
+    )
+
+    def say(line: dict):
+        wav = model.generate(
+            text=line["said"],
+            prompt_wav_path=args.reference,
+            prompt_text=settings["words"],
+            reference_wav_path=args.reference,
+            cfg_value=settings["guidance"],
+            inference_timesteps=settings["steps"],
+            # A take that goes wrong is heard, and another seed is asked for.
+            retry_badcase=False,
+        )
+        return wav, model.tts_model.sample_rate
+
+    return say
+
+
+# Each engine: what loads it, and the voices it says.
+SAYERS = {
+    "chatterbox": (chatterbox, ("stock", "owner")),
+    "voxcpm2": (voxcpm2, ("owner",)),
+}
+
+
 def lines(args: argparse.Namespace) -> None:
+    load, voices = SAYERS[args.engine]
+    settings = {}
+    if args.engine == "voxcpm2":
+        owner = json.loads(Path(args.cast).read_text())["owner"]
+        settings = {"words": owner["reference"]["words"],
+                    "guidance": owner["guidance"], "steps": owner["steps"]}
     todo = json.loads(Path(args.lines).read_text())
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -181,6 +279,8 @@ def lines(args: argparse.Namespace) -> None:
             "reference": clip if line["voice"] == "owner" else None,
             "seed": args.seed,
             "whisper": args.whisper,
+            # Chatterbox takes no settings, and its lines keep the key they had.
+            **({"engine": args.engine, **VOXCPM2, **settings} if settings else {}),
         }
 
     def kept(line: dict) -> bool:
@@ -190,8 +290,8 @@ def lines(args: argparse.Namespace) -> None:
         return json.loads(heard.read_text()).get("key") == key(line)
 
     for line in todo:
-        if line["voice"] not in VOICES:
-            sys.exit(f"{line['id']}: {line['voice']} is not a voice ({', '.join(VOICES)})")
+        if line["voice"] not in voices:
+            sys.exit(f"{line['id']}: {line['voice']} is not a voice {args.engine} says ({', '.join(voices)})")
     fresh = [line for line in todo if not kept(line)]
     print(f"{len(todo) - len(fresh)} lines kept, {len(fresh)} to say")
     if not fresh:
@@ -199,36 +299,21 @@ def lines(args: argparse.Namespace) -> None:
     if any(line["voice"] == "owner" for line in fresh) and not args.reference:
         sys.exit("a line in the owner's voice needs --reference")
 
-    # resemble-perth, Chatterbox's watermark, finds its weights through
-    # pkg_resources, which setuptools dropped in 82.
-    finder = ModuleType("pkg_resources")
-    finder.resource_filename = lambda package, name: str(files(package) / name)
-    sys.modules["pkg_resources"] = finder
-
     import soundfile
     import torch
-    from chatterbox.tts import ChatterboxTTS
     from faster_whisper import WhisperModel
 
-    model = ChatterboxTTS.from_pretrained(device="cpu")
-    conds = {"stock": model.conds}
-    if args.reference:
-        model.prepare_conditionals(args.reference)
-        conds["owner"] = model.conds
+    say = load(args, settings)
     hearing = WhisperModel(args.whisper, device="cpu", compute_type="int8")
     for line in fresh:
-        # The conditionals persist after `prepare_conditionals`, so they are set
-        # on every line, or a stock line comes out in the owner's voice. They
-        # are swapped, never deep-copied: a copy raises.
-        model.conds = conds[line["voice"]]
         torch.manual_seed(args.seed)
-        wav = model.generate(line["said"])
+        wav, rate = say(line)
         # Its hearing goes first and the audio is renamed in last, so a run
         # stopped between them leaves no hearing that vouches for other audio.
         heard = out / f"{line['id']}.heard.json"
         heard.unlink(missing_ok=True)
         part = out / f"{line['id']}.part.wav"
-        soundfile.write(part, wav.squeeze(0).numpy(), model.sr)
+        soundfile.write(part, wav, rate)
         words = heard_words(hearing, part)
         part.rename(out / f"{line['id']}.wav")
         heard.write_text(json.dumps({"key": key(line), "words": words}) + "\n")
@@ -259,11 +344,17 @@ def hear(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    named = sub.add_parser("cast")
+    named.add_argument("--path", required=True)
+    named.add_argument("--out", required=True)
     ref = sub.add_parser("reference")
     ref.add_argument("--cast", required=True)
+    ref.add_argument("--quiet-end-least-ms", type=int)
     ref.add_argument("--rate", type=int, required=True)
     ref.add_argument("--out", required=True)
     said = sub.add_parser("lines")
+    said.add_argument("--engine", choices=list(SAYERS), required=True)
+    said.add_argument("--cast")
     said.add_argument("--lines", required=True)
     said.add_argument("--out", required=True)
     said.add_argument("--reference")
@@ -275,7 +366,7 @@ def main() -> None:
     takes.add_argument("--out", required=True)
     takes.add_argument("--whisper", required=True)
     args = parser.parse_args()
-    {"reference": reference, "lines": lines, "hear": hear}[args.command](args)
+    {"cast": cast, "reference": reference, "lines": lines, "hear": hear}[args.command](args)
 
 
 if __name__ == "__main__":

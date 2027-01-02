@@ -1,6 +1,6 @@
 ---
 name: explainer-essay
-description: Make an explainer essay, the owner's short audio podcast that walks them through one thing (how to use part of the app, where to start on something broken, the options on a moving story, or how something works), voiced by Chatterbox's guide and a copy of the owner's voice, heard back with Whisper, and delivered to Drive. Use when the owner asks for an explainer essay, a podcast or video essay that explains, helps them diagnose, or reminds them how something works, or says "make an essay about …", "explain X as an essay", "I want to know how X works again".
+description: Make an explainer essay, the owner's short audio podcast that walks them through one thing (how to use part of the app, where to start on something broken, the options on a moving story, or how something works), voiced by a stock guide and a copy of the owner's voice, heard back with Whisper, and delivered to Drive. Use when the owner asks for an explainer essay, a podcast or video essay that explains, helps them diagnose, or reminds them how something works, or says "make an essay about …", "explain X as an essay", "I want to know how X works again".
 ---
 
 # explainer-essay
@@ -71,7 +71,8 @@ place.
    frames of every scene at full size before you deliver it.
 
    The first run makes the Python environment and downloads the models (several minutes); a
-   line takes 4 to 6 times its length to say. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
+   line takes 4 to 6 times its length to say, or 7 to 13 times in the owner's voice when the cast
+   names VoxCPM2, and more for each seed it tries again, which loads the model again. Needs `DRIVE_SA_KEY_B64` for the owner's voice,
    whose take the cast file in Drive names (`podcast/reference/cast.json`).
 
 6. **Check every line's hearing.** For each `differs` line it prints, decide by the section's

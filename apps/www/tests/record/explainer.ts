@@ -1,7 +1,7 @@
 /**
  * Makes an explainer essay's podcast from its script, on CPU, in one command
  * (#4119): the same script `record:conversation-script` reads, voiced in the
- * cast the owner chose (2026-12-22, version D on #2980), each line heard
+ * cast the owner chose (the cast file in Drive, `explainer-cast.ts`), each line heard
  * back, stitched by that recorder's own podcast stage, and kept as an mp3.
  * `docs/conversation-essays.md`, "Explainer essays", is the method; this is
  * its production half.
@@ -21,7 +21,8 @@
  *   the folder it prints, `--heard`.
  * - `--venv` is the Python environment (default
  *   `~/.cache/some-ui/essay-voice`), made from the pinned requirements in
- *   `packages/video-render/essay-voice/` when it is missing.
+ *   `packages/video-render/essay-voice/` when it is missing. VoxCPM2, which needs another PyTorch, has one
+ *   of its own beside it (`<venv>-voxcpm2`), made only for a cast that names it.
  * - `--video` then makes a guide's video, `<name>.mp4`, 16:9 (C2742), and its subtitles, `<name>.srt`: the
  *   recorder's own video stage over the same podcast, with `--guide`, so the
  *   script's cards, pause cards and walks of the app are drawn. The stage's
@@ -43,9 +44,13 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 
+import { assertNever } from "@some-ui/core-utils"
 import {
   CONVERSATION_POLICY,
+  ExplainerCastSchema,
   foldChapters,
+  lettersOff,
+  OWNER_ENGINES,
   pointedWord,
   spanWords,
   stageScript,
@@ -66,12 +71,12 @@ import { reviewed } from "./review-gate"
 /** A seat a script's line is said from: the guide (`tb`) or the owner (`sp`). */
 type Seat = Exclude<Turn["who"], "mo">
 
-/** The voices the voicer says a line in (`VOICES` in `essay_voice.py`). */
+/** The voices the voicer says a line in (`SAYERS` in `essay_voice.py`). */
 type ExplainerVoice = "stock" | "owner"
 
 /**
  * The owner's cast (2026-12-22, version D): Chatterbox's stock voice guides,
- * and its copy of the owner's voice asks the owner's questions and says
+ * and a copy of the owner's voice asks the owner's questions and says
  * their lines.
  */
 const EXPLAINER_CAST = {
@@ -81,15 +86,13 @@ const EXPLAINER_CAST = {
 
 /**
  * How an explainer is voiced and heard. Policy, moved with the story
- * (C771). Which take the owner's voice is copied from, and which span of it,
+ * (C771). Which engine and which take the owner's voice is copied from, and which span of it,
  * is the cast file in Drive, read at run time; the repo names only where it
  * is (C2634).
  */
 const EXPLAINER_VOICING = {
-  reference: {
-    cast: "podcast/reference/cast.json",
-    rate: 24_000,
-  },
+  cast: "podcast/reference/cast.json",
+  /** The seed Chatterbox says every line with. */
   seed: 7,
   whisper: "small.en",
   mp3Kbps: 128,
@@ -113,6 +116,7 @@ const { values } = parseArgs({
 const VOICER = fileURLToPath(
   new URL("../../../../packages/video-render/essay-voice/", import.meta.url)
 )
+const VOICER_PY = join(VOICER, "essay_voice.py")
 const RECORDER = fileURLToPath(
   new URL("conversation-script.ts", import.meta.url)
 )
@@ -140,10 +144,17 @@ function repoAround(dir: string): string | null {
   }
 }
 
-/** The voicer's Python, made from the pinned requirements when missing. */
-function pythonOf(venv: string): string {
+/** Each engine's pins: PyTorch from its own index, then the rest. */
+const PINS = {
+  chatterbox: ["requirements-torch.txt", "requirements.txt"],
+  voxcpm2: ["requirements-voxcpm2-torch.txt", "requirements-voxcpm2.txt"],
+} as const satisfies Readonly<
+  Record<keyof typeof OWNER_ENGINES, readonly [string, string]>
+>
+
+/** An engine's Python, made from its pinned requirements when missing. */
+function pythonOf(venv: string, files: readonly [string, string]): string {
   const python = join(venv, "bin", "python")
-  const files = ["requirements-torch.txt", "requirements.txt"]
   const pins = createHash("sha256")
   for (const file of files) pins.update(readFileSync(join(VOICER, file)))
   const want = pins.digest("hex")
@@ -181,6 +192,170 @@ function pythonOf(venv: string): string {
   return python
 }
 
+/** A line to say, as the voicer reads it. */
+type Line = {
+  readonly id: string
+  readonly voice: ExplainerVoice
+  readonly said: string
+}
+
+/**
+ * Says each line with the cast's seeds in order, stopping for a line at its
+ * first take heard as written, and keeps in `out` the closest take of each,
+ * the earliest where two tie. `say` leaves a seed's takes in the folder it
+ * returns.
+ */
+async function sayTried(
+  lines: ReadonlyArray<Line>,
+  seeds: ReadonlyArray<number>,
+  out: string,
+  say: (lines: ReadonlyArray<Line>, seed: number) => Promise<string>
+): Promise<void> {
+  const closest = new Map<string, { dir: string; off: number }>()
+  let left = lines
+  for (const seed of seeds) {
+    if (left.length === 0) break
+    const dir = await say(left, seed)
+    const again: Array<Line> = []
+    for (const line of left) {
+      const { words } = await readAs(
+        HeardSchema,
+        join(dir, `${line.id}.heard.json`)
+      )
+      const off = lettersOff(line.said, words)
+      if (off < (closest.get(line.id)?.off ?? Infinity))
+        closest.set(line.id, { dir, off })
+      if (off > 0) again.push(line)
+    }
+    left = again
+  }
+  for (const [line, { dir }] of closest) {
+    const heard = `${line}.heard.json`
+    // Off first and back last, so a run stopped between the two leaves no
+    // hearing that vouches for other audio.
+    await rm(join(out, heard), { force: true })
+    await copyFile(join(dir, `${line}.wav`), join(out, `${line}.wav`))
+    await copyFile(join(dir, heard), join(out, heard))
+  }
+}
+
+/**
+ * Says every line and keeps each one's audio and hearing in `out`: the guide's
+ * with Chatterbox, and the owner's with the engine the cast in Drive names.
+ */
+async function sayLines(
+  lines: ReadonlyArray<Line>,
+  {
+    python,
+    venv,
+    root,
+    out,
+  }: {
+    readonly python: string
+    readonly venv: string
+    readonly root: string
+    readonly out: string
+  }
+): Promise<void> {
+  const say = async (
+    engine: keyof typeof OWNER_ENGINES,
+    of: ReadonlyArray<Line>,
+    how: {
+      readonly python: string
+      readonly out: string
+      readonly seed: number
+      readonly reference: string | null
+      /** The cast file, for an engine whose case of it holds more than the clip. */
+      readonly cast?: string
+    }
+  ): Promise<void> => {
+    const file = join(root, `lines.${engine}.json`)
+    await writeFile(file, `${JSON.stringify(of, null, 1)}\n`)
+    run(how.python, [
+      "-I",
+      VOICER_PY,
+      "lines",
+      "--engine",
+      engine,
+      "--lines",
+      file,
+      "--out",
+      how.out,
+      ...(how.reference === null ? [] : ["--reference", how.reference]),
+      ...(how.cast === undefined ? [] : ["--cast", how.cast]),
+      "--seed",
+      String(how.seed),
+      "--whisper",
+      EXPLAINER_VOICING.whisper,
+    ])
+  }
+  const { seed } = EXPLAINER_VOICING
+  if (!lines.some((line) => line.voice === "owner"))
+    return say("chatterbox", lines, { python, out, seed, reference: null })
+  const castFile = join(root, "reference", "cast.json")
+  run(python, [
+    "-I",
+    VOICER_PY,
+    "cast",
+    "--path",
+    EXPLAINER_VOICING.cast,
+    "--out",
+    castFile,
+  ])
+  const { owner } = await readAs(ExplainerCastSchema, castFile)
+  const { rate, quietEndLeastMs } = OWNER_ENGINES[owner.engine]
+  const reference = join(root, "reference", "owner.wav")
+  run(python, [
+    "-I",
+    VOICER_PY,
+    "reference",
+    // By file: a command that fails is printed with all it was given, and
+    // the clip and its words are the owner's.
+    "--cast",
+    castFile,
+    ...(quietEndLeastMs === null
+      ? []
+      : ["--quiet-end-least-ms", String(quietEndLeastMs)]),
+    "--rate",
+    String(rate),
+    "--out",
+    reference,
+  ])
+  switch (owner.engine) {
+    case "chatterbox": {
+      return say("chatterbox", lines, { python, out, seed, reference })
+    }
+    case "voxcpm2": {
+      // One engine after the other: VoxCPM2 alone takes most of a small machine's memory.
+      await say(
+        "chatterbox",
+        lines.filter((line) => line.voice === "stock"),
+        { python, out, seed, reference: null }
+      )
+      const voxcpm2 = pythonOf(`${venv}-voxcpm2`, PINS.voxcpm2)
+      return sayTried(
+        lines.filter((line) => line.voice === "owner"),
+        owner.seeds,
+        out,
+        async (left, tried) => {
+          const dir = join(root, "tried", `seed-${String(tried)}`)
+          await say("voxcpm2", left, {
+            python: voxcpm2,
+            out: dir,
+            seed: tried,
+            reference,
+            cast: castFile,
+          })
+          return dir
+        }
+      )
+    }
+    default: {
+      return assertNever(owner)
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const { episode, script, work, name } = values
   if (
@@ -215,7 +390,7 @@ async function main(): Promise<void> {
   if (untaken.length > 0) fail(untaken.map((take) => `no take at ${take.from}`))
   const { turns } = await readAs(ScriptSchema, scriptPath)
   const spans: Array<Extract<Turn, { who: "mo" }>> = []
-  const lines = turns.flatMap((row) => {
+  const lines = turns.flatMap((row): ReadonlyArray<Line> => {
     if ("chapter" in row) return []
     if (row.who === "mo") {
       if (!parsed.takes.includes(row.take))
@@ -271,10 +446,10 @@ async function main(): Promise<void> {
     fail(["a line in the owner's voice needs DRIVE_SA_KEY_B64 set"])
 
   await mkdir(root, { recursive: true })
-  const python = pythonOf(
-    here(values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice"))
+  const venv = here(
+    values.venv ?? join(homedir(), ".cache", "some-ui", "essay-voice")
   )
-  const voicer = join(VOICER, "essay_voice.py")
+  const python = pythonOf(venv, PINS.chatterbox)
   // Before a line is voiced, so a take that can't be heard is known first. The recorder reads each take's hearing from the folder beside the takes.
   const takes = join(root, "takes")
   const hearings = join(root, "work")
@@ -284,7 +459,7 @@ async function main(): Promise<void> {
   if (parsed.takes.length > 0)
     run(python, [
       "-I",
-      voicer,
+      VOICER_PY,
       "hear",
       "--takes",
       takes,
@@ -319,37 +494,8 @@ async function main(): Promise<void> {
   const review = cleared ?? (await reviewed(values.review, speech))
   const reviewFile = join(root, `${name}.review.json`)
   await writeFile(reviewFile, `${JSON.stringify(review, null, 1)}\n`)
-  const reference = join(root, "reference", "owner.wav")
-  if (owners) {
-    const { cast, rate } = EXPLAINER_VOICING.reference
-    run(python, [
-      "-I",
-      voicer,
-      "reference",
-      "--cast",
-      cast,
-      "--rate",
-      String(rate),
-      "--out",
-      reference,
-    ])
-  }
-  const linesFile = join(root, "lines.json")
-  await writeFile(linesFile, `${JSON.stringify(lines, null, 1)}\n`)
-  run(python, [
-    "-I",
-    voicer,
-    "lines",
-    "--lines",
-    linesFile,
-    "--out",
-    join(root, "lines"),
-    ...(owners ? ["--reference", reference] : []),
-    "--seed",
-    String(EXPLAINER_VOICING.seed),
-    "--whisper",
-    EXPLAINER_VOICING.whisper,
-  ])
+  const out = join(root, "lines")
+  await sayLines(lines, { python, venv, root, out })
 
   // The recorder keeps a turn it has already laid, so it starts afresh
   // each time: a line said again is laid again.
@@ -366,7 +512,7 @@ async function main(): Promise<void> {
     "--takes",
     takes,
     "--lines",
-    join(root, "lines"),
+    out,
     "--out",
     podcast,
     "--stage",
