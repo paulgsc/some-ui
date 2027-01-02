@@ -1,0 +1,19 @@
+{
+  "id": "C3126",
+  "made": "2026-12-30",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/ui/burn-ins/src/lib/themes"
+  ],
+  "chose": "A video's look is one whole theme over content that never reads it: a value with every part required (place and its motion, page, code, what is lifted out, link's trail, pointer, captions, keys, ingredient picture, how things move, the light on the two who talk, and the colours Vim and the page are filmed in), in one typed list. The time of year is a second, separate value over any of them. They live in burn-ins, beside the caption looks they build on. Two so far: Moonlit dusk and Rainy window.",
+  "options": [
+    "one typed list of whole themes, with the season apart",
+    "a base look that each theme changes in part",
+    "themes written inside the one essay that first needs them"
+  ],
+  "gray": "The owner asked for a tuple of whole themes over fixed content. Where it lives, what counts as a part, and that a missing part fails to compile instead of falling back are mine. A base to change in part is shorter, but a theme would then show another's parts without anyone choosing it.",
+  "undo": "Delete packages/ui/burn-ins/src/lib/themes: nothing else reads it yet.",
+  "refs": [
+    "#4614"
+  ]
+}

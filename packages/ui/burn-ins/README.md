@@ -32,6 +32,11 @@ it is; each module's header does the same for its part:
   moves between scenes, and `src/lib/clash.ts` compares by name.
 - `src/lib/text.ts`, `src/lib/advances.ts`: text set by the font's own
   advance widths, subtitles' lines included.
+- `src/lib/themes/`: a video's whole look, as one value in the typed list
+  `VIDEO_THEMES`, over content that never reads which one is on (C3126). Every
+  part is required, so a theme that leaves one out does not compile. A season
+  (`SEASONS`) is a second value over any theme, or none. No stage draws them
+  yet: they wait for the essay in #4614.
 - `src/lib/captions/`: the subtitles (GWB11, #2085), every feed's captions
   (SFEED11, #2707), and `captionSpace`, the band a stage leaves for them.
   In a sideline layout they sit in its own `captions` band (PDIP2). The
