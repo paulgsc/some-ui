@@ -1,0 +1,21 @@
+{
+  "id": "C3131",
+  "made": "2027-01-02",
+  "by": "claude",
+  "paths": [
+    "some-ui:docs/conversation-essays.md"
+  ],
+  "chose": "An essay scene that needs real depth, light and shadow is drawn in Blender, used as it is (rung 1). HyperFrames stays the tool for flat motion. It can draw 3D too, and that was not tried. A session installs Blender in its own scratch folder; it is never in package.json or a lockfile, and never in a published Docker image, because its Python package (bpy) is GPL-3.0 and this repository is MIT. Only one essay has used it so far (#4614).",
+  "options": [
+    "Blender as it is, installed by the session that needs it (chosen)",
+    "HyperFrames' own 3D (Three.js, path-traced light), already pinned in packages/video-motion; not tried: the one essay that needed this was already being made in Blender, and its scenes work there. The next essay that needs depth may try it first",
+    "Blender as a dependency of this repository or of home's render image; rejected: a published image holding it would carry the GPL's duties, and one essay doesn't show that another will need it",
+    "a program of ours that draws ranges, resumes and joins clips; rejected: Blender's own settings do the first two, and packages/video-render the third"
+  ],
+  "gray": "No check or earlier decision says which tool draws a 3D scene, or whether a GPL tool may be installed beside an MIT repository.",
+  "undo": "Record a call that moves this one, and take Blender's part out of \"Animated essays\" in docs/conversation-essays.md. Nothing installed or built here depends on it.",
+  "refs": [
+    "#2980",
+    "#4614"
+  ]
+}

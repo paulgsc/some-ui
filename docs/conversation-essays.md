@@ -625,6 +625,94 @@ isn't clear or isn't kept, and time spent on the essay's own making.
 - **Speed.** Saying a line takes about 4 to 6 times its length on CPU, so a 3-minute essay
   takes 15 to 20 minutes the first time.
 
+## Animated essays
+
+An animated essay is one whose pictures are expensive: drawn frame by frame, in Blender or
+anything else slow, in place of cards and screens. Its script, voices and review are made as the
+sections above say. This section is the order its pictures are made in, and what to check, so that
+nothing is drawn twice. It comes from one essay so far (#4614), where full-size work was redone
+because its place wasn't settled, and where the owner found faults by eye that a check could have
+found first. What belongs to one essay, its figures, sets and scenes, stays in its session and its
+Drive folder (C2972).
+
+### The order of work
+
+Each step is cheap next to the one after it, and a change is cheap only until the next step has
+started. So the owner approves each before the next begins:
+
+1. **The script and a sketch.** The words, and a rough picture of each shot.
+2. **One still of each place and each figure,** finished as they will look in the film. A place
+   that changes later changes every shot in it.
+3. **The whole film, small:** 960x540 or less, its whole length, with its sound. It has no gaps: a
+   piece that isn't ready is a plain picture that says what is missing.
+4. **Full size,** last, and only for the pieces the owner approved at step 3.
+
+### What the film keeps track of
+
+- **One state sheet for the whole film:** a row for each shot, and a column for each thing that
+  can change (who is where, what lies on the table, what a screen shows, the light, the time of
+  day). A change stays in every later shot until somebody is seen changing it again, or the sheet
+  says who changed it out of view and they could have. Compare each shot's last picture with the
+  next one's first: a thing that jumps between them is a fault or a missing row.
+- **Everything that moves, lights up or lands changes what is around it,** beside, below and
+  behind: what it touches, its shadow, its light on other things, its reflection, what the air it
+  moves would stir, what covers what, and its sound. Whoever makes a piece hands over a list with
+  it, one line for each thing that moves, lights up or lands: what it changes, and what was left
+  out and why.
+- **What runs on across a cut is laid on once.** Steam or a clock's hands are worked out from the
+  film's own second, not the shot's, and laid over the joined film at the end. Drawn into a piece
+  as well, they appear twice.
+
+### Checking before the owner looks
+
+Run every check there is on a piece before the owner sees it. Then say how it was looked at:
+"looked at as stills" and "watched moving" are different claims, since a still doesn't show a jump
+or a wrong speed.
+
+### Drawing, with no program of ours
+
+Blender can draw a range of pictures (frames), share it between processes and carry on after a
+stop:
+
+- Turn overwriting off and placeholders on: `scene.render.use_overwrite = False` and
+  `scene.render.use_placeholder = True`. Several processes can then share one range, each taking
+  the next picture nobody has, and one that was stopped carries on when started again.
+- After a crash, let the other processes finish or stop them, since a picture being drawn is a
+  file of zero bytes too. Then delete the files of zero bytes (begun and never finished) and start
+  again.
+- Machines that don't share a folder each take a range of their own.
+- Use the same Blender version on every machine, and compare one test picture from each before
+  drawing the rest: they should be the same.
+- **Save each finished expensive file outside the machine within the hour,** in Drive by the Drive
+  SOP. A cloud machine is wiped.
+
+Tried with Blender 5.3.1 on one machine: two processes on one range, one of them killed, gave 40
+of 40 pictures the same as one unbroken run. When to use Blender, and where it may be installed,
+is C3131.
+
+### Joining, with no program of ours
+
+`packages/video-render` joins finished clips into the film (its cut list, `src/cut-list.ts`):
+
+- Each clip is a scene whose picture is a `capture` with framing `full`, and each spoken line is
+  its scene's own `take`. A longer pause is then a longer scene, and no other
+  scene changes. A clip shorter than its scene holds its last picture, so draw it longer if it
+  should keep moving. Set the scene's `voiceInMs` to 0 when the sound was timed to the clip: a take
+  starts 200 ms in otherwise.
+- Set the look to `plain` and the music to `off`. The other looks add transitions and zooms, over
+  pictures that are already finished.
+- For the small film, have the cut list name a series (`src/series.ts`) with a small frame and a
+  `window` that fills it. At either size its frame rate is the clips' own, or pictures are dropped or
+  repeated.
+- `render` mixes the takes down to mono. Sound finished in stereo goes on afterwards, with one
+  ffmpeg command that copies the picture and replaces the sound.
+- In an essay made with `record:conversation-script`, a `clip` card already plays a finished clip
+  in a window ("What is on screen"). The scenes here are for clips that fill the picture.
+
+Tried with two lossless clips and an empty scene between them, at 960x540, with cuts, no movement,
+and one sound file cut by times: every picture was there. Many scenes, and one sound file for each
+line, were not tried.
+
 ## A livestream as a source
 
 The owner's livestream is a source of a conversation essay, as the owner's takes and the
