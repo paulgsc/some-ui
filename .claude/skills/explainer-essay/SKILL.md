@@ -9,6 +9,8 @@ The rules are `docs/conversation-essays.md`, "Explainer essays". This file is on
 to follow. The owner's own words behind the rules are on #2980, unless a rule names another
 place.
 
+When its pictures are drawn frame by frame (Blender, or anything else slow), read "Animated essays" in the same file first.
+
 1. **Read the section** in full, and the #2980 comments it links when a rule is unclear. Name
    the essay's goal in one line, in the owner's words, and which of the four situations it is.
 2. **Gather what it explains** from the code at `main` (note the sha), and run every command
