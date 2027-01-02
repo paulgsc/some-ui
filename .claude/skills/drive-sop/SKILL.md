@@ -24,8 +24,8 @@ kept only for what the mailbox can't carry or the phone can't reach:
 - **Build Journal audio** (`Build Journal/voice/primers`, `voice/takes`, `ideas`): the phone
   shares takes and ideas there for the `build-journal` skill's cloud splicer. The mailbox
   refuses audio by design.
-- **The study-context export** (`Study ledger/study-context/<date>/`): a hand-off to the
-  owner's own agent. No routine reads it.
+- **The study-context export** (`Study ledger/study-context/<date>/`): an export for the
+  owner's own agent, kept as the SOP says, never temporary. No routine reads it.
 - **LeetType** (`LeetType/`): the session files the phone picks back, and the weekly review
   routine's folders (`packages/ui/leetype/REVIEW-ROUTINE.md`).
 - **Copies for refreshing away from home** (D4, #2183): the phone can't reach home there, so
@@ -60,9 +60,13 @@ rule. In short:
 
 - **Keep** (the owner's voice and recordings, scripts, finished videos, anything a routine
   reads) goes to its home. Unsure is Keep.
-- **Remakeable** (drafts, older versions, working zips, test renders) and **hand-offs** (a bundle
-  for another account or session) go in `Inbox/Temporary/`, one folder each, named and described
-  as the SOP says. The receiver adds `received <date>` to the folder's description.
+- **Remakeable** (drafts and versions never given to the owner or green-lit, working zips, test
+  renders) and **hand-offs** (a bundle for another account or session) go in `Inbox/Temporary/`,
+  one folder each, named and described as the SOP says. The receiver first moves anything worth
+  keeping to its home, then adds `received <date>` to the folder's description.
+- **Never the only copy** of something worth keeping: that goes to its home, and the hand-off
+  holds a copy. Where a folder's own section keeps a draft or a version (Vlog's `draft-*.md`, an
+  episode's `-v<n>` already in its folder), that section wins.
 - **A backup of Drive skips that folder,** and nothing in it deletes itself: when space runs
   short, bring the owner one list and trash only what they say yes to.
 

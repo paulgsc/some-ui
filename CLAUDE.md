@@ -1107,7 +1107,8 @@ never "sounds like good practice."
 The owner (2027-01-01) asked that hand-offs between accounts and drafts, whose useful life is
 one moment, be told apart in their Google Drive from what is kept. So whoever writes a file to
 Drive decides then: a file worth keeping goes to its home, and a hand-off, draft or working zip
-goes in `Inbox/Temporary/`, which is never backed up. Unsure means kept. Nothing there deletes
+goes in `Inbox/Temporary/`, which is never backed up
+and so never holds the only copy of something worth keeping. Unsure means kept. Nothing there deletes
 itself: when Drive is short of space, it is the first list put to the owner. The rule in full is
 Drive's own `README — Drive SOP`, which every account reads; `.claude/skills/drive-sop/SKILL.md`
 says how to find it.
