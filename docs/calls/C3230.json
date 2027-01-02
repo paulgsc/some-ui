@@ -1,0 +1,20 @@
+{
+  "id": "C3230",
+  "made": "2027-01-02",
+  "by": "claude",
+  "paths": [
+    "some-ui:packages/video-motion/blender/pass_through.py"
+  ],
+  "chose": "Objects that go through each other in a Blender scene are found with Blender's own BVHTree, which comes with it. Two parts are built here, because no tool gives them: the list of allowed touches with their reasons, and whether the camera sees a cut. The evidence is the essay of #4614, whose files are private: the owner found two such faults by eye and asked for a check that runs the same on every scene.",
+  "options": [
+    "Blender's BVHTree, with those two parts built (chosen)",
+    "trimesh with python-fcl (MIT and BSD); rejected after a try: it missed a ball wholly inside a ring-shaped solid, its depth numbers could not be used as limits, and it would be a second thing to install",
+    "looking by eye, as before; rejected: that is how both faults reached the owner"
+  ],
+  "gray": "Whether a check for one kind of essay belongs in the repository, and how much of it to build, had no earlier answer: one essay has used Blender so far.",
+  "undo": "Delete packages/video-motion/blender and its section in that package's README. Nothing else uses it.",
+  "refs": [
+    "#4614",
+    "#2980"
+  ]
+}
